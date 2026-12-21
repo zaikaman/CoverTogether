@@ -2,7 +2,9 @@
 
 [Plan](plan.md) · [Toolchain decisions](research.md) · [Interface contracts](contracts/escrow.md)
 
-This is the planned setup. Only the documentation checks and public read-only preflight apply to this planning checkout. The workspaces, npm scripts and deployments below are implementation deliverables.
+Phase 1 provides a signed-out shell and local toolchain checks. Payment flows, bindings and deployments remain planned.
+
+Reserve January 13–15, 2027 for recording and release checks. Verify the repository, app, X introduction and video pitch before the [HackQuest Zama deadline](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon) of January 15 at 23:59 UTC.
 
 ## Check this checkout
 
@@ -16,7 +18,7 @@ forge --version
 cast --version
 ```
 
-Use Node 24.x, npm 11 and the tested Foundry release. Planning observed Node 24.11.1, npm 11.6.2 and Forge 1.9.0. Pin the compiler and FHE packages in [research](research.md) before the first build. Reconfirm package compatibility rather than installing floating release tags.
+Use Node 24.11.1, npm 11.6.2 and Forge 1.9.0. The default Foundry profile uses chain 31337. Keep the testnet profile separate and skip the next section for local verification.
 
 ## Read-only testnet preflight
 
@@ -42,8 +44,8 @@ Compare results with the [recorded snapshot](research.md). Review proxy changes,
 
 ## After scaffolding
 
-1. Restore the lockfile with `npm ci` at the root. Install pinned Forge libraries from their recorded revisions. Build the contracts and regenerate ABI types. Fail continuous integration if generated bindings differ.
-2. Copy the supplied example configuration into ignored local environment files. Keep tool credentials separate from browser settings.
+1. Restore the lockfile with `npm ci` at the root. This also installs all Forge libraries, including forge-std v1.11.0 pinned by commit. Run `npx playwright install chromium --only-shell` once. On Linux add `--with-deps`.
+2. Local checks require no environment files. For testnet work copy the supplied example configuration into ignored local environment files. Keep tool credentials separate from browser settings.
 
 | Context | Configuration |
 | --- | --- |
@@ -51,7 +53,7 @@ Compare results with the [recorded snapshot](research.md). Review proxy changes,
 | Local tooling | `BSC_TESTNET_RPC_URL` for read-only checks. Keep private provider keys out of all web assets. |
 | Test tooling | Local mock profile by default. Use a dedicated testnet signer through a secure wallet only for explicitly authorized deployment. Never distribute a seed, test key or shared decryption credential. |
 
-3. Run the planned quality gate from the root. Tests for new financial behavior must fail before implementing it and pass afterwards.
+3. Run `npm run verify` from the root to execute the following checks. Tests for new financial behavior must fail before implementing it and pass afterwards.
 
 ```powershell
 npm run format:check

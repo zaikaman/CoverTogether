@@ -16,12 +16,12 @@
 
 **Goal** — Reproduce the same local build on a clean checkout. Before scheduling, confirm the competition deadline and submission rules from the event links in `IDEA.md`. Reserve the recording and release window first.
 
-- [ ] T001 Initialize Node 24 and npm 11 workspaces in `package.json`, `apps/web/package.json`, `packages/protocol/package.json` and `packages/reference/package.json` with strict shared `tsconfig.json` and the planned React, Vite, wallet, Zama and testing dependencies.
-- [ ] T002 [P] Configure Foundry, Cancun, Solidity 0.8.28, FHEVM Solidity 0.14.9, Forge integration 0.14.2 and the pinned libraries from research in `chain/foundry.toml` and `chain/remappings.txt`. Separate the local test profile from chain 97.
-- [ ] T003 [P] Set up the React entry, accessible route shell and static SPA fallback in `apps/web/index.html`, `apps/web/src/main.tsx`, `apps/web/vite.config.ts` and `apps/web/vercel.json`. Preserve worker, evidence and WASM asset paths.
-- [ ] T004 [P] Define public chain, RPC and manifest settings in `apps/web/.env.example`, private tooling variables in `.env.example` and secret, local build and trace exclusions in `.gitignore`. Preserve existing ignore rules.
-- [ ] T005 [P] Configure strict linting, formatting, Vitest, Playwright and axe in `eslint.config.js`, `.prettierrc.json`, `vitest.config.ts` and `playwright.config.ts`. Disable private screenshots, videos and traces for wallet tests.
-- [ ] T006 Finish root scripts in `package.json`, lock tested versions in `package-lock.json` and run local build, quality and test commands from the quickstart in `.github/workflows/verify.yml`. Keep signing and live credentials out of CI.
+- [X] T001 Initialize Node 24 and npm 11 workspaces in `package.json`, `apps/web/package.json`, `packages/protocol/package.json` and `packages/reference/package.json` with strict shared `tsconfig.json` and the planned React, Vite, wallet, Zama and testing dependencies.
+- [X] T002 [P] Configure Foundry, Cancun, Solidity 0.8.28, FHEVM Solidity 0.14.9, Forge integration 0.14.2 and the pinned libraries from research in `chain/foundry.toml` and `chain/remappings.txt`. Separate the local test profile from chain 97.
+- [X] T003 [P] Set up the React entry, accessible route shell and static SPA fallback in `apps/web/index.html`, `apps/web/src/main.tsx`, `apps/web/vite.config.ts` and `apps/web/vercel.json`. Preserve worker, evidence and WASM asset paths.
+- [X] T004 [P] Define public chain, RPC and manifest settings in `apps/web/.env.example`, private tooling variables in `.env.example` and secret, local build and trace exclusions in `.gitignore`. Preserve existing ignore rules.
+- [X] T005 [P] Configure strict linting, formatting, Vitest, Playwright and axe in `eslint.config.js`, `.prettierrc.json`, `vitest.config.ts` and `playwright.config.ts`. Disable private screenshots, videos and traces for wallet tests.
+- [X] T006 Finish root scripts in `package.json`, lock tested versions in `package-lock.json` and run local build, quality and test commands from the quickstart in `.github/workflows/verify.yml`. Keep signing and live credentials out of CI.
 
 **Checkpoint** — Clean install, browser shell, Forge build and test discovery work without testnet keys.
 

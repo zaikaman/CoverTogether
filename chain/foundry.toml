@@ -1,0 +1,15 @@
+[profile.default]
+src = "src"
+test = "test"
+libs = ["../node_modules"]
+allow_paths = ["../node_modules"]
+auto_detect_remappings = false
+solc_version = "0.8.28"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+chain_id = 31337
+
+[profile.testnet]
+chain_id = 97
+eth_rpc_url = "${BSC_TESTNET_RPC_URL}"

@@ -1,0 +1,9 @@
+{
+  "name": "@covertogether/protocol",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "viem": "2",
+    "zod": "4"
+  }
+}

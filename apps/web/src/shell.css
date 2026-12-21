@@ -1,0 +1,106 @@
+body {
+  margin: 0;
+  color: #19241f;
+  background: linear-gradient(#ddf3e8, #faf9f5 70%);
+  min-height: 100svh;
+  font:
+    1.125rem/1.5 'DM Sans Variable',
+    system-ui,
+    sans-serif;
+}
+a {
+  color: #05613f;
+  text-underline-offset: 0.2em;
+  font-weight: 650;
+}
+:focus-visible {
+  outline: 3px solid #123f32;
+  outline-offset: 5px;
+}
+.skip {
+  position: absolute;
+  left: 1rem;
+  top: -8rem;
+  background: white;
+  padding: 1rem;
+}
+.skip:focus {
+  top: 1rem;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 1.5rem 5vw;
+  color: #50635a;
+  font-size: 1rem;
+}
+header a {
+  font-size: 1.35rem;
+  letter-spacing: -0.04em;
+  text-decoration: none;
+  color: #123f32;
+}
+main {
+  max-width: 44rem;
+  margin: clamp(2rem, 8vh, 6rem) auto 0;
+  text-align: center;
+  padding: 0 5vw 3rem;
+}
+h1 {
+  font-size: clamp(2.6rem, 7vw, 5rem);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+  color: #123f32;
+  margin: 0;
+}
+p {
+  max-width: 30rem;
+  margin: 1.25rem auto;
+  text-wrap: pretty;
+}
+section {
+  display: grid;
+  width: min(100%, 21rem);
+  margin: 2rem auto 1.5rem;
+  padding: 1.75rem 0;
+  background:
+    linear-gradient(225deg, #faf9f5 1.3rem, #f9de83 1.31rem 2.6rem, transparent 2.61rem) top
+      right/3.7rem 3.7rem no-repeat,
+    white;
+  box-shadow: 0 0.6rem 2rem #123f3212;
+  color: #50635a;
+  font-size: 1rem;
+}
+strong {
+  font-variant-numeric: tabular-nums;
+  color: #123f32;
+  font-size: 3rem;
+  letter-spacing: -0.04em;
+}
+nav {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+nav a {
+  padding: 0.75rem 1.5rem;
+}
+.primary {
+  background: #087a50;
+  color: white;
+  border-radius: 2rem;
+  text-decoration: none;
+}
+.primary:hover {
+  background: #05613f;
+}
+small {
+  display: block;
+  margin-top: 1rem;
+  color: #50635a;
+}
