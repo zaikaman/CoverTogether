@@ -1,0 +1,11 @@
+{
+  "check": "SC-003 bounded reference split",
+  "status": "verified-local",
+  "orderedInputs": 146410,
+  "shortfalls": 2002,
+  "shortfallOutcome": "zero charges and full returns",
+  "oracle": "independent one-unit round robin",
+  "maximumBound": "floor((2^64 - 1) / 9)",
+  "remainders": { "10": [3, 3, 2, 2], "11": [3, 3, 3, 2] },
+  "networkEvidence": null
+}

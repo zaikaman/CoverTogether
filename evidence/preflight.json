@@ -1,0 +1,27 @@
+{
+  "status": "read-only-observed",
+  "observedAt": "2026-12-22T18:51:06Z",
+  "chainId": 97,
+  "block": "150011095",
+  "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+  "implementation": "0xc2200ccdb8900a7678f0223528536332c2496795",
+  "decimals": 6,
+  "paused": false,
+  "observerCount": 0,
+  "fheAddressesHaveCode": {
+    "acl": true,
+    "coprocessor": true,
+    "kmsVerifier": true,
+    "inputVerifier": true
+  },
+  "forgeScript": "Passed on chain 97 fork at recorded block",
+  "transaction": null,
+  "transferCompatibility": "See token-probe.json",
+  "hcuAndDependencyDepth": {
+    "maxPerTransaction": 20000000,
+    "meter": "0x7bDfa66E82659de3e47C6bc69E97B82f7142441E",
+    "maxDepth": 5000000,
+    "maxPerBlock": "281474976710655"
+  },
+  "relayerAvailability": "Testnet encryption and authorized decryption succeeded"
+}

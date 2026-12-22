@@ -1,0 +1,210 @@
+{
+  "chainId": 97,
+  "owner": "0xF8953c7cd1dbe2fDCE1e23eDBCc3641BaFAe9082",
+  "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+  "status": "verified-testnet",
+  "transactions": [
+    {
+      "label": "mint",
+      "hash": "0xbf8ec2598b0f108ac881f6762741ac91a33229a2a33017e4f5e215bcbd327510",
+      "status": "success",
+      "block": "150010191",
+      "gas": "52575",
+      "elapsedMs": 2851,
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "label": "approve",
+      "hash": "0xa06dc55f652c57f118c5c9d5b420643ce9fe6cb6fdfa75e208f33ef933ae1410",
+      "status": "success",
+      "block": "150010199",
+      "gas": "46892",
+      "elapsedMs": 2735,
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "label": "wrap",
+      "hash": "0x0bedc799c774d2a4b3ba2061b2a5f205c8c551064422a7efa5c59687fcf131a1",
+      "status": "success",
+      "block": "150010205",
+      "gas": "374961",
+      "elapsedMs": 1642,
+      "hcu": 162000,
+      "dependencyDepth": 162000
+    },
+    {
+      "label": "deploy",
+      "hash": "0x94c9be888159c5d96143ddcbdd3c3fcf80fac6dc9b21efd01589f172b57fede5",
+      "status": "success",
+      "block": "150010243",
+      "gas": "866307",
+      "elapsedMs": 2840,
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "label": "zero-grant",
+      "hash": "0xb45c6e1ebdb90f47b905d6b16f72ba36cd2ded65c0a56cf32024a6ac245c649c",
+      "status": "success",
+      "block": "150010339",
+      "gas": "51210",
+      "elapsedMs": 2838,
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "label": "zero-fund",
+      "hash": "0x7014af53dc5ed27989122a98b3e5ff622b819f9cdcb485908afb36c3c4a7673d",
+      "status": "success",
+      "block": "150010346",
+      "gas": "727814",
+      "elapsedMs": 2739,
+      "hcu": 133000,
+      "dependencyDepth": 133000
+    },
+    {
+      "label": "zero-revoke",
+      "hash": "0x86fdb09517d9b1299fb62e8f2ee8faca7b27b029ac1734630aec75a0da778271",
+      "status": "success",
+      "block": "150010353",
+      "gas": "29262",
+      "elapsedMs": 2744,
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "label": "zero-return",
+      "hash": "0xd98a193f3e81bbacb3f1bd877f7ed232aa1f238c65d4b7fdb8a8927aac8f5b8e",
+      "status": "success",
+      "block": "150010360",
+      "gas": "477676",
+      "elapsedMs": 2735,
+      "hcu": 162000,
+      "dependencyDepth": 162000
+    },
+    {
+      "label": "insufficient-grant",
+      "hash": "0x34a9ef14a1b3d94359b3fc9f90af564a2597be5ae8d4b192757e191d5f2618b5",
+      "status": "success",
+      "block": "150010461",
+      "gas": "51210",
+      "elapsedMs": 2914,
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "label": "insufficient-fund",
+      "hash": "0x08d51339055c95dbe817907d298a5919b24d4222f2efb93e11f9aad0b4ac5250",
+      "status": "success",
+      "block": "150010468",
+      "gas": "689477",
+      "elapsedMs": 2800,
+      "hcu": 162000,
+      "dependencyDepth": 162000
+    },
+    {
+      "label": "insufficient-revoke",
+      "hash": "0x372a16d4e357ddb1524285cd8aafa240a175793815a4f60f6f1dc8f7672bb761",
+      "status": "success",
+      "block": "150010475",
+      "gas": "29262",
+      "elapsedMs": 1683,
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "label": "insufficient-return",
+      "hash": "0xdb4eeb26e09de324b1f93efc47c3c9f4723378d2a44a5d983783ccd25b529cdf",
+      "status": "success",
+      "block": "150010480",
+      "gas": "477676",
+      "elapsedMs": 2806,
+      "hcu": 162000,
+      "dependencyDepth": 162000
+    },
+    {
+      "label": "exact-grant",
+      "hash": "0x70330a39137fc7ce9870b0137f7eef106369fb5f5658720a1e979e0bfcb608a4",
+      "status": "success",
+      "block": "150010588",
+      "gas": "51210",
+      "elapsedMs": 2843,
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "label": "exact-fund",
+      "hash": "0x7251ee90dd7def71c0404a9d7249e501422954f0fc611f148092fb0b7f7553f4",
+      "status": "success",
+      "block": "150010595",
+      "gas": "689465",
+      "elapsedMs": 2740,
+      "hcu": 162000,
+      "dependencyDepth": 162000
+    },
+    {
+      "label": "exact-revoke",
+      "hash": "0x7bef9907fca3d88bf63940283032b71fc46059686858103f9582e60851ffc856",
+      "status": "success",
+      "block": "150010602",
+      "gas": "29262",
+      "elapsedMs": 2740,
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "label": "exact-return",
+      "hash": "0xe86765925dcbab8a274b67c9372050be2f3ce9a59d243650e2d2b366469e1420",
+      "status": "success",
+      "block": "150010609",
+      "gas": "477676",
+      "elapsedMs": 2743,
+      "hcu": 162000,
+      "dependencyDepth": 162000
+    },
+    {
+      "label": "expiry-grant",
+      "hash": "0xdfc963f50894e6370f234e69500c0286f765074cc1f438917531ee04aab809bd",
+      "status": "success",
+      "block": "150010744",
+      "gas": "51210",
+      "elapsedMs": 2867,
+      "hcu": 0,
+      "dependencyDepth": 0
+    }
+  ],
+  "checks": {
+    "ownerBalance": true,
+    "zero": {
+      "actual": true,
+      "revoked": true,
+      "recovered": true
+    },
+    "insufficient": {
+      "actual": true,
+      "revoked": true,
+      "recovered": true
+    },
+    "exact": {
+      "actual": true,
+      "debitVerified": true,
+      "revoked": true,
+      "recovered": true
+    },
+    "denial": "NotEntitledError",
+    "expired": true,
+    "finalReconciliation": true
+  },
+  "bytecodeBytes": 3397,
+  "probe": "0x36907e98e833c0df19733cff85ecda38b89ccf6d",
+  "outsider": "0xdE7c9326c3EC4a373E9269F5401956001c926e0F",
+  "meter": "Replayed chain 97 executor receipt events on a local fork with HCULimit implementation 0x420e8C868e8B304807e3aee3c78b08c07acf0d58. Depth is peak handle HCU.",
+  "localOnly": [
+    "Injected revert",
+    "Partial delivery and repeated recovery"
+  ],
+  "timing": "Elapsed milliseconds from submitting a transaction to three confirmations. Encryption and decryption excluded.",
+  "scope": "One funded owner and a separate ephemeral unauthorized signer. No group settlement."
+}
