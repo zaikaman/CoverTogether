@@ -12,8 +12,7 @@ contract RecoveryTest is PaymentFixture {
         deposit(3, last * U, 1);
         step();
         resolve();
-        step();
-        step();
+        compute();
     }
 
     function testInterruptedShortfall() public {

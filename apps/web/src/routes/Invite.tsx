@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { CommitmentSummary } from '../components/CommitmentSummary.js'
 import { InvoiceSheet, type InvoiceStatusTone } from '../components/InvoiceSheet.js'
 import { MoneyField, validateMoneyInput } from '../components/MoneyField.js'
 import {
@@ -78,7 +79,9 @@ export function Invite({ roundParam }: { roundParam: string }) {
   )
 
   const [limitRaw, setLimitRaw] = useState('')
+  const [reserveRaw, setReserveRaw] = useState('')
   const [confirmZero, setConfirmZero] = useState(false)
+  const [combinedConfirmed, setCombinedConfirmed] = useState(false)
   const [step, setStep] = useState<Step>('entry')
   const [fee, setFee] = useState<FeeEstimate | null>(null)
   const [busy, setBusy] = useState(false)
@@ -165,7 +168,9 @@ export function Invite({ roundParam }: { roundParam: string }) {
       }
       queueMicrotask(() => {
         setLimitRaw('')
+        setReserveRaw('')
         setConfirmZero(false)
+        setCombinedConfirmed(false)
         setStep('entry')
         setFee(null)
         setTxHash(null)
@@ -189,14 +194,28 @@ export function Invite({ roundParam }: { roundParam: string }) {
     }
   }, [])
 
+  const supportsReserve = status?.terms.policyVersion === 2
   const parsedLimit =
     limitRaw.trim() === ''
       ? { amount: null, error: null }
       : validateMoneyInput(limitRaw, { allowZero: true })
+  const parsedReserve = !supportsReserve
+    ? { amount: 0n, error: null }
+    : reserveRaw.trim() === ''
+      ? { amount: 0n, error: null }
+      : validateMoneyInput(reserveRaw, { allowZero: true })
+  const combinedTotal =
+    parsedLimit.amount !== null && parsedReserve.amount !== null
+      ? parsedLimit.amount + parsedReserve.amount
+      : null
   const isZero = parsedLimit.amount === 0n
   const hasHeldMismatch =
     privateCheck !== null && !privateCheck.accepted && privateCheck.outstanding > 0n
-  const validLimit = parsedLimit.amount !== null && (!isZero || confirmZero) && !hasHeldMismatch
+  const validLimit =
+    parsedLimit.amount !== null &&
+    parsedReserve.amount !== null &&
+    (!isZero || confirmZero) &&
+    !hasHeldMismatch
   const wrongNetwork = wallet.connected && wallet.chainId !== 97
   const cutoffPassed = status ? status.chainTime >= BigInt(status.terms.cutoff) : false
   const canExpire = status !== null && status.state === 0 && cutoffPassed && !status.canAdvance
@@ -409,13 +428,18 @@ export function Invite({ roundParam }: { roundParam: string }) {
   }
 
   const handleReview = async () => {
-    if (!validLimit || parsedLimit.amount === null || !status) return
+    if (!validLimit || parsedLimit.amount === null || parsedReserve.amount === null || !status)
+      return
     setNotice(null)
+    setCombinedConfirmed(false)
     setStep('review')
     setAnnouncement('Review your commitment summary before allowing token access.')
     if (runtime.fundingEnabled) {
       try {
-        const estimate = await runtime.feePreview(status.round, parsedLimit.amount)
+        const estimate = await runtime.feePreview(
+          status.round,
+          parsedLimit.amount + parsedReserve.amount,
+        )
         setFee(estimate)
       } catch {
         setFee(null)
@@ -425,6 +449,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
 
   const handleApprove = async () => {
     if (!status || !runtime.fundingEnabled) return
+    if (supportsReserve && !combinedConfirmed) return
     const session = ensureSession()
     if (!session) return
     setNotice(null)
@@ -481,7 +506,14 @@ export function Invite({ roundParam }: { roundParam: string }) {
   }
 
   const handleCommit = async () => {
-    if (!status || parsedLimit.amount === null || !runtime.fundingEnabled || hasHeldMismatch) return
+    if (
+      !status ||
+      parsedLimit.amount === null ||
+      parsedReserve.amount === null ||
+      !runtime.fundingEnabled ||
+      hasHeldMismatch
+    )
+      return
     const session = ensureSession()
     if (!session) return
     setNotice(null)
@@ -490,7 +522,13 @@ export function Invite({ roundParam }: { roundParam: string }) {
       const randomBytes = new Uint32Array(2)
       crypto.getRandomValues(randomBytes)
       const nonce = (BigInt(randomBytes[0] ?? 1) << 32n) | BigInt(randomBytes[1] ?? 1)
-      const hash = await runtime.commitLimit(session, status, parsedLimit.amount, nonce)
+      const hash = await runtime.commitLimit(
+        session,
+        status,
+        parsedLimit.amount,
+        nonce,
+        supportsReserve ? parsedReserve.amount : undefined,
+      )
       setTxHash(hash)
       setStep('submitted')
       setAnnouncement('')
@@ -563,8 +601,6 @@ export function Invite({ roundParam }: { roundParam: string }) {
   }
 
   const invoiceAmount = formatTokenAmount(status.terms.price)
-  const displayMax =
-    parsedLimit.amount !== null ? `${formatTokenAmount(parsedLimit.amount)} ${TOKEN_SYMBOL}` : '—'
   const badge = inviteBadge(status, cutoffPassed)
   const showCommitmentForm = status.phase === 'collecting' && !cutoffPassed
 
@@ -867,17 +903,34 @@ export function Invite({ roundParam }: { roundParam: string }) {
                 <div className="ct-stack--sm">
                   <MoneyField
                     id="invite-limit"
-                    label="Your private limit"
+                    label={supportsReserve ? 'Usual limit' : 'Your private limit'}
                     value={limitRaw}
                     onChange={(next) => {
                       setLimitRaw(next)
                       setConfirmZero(false)
+                      setCombinedConfirmed(false)
                     }}
                     unit={TOKEN_SYMBOL}
                     placeholder="300"
                     hint="Typed exactly with up to six decimals. Never rounded or clamped."
                     error={parsedLimit.error}
                   />
+
+                  {supportsReserve ? (
+                    <MoneyField
+                      id="invite-reserve"
+                      label="Extra if needed"
+                      value={reserveRaw}
+                      onChange={(next) => {
+                        setReserveRaw(next)
+                        setCombinedConfirmed(false)
+                      }}
+                      unit={TOKEN_SYMBOL}
+                      placeholder="0"
+                      hint="Optional. Used only if ordinary funding falls short. Leave blank or enter 0 for none."
+                      error={parsedReserve.error}
+                    />
+                  ) : null}
 
                   {isZero ? (
                     <label className="ct-checkbox-row">
@@ -889,26 +942,20 @@ export function Invite({ roundParam }: { roundParam: string }) {
                         }}
                       />
                       <span>
-                        I confirm my limit is 0 {TOKEN_SYMBOL} for this round. My zero stays
-                        private.
+                        {supportsReserve
+                          ? `I confirm my usual limit is 0 ${TOKEN_SYMBOL} for this round. My amounts stay private.`
+                          : `I confirm my limit is 0 ${TOKEN_SYMBOL} for this round. My zero stays private.`}
                       </span>
                     </label>
                   ) : null}
 
-                  <dl className="ct-ledger">
-                    <div className="ct-ledger-row">
-                      <dt>Maximum locked</dt>
-                      <dd>{displayMax}</dd>
-                    </div>
-                    <div className="ct-ledger-row">
-                      <dt>Maximum bill charge</dt>
-                      <dd>{displayMax}</dd>
-                    </div>
-                    <div className="ct-ledger-row">
-                      <dt>Unused funds</dt>
-                      <dd>Returned to your wallet</dd>
-                    </div>
-                  </dl>
+                  <CommitmentSummary
+                    mode="entry"
+                    supportsReserve={supportsReserve}
+                    ordinaryAmount={parsedLimit.amount}
+                    reserveAmount={parsedReserve.amount}
+                    tokenSymbol={TOKEN_SYMBOL}
+                  />
 
                   {!wallet.connected ? (
                     <button
@@ -960,28 +1007,18 @@ export function Invite({ roundParam }: { roundParam: string }) {
 
               {step === 'review' || step === 'approved' ? (
                 <div className="ct-stack--sm">
-                  <dl className="ct-ledger">
-                    <div className="ct-ledger-row ct-ledger-row--total">
-                      <dt>Maximum locked</dt>
-                      <dd>{displayMax}</dd>
-                    </div>
-                    <div className="ct-ledger-row">
-                      <dt>Token operator spender</dt>
-                      <dd className="ct-mono">{status.round}</dd>
-                    </div>
-                    <div className="ct-ledger-row">
-                      <dt>Approval expiry</dt>
-                      <dd>Up to 5 minutes (capped at funding cutoff)</dd>
-                    </div>
-                    <div className="ct-ledger-row">
-                      <dt>Network cost (caller pays)</dt>
-                      <dd>{fee ? formatFee(fee.fee) : 'Shown in your wallet before signing'}</dd>
-                    </div>
-                    <div className="ct-ledger-row">
-                      <dt>If shortfall or expired</dt>
-                      <dd>Recipient receives 0; deposit owed back</dd>
-                    </div>
-                  </dl>
+                  <CommitmentSummary
+                    mode={step}
+                    supportsReserve={supportsReserve}
+                    ordinaryAmount={parsedLimit.amount}
+                    reserveAmount={parsedReserve.amount}
+                    tokenSymbol={TOKEN_SYMBOL}
+                    roundAddress={status.round}
+                    {...(fee ? { feeText: formatFee(fee.fee) } : {})}
+                    showCombinedConfirm={supportsReserve && step === 'review'}
+                    combinedConfirmed={combinedConfirmed}
+                    onCombinedConfirmChange={setCombinedConfirmed}
+                  />
 
                   {step === 'review' ? (
                     <div className="ct-stack--xs">
@@ -995,7 +1032,12 @@ export function Invite({ roundParam }: { roundParam: string }) {
                           ref={approveBtnRef}
                           type="button"
                           className="ct-btn ct-btn--primary"
-                          disabled={busy || !runtime.fundingEnabled}
+                          disabled={
+                            busy ||
+                            !runtime.fundingEnabled ||
+                            combinedTotal === null ||
+                            (supportsReserve && !combinedConfirmed)
+                          }
                           onClick={() => {
                             void handleApprove()
                           }}
@@ -1007,6 +1049,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
                           className="ct-btn ct-btn--secondary"
                           disabled={busy}
                           onClick={() => {
+                            setCombinedConfirmed(false)
                             setStep('entry')
                           }}
                         >
@@ -1091,6 +1134,14 @@ export function Invite({ roundParam }: { roundParam: string }) {
                 Publicly visible: wallet addresses, timestamps, the invoice amount, transaction
                 submission timing, gas fees, and the single final outcome (paid or unsuccessful).
               </p>
+              {supportsReserve ? (
+                <p>
+                  Ordinary limits go first. Optional extra support is used only if ordinary limits
+                  fall short; both are pulled and returned together in one transfer. Your own
+                  receipt may let you infer whether extra was needed for the group, though never
+                  another person&apos;s amounts.
+                </p>
+              ) : null}
               <p>
                 Token observer policy: the configured testnet token contract exposes an observer
                 count check before funding. Anyone holding a wallet can choose to share their own

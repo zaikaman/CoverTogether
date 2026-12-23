@@ -37,7 +37,7 @@ contract Factory {
 
     function create(Terms memory t, bytes32 salt) private returns (Round round) {
         require(block.chainid == 97 || block.chainid == 31337);
-        require(t.asset == address(token) && t.recipient != address(0) && t.policyVersion == 1);
+        require(t.asset == address(token) && t.recipient != address(0) && t.policyVersion == 2);
         require(t.price > 0 && t.price <= MAX_FIELD && t.cutoff > block.timestamp && t.deadline > t.cutoff);
         for (uint256 i; i < 4; i++) {
             require(t.owners[i] != address(0));

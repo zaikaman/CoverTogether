@@ -10,6 +10,12 @@ library SmartSplit {
 
     // All four operands have already been bounded at acceptance.
     function level(euint64[4] memory caps, uint64 price) internal returns (euint64 best, ebool covered) {
+        euint64 target;
+        (best, target) = levelFor(caps, FHE.asEuint64(price));
+        covered = FHE.eq(target, price);
+    }
+
+    function levelFor(euint64[4] memory caps, euint64 price) internal returns (euint64 best, euint64 target) {
         euint64[4] memory a;
         for (uint256 i; i < 4; i++) {
             a[i] = caps[i];
@@ -20,8 +26,7 @@ library SmartSplit {
         swap(a, 1, 3);
         swap(a, 1, 2);
         euint64 sum = FHE.add(FHE.add(a[0], a[1]), FHE.add(a[2], a[3]));
-        covered = FHE.ge(sum, price);
-        euint64 target = FHE.min(sum, price);
+        target = FHE.min(sum, price);
         best = FHE.div(target, 4);
         euint64 prefix = a[0];
         for (uint64 k = 1; k < 4; k++) {
@@ -35,7 +40,13 @@ library SmartSplit {
         internal
         returns (euint64[4] memory charges)
     {
-        euint64 remaining = FHE.asEuint64(price);
+        return allocateFor(caps, FHE.asEuint64(price), best, covered);
+    }
+
+    function allocateFor(euint64[4] memory caps, euint64 remaining, euint64 best, ebool covered)
+        internal
+        returns (euint64[4] memory charges)
+    {
         euint64 zero = FHE.asEuint64(0);
         for (uint256 i; i < 4; i++) {
             charges[i] = FHE.min(caps[i], best);

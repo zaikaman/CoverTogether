@@ -1,0 +1,78 @@
+{
+  "mode": "Local synthetic Forge FHE harness with FaultingToken",
+  "chainId": 31337,
+  "policyVersion": 2,
+  "liveVerified": false,
+  "publicFundingEnabled": false,
+  "reconciliation": "All four ordinary charges, reserve charges and returns match the bigint simulator. Each round closes with zero escrow balance.",
+  "calls": "Four paired commits, readiness request and proof, four computation steps, decision proof, payout proof on success, closure proof.",
+  "transfers": "Four combined pulls and four combined returns, including zero amounts. One additional payment only on success.",
+  "comparisons": [
+    {
+      "name": "testGap",
+      "outcome": "paid",
+      "actions": 13,
+      "gasTotal": 21186479,
+      "peakGas": 5532158,
+      "peakHcu": 10089256,
+      "peakDepth": 2949000,
+      "harnessDuration": "145ms 636µs"
+    },
+    {
+      "name": "testOrdinaryFirst",
+      "outcome": "paid",
+      "actions": 13,
+      "gasTotal": 21186431,
+      "peakGas": 5532146,
+      "peakHcu": 10089256,
+      "peakDepth": 2949000,
+      "harnessDuration": "168ms 552µs 900ns"
+    },
+    {
+      "name": "testZeroReserve",
+      "outcome": "paid",
+      "actions": 13,
+      "gasTotal": 21186407,
+      "peakGas": 5532146,
+      "peakHcu": 10089256,
+      "peakDepth": 2949000,
+      "harnessDuration": "140ms 475µs 500ns"
+    },
+    {
+      "name": "testCappedResidual",
+      "outcome": "paid",
+      "actions": 13,
+      "gasTotal": 21186479,
+      "peakGas": 5532158,
+      "peakHcu": 10089256,
+      "peakDepth": 2949000,
+      "harnessDuration": "155ms 506µs 900ns"
+    },
+    {
+      "name": "testOddResidualUsesRosterOrder",
+      "outcome": "paid",
+      "actions": 13,
+      "gasTotal": 21186491,
+      "peakGas": 5532158,
+      "peakHcu": 10089256,
+      "peakDepth": 2949000,
+      "harnessDuration": "156ms 357µs 900ns"
+    },
+    {
+      "name": "testOneUnitShort",
+      "outcome": "unsuccessful",
+      "actions": 12,
+      "gasTotal": 20435653,
+      "peakGas": 5576933,
+      "peakHcu": 10089384,
+      "peakDepth": 2949000,
+      "harnessDuration": "165ms 921µs 200ns"
+    }
+  ],
+  "limitations": "Test durations include setup and mock execution. Gas includes harness overhead. Participation, transactions, timing, final outcome and recovery remain observable. Local results cannot rule out live gas or timing differences.",
+  "pending": [
+    "T061 browser checks",
+    "Versioned chain 97 release, paired live runs, access checks and core rerun"
+  ],
+  "reproduce": "Set RECORD_SAFETY_NET=1 and run npx vitest run tests/integration/safety-net.test.ts"
+}

@@ -12,8 +12,7 @@ contract SettlementTest is PaymentFixture {
         deposit(3, 500 * U - 1, 1);
         step();
         resolve();
-        step();
-        step();
+        compute();
         resolve();
         resolve();
         assertTrue(round.phase() == Phase.Closed);
@@ -35,9 +34,7 @@ contract SettlementTest is PaymentFixture {
         conserved();
         resolve();
         conserved();
-        step();
-        conserved();
-        step();
+        compute();
         conserved();
         resolve();
         conserved();
@@ -75,8 +72,7 @@ contract SettlementTest is PaymentFixture {
         fund();
         step();
         resolve();
-        step();
-        step();
+        compute();
     }
 
     function testPartialPaymentHolds() public {

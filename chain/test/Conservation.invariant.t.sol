@@ -10,8 +10,7 @@ contract ConservationTest is PaymentFixture {
         fund();
         step();
         resolve();
-        step();
-        step();
+        compute();
         resolve();
         token.setFault(true, 100);
         resolve();

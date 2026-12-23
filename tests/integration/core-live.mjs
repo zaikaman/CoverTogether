@@ -22,7 +22,7 @@ import { bscTestnet } from '@zama-fhe/sdk/chains'
 import { createConfig } from '@zama-fhe/sdk/viem'
 import { node } from '@zama-fhe/sdk/node'
 import { ZamaSDK, MemoryStorage } from '@zama-fhe/sdk'
-import { FactoryAbi, RoundAbi } from '../../packages/protocol/src/generated/abi.ts'
+import { FactoryAbi, CoreRoundAbi as RoundAbi } from '../../packages/protocol/src/generated/abi.ts'
 const rpc = 'https://data-seed-prebsc-1-s1.bnbchain.org:8545'
 const transport = http(rpc, { retryCount: 0, timeout: 20000 })
 const client = createPublicClient({ chain, transport, cacheTime: 0, pollingInterval: 750 })
@@ -149,6 +149,12 @@ async function send(label, i, to, data = '0x', value = 0n) {
 const call = (label, i, to, fn, args, contract = abi) =>
   send(label, i, to, encodeFunctionData({ abi: contract, functionName: fn, args }))
 async function deploy() {
+  // A v2 build must never overwrite the deployed core-v1 manifest.
+  const round = json('chain/out/Round.sol/Round.json')
+  check(
+    JSON.stringify(round.abi) === JSON.stringify(RoundAbi),
+    'Use the core-v1 build for core deployment',
+  )
   const artifact = json('chain/out/Factory.sol/Factory.json')
   const dry = json('chain/broadcast/Deploy.s.sol/97/dry-run/run-latest.json')
   const tx = dry.transactions[0].transaction

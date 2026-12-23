@@ -43,6 +43,8 @@ struct Receipt {
     uint64 revision;
     euint64 deposited;
     euint64 charged;
+    euint64 ordinaryUsed;
+    euint64 reserveUsed;
     euint64 returned;
     euint64 outstanding;
     ebool accepted;
@@ -51,6 +53,8 @@ struct Receipt {
 struct Slot {
     ebool accepted;
     euint64 backing;
+    euint64 ordinary;
+    euint64 reserve;
     euint64 credit;
     euint64 returned;
     euint64 charge;

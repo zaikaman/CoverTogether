@@ -61,9 +61,9 @@ it(
     const paid = actions('testUnequalPayment')
     const short = actions('testInterruptedShortfall')
     const timeout = actions('testDecisionTimeout')
-    expect(paid).toHaveLength(11)
-    expect(short).toHaveLength(13)
-    expect(timeout).toHaveLength(10)
+    expect(paid).toHaveLength(13)
+    expect(short).toHaveLength(15)
+    expect(timeout).toHaveLength(12)
 
     function totals(name: string) {
       const logs = logsFor(name)
@@ -99,12 +99,12 @@ it(
         },
         runtimeBytes: runtime,
         localActionDeltas: {
-          payoutAndReturns: paid[9],
-          interruptedShortfall: short[8],
-          recover: short[10],
-          recheck: short[11],
-          close: short[12],
-          expire: timeout[8],
+          payoutAndReturns: paid[11],
+          interruptedShortfall: short[10],
+          recover: short[12],
+          recheck: short[13],
+          close: short[14],
+          expire: timeout[10],
         },
         uiChecks: {
           suite: 'tests/e2e/recovery.spec.ts',

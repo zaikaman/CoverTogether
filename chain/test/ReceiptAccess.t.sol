@@ -12,8 +12,7 @@ contract ReceiptAccessTest is PaymentFixture {
         OwnerReceipt memory previous = round.receiptHandles(0);
         step();
         resolve();
-        step();
-        step();
+        compute();
         resolve();
         resolve();
         resolve();
@@ -24,14 +23,15 @@ contract ReceiptAccessTest is PaymentFixture {
             assertEq(r.revision, 2);
             if (i == 0) assertNotEq(euint64.unwrap(previous.deposited), euint64.unwrap(r.deposited));
             address[3] memory denied = [t.owners[i == 0 ? 1 : 0], t.recipient, address(555)];
-            euint64[4] memory fields = [r.deposited, r.charged, r.returned, r.outstanding];
+            euint64[6] memory fields =
+                [r.ordinaryUsed, r.reserveUsed, r.deposited, r.charged, r.returned, r.outstanding];
             for (uint256 j; j < 3; j++) {
                 vm.expectRevert();
                 vm.prank(denied[j]);
                 round.receiptHandles(i);
                 assertTrue(FHE.isAllowed(r.accepted, owner));
                 assertFalse(FHE.isAllowed(r.accepted, denied[j]));
-                for (uint256 k; k < 4; k++) {
+                for (uint256 k; k < fields.length; k++) {
                     assertTrue(FHE.isAllowed(fields[k], owner));
                     assertFalse(FHE.isAllowed(fields[k], denied[j]));
                 }

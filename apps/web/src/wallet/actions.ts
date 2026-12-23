@@ -8,7 +8,7 @@ import {
   type Hex,
 } from 'viem'
 import { bscTestnet } from 'viem/chains'
-import { RoundAbi, IConfidentialTokenAbi } from '@covertogether/protocol/abi'
+import { CoreRoundAbi, RoundAbi, IConfidentialTokenAbi } from '@covertogether/protocol/abi'
 import { commit, getStatus, type Call } from '@covertogether/protocol/round'
 import { expire, reconcile, recover, retry } from '@covertogether/protocol/recovery'
 import type { SnapshotReader } from '@covertogether/protocol/network'
@@ -149,11 +149,20 @@ export async function encryptedSubmission(
   context: FundingContext,
   limit: bigint,
   nonce: bigint,
+  reserve = 0n,
 ) {
   const status = await eligible(session, context)
-  const { encryptedValues, inputProof } = await encryptAmount(session, limit)
-  const input = encryptedValues[0]
-  if (!input) throw Error('Encryption unavailable.')
+  const paired = status.terms.policyVersion === 2
+  if (!paired && reserve !== 0n) throw Error('This round does not support a reserve.')
+  const { encryptedValues, inputProof } = await encryptAmount(
+    session,
+    limit,
+    paired ? reserve : undefined,
+  )
+  const [ordinary, extra] = encryptedValues
+  if (!ordinary || encryptedValues.length !== (paired ? 2 : 1) || (paired && !extra))
+    throw Error('Encryption unavailable.')
+  const input = extra ? ([ordinary, extra] as const) : ordinary
   return runPrivate(session, () =>
     commit(
       context.reader,
@@ -192,10 +201,13 @@ export async function submit(
     const until = decoded.args[1]
     if (until !== 0) await approval(session, context, until)
   } else if (to.toLowerCase() === session.identity.round) {
-    const decoded = decodeFunctionData({ abi: RoundAbi, data })
+    const status = await eligible(session, context)
+    const decoded = decodeFunctionData({
+      abi: status.terms.policyVersion === 2 ? RoundAbi : CoreRoundAbi,
+      data,
+    })
     if (decoded.functionName !== 'commit' || decoded.args[3] !== context.digest)
       throw Error('Review the invitation again.')
-    await eligible(session, context)
   } else throw Error('Unexpected destination.')
   await checkWallet(session, wallet)
   return runPrivate(session, () =>
@@ -221,7 +233,7 @@ export async function authorizeReceipt(
     if (slot < 0) throw Error('No owner receipt.')
     const handles = await reader.client.readContract({
       address: round,
-      abi: RoundAbi,
+      abi: status.terms.policyVersion === 2 ? RoundAbi : CoreRoundAbi,
       functionName: 'receiptHandles',
       args: [slot],
       account: session.identity.account,
@@ -254,7 +266,11 @@ export async function authorizeReceipt(
     try {
       await runPrivate(session, () => sdk.permits.grantPermit([round]))
       const { deposited, charged, returned, outstanding, accepted, revision } = handles
-      const fields = [deposited, charged, returned, outstanding, accepted]
+      const breakdown =
+        'ordinaryUsed' in handles
+          ? ([handles.ordinaryUsed, handles.reserveUsed] as const)
+          : undefined
+      const fields = [deposited, charged, returned, outstanding, accepted, ...(breakdown ?? [])]
       const values = await runPrivate(session, () =>
         sdk.decryption.decryptValues(
           fields.map((encryptedValue) => ({ contractAddress: round, encryptedValue })),
@@ -265,6 +281,8 @@ export async function authorizeReceipt(
         revision,
         deposited: values[deposited],
         charged: values[charged],
+        ordinaryCharged: values[breakdown?.[0] ?? charged],
+        extraCharged: breakdown ? values[breakdown[1]] : 0n,
         returned: values[returned],
         outstanding: values[outstanding],
         accepted: values[accepted],

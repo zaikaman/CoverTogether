@@ -12,7 +12,7 @@ import {
 } from 'viem'
 import {
   FactoryAbi,
-  RoundAbi,
+  CoreRoundAbi as RoundAbi,
   IConfidentialTokenAbi,
 } from '../../packages/protocol/src/generated/abi.ts'
 const json = (p) => JSON.parse(readFileSync(p, 'utf8'))

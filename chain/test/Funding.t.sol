@@ -42,7 +42,7 @@ contract FundingTest is PaymentFixture {
 
     function testBinding() public {
         address who = t.owners[0];
-        (externalEuint64 h, bytes memory p) = encryptUint64(5, address(round), who);
+        (externalEuint64[2] memory h, bytes memory p) = pair(5, 0, who);
         vm.expectRevert();
         round.commit(h, p, 1, digest);
         vm.expectRevert();
@@ -56,7 +56,7 @@ contract FundingTest is PaymentFixture {
         vm.expectRevert();
         vm.prank(who);
         round.commit(h, p, 2, digest);
-        (h, p) = encryptUint64(6, address(round), who);
+        (h, p) = pair(6, 0, who);
         vm.expectRevert();
         vm.prank(who);
         round.commit(h, p, 1, digest);

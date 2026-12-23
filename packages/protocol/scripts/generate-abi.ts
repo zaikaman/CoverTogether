@@ -7,6 +7,16 @@ for (const name of ['Factory', 'Round', 'IConfidentialToken']) {
   const input = new URL('../../../chain/out/' + name + '.sol/' + name + '.json', import.meta.url)
   const artifact = JSON.parse(readFileSync(input, 'utf8')) as { abi: unknown }
   if (!Array.isArray(artifact.abi)) throw Error('Missing ABI for ' + name)
+  if (name === 'Round') {
+    // Preserve the deployed core-v1 selectors and tuple layout for historical rounds.
+    const legacy = JSON.parse(
+      readFileSync(new URL('./core-v1-overrides.json', import.meta.url), 'utf8'),
+    ) as { name: string }[]
+    const core = artifact.abi.map(
+      (entry: { name?: string }) => legacy.find((x) => x.name === entry.name) ?? entry,
+    )
+    source += 'export const CoreRoundAbi = ' + JSON.stringify(core) + ' as const\n'
+  }
   source += 'export const ' + name + 'Abi = ' + JSON.stringify(artifact.abi) + ' as const\n'
 }
 const output = await format(source, { ...(await resolveConfig(target)), filepath: target })

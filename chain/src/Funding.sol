@@ -13,33 +13,42 @@ abstract contract Funding is Receipts {
     uint8 internal submitted;
     bool internal changed;
 
-    function commit(externalEuint64 input, bytes calldata proof, uint256 nonce, bytes32 digest) external transition {
+    function commit(externalEuint64[2] calldata inputs, bytes calldata proof, uint256 nonce, bytes32 digest)
+        external
+        transition
+    {
         require(phase == Phase.Collecting && block.timestamp < bill.cutoff && digest == termsHash);
         uint8 i = 0;
         while (i < 4 && bill.owners[i] != msg.sender) i++;
         require(i < 4 && !nonces[msg.sender][nonce]);
-        bytes32 h = externalEuint64.unwrap(input);
-        require(proof.length != 0 && h != 0 && !used[h]);
-        used[h] = true;
+        require(proof.length != 0);
+        for (uint256 j; j < 2; j++) {
+            bytes32 h = externalEuint64.unwrap(inputs[j]);
+            require(h != 0 && !used[h]);
+            used[h] = true;
+        }
         nonces[msg.sender][nonce] = true;
-        euint64 value = FHE.fromExternal(input, proof);
-        accept(i, value);
+        accept(i, FHE.fromExternal(inputs[0], proof), FHE.fromExternal(inputs[1], proof));
         submitted |= uint8(1 << i);
         changed = true;
     }
 
-    function accept(uint8 i, euint64 value) private {
+    function accept(uint8 i, euint64 value, euint64 reserve) private {
         Slot storage s = slots[i];
         euint64 zero = FHE.asEuint64(0);
         ebool eligible = FHE.and(FHE.not(s.accepted), FHE.eq(s.credit, 0));
-        eligible = FHE.and(eligible, FHE.le(value, MAX_FIELD));
+        eligible = FHE.and(eligible, FHE.and(FHE.le(value, MAX_FIELD), FHE.le(reserve, MAX_FIELD)));
         // Reserve space for a full next deposit in the cumulative receipt.
-        eligible = FHE.and(eligible, FHE.le(s.returned, type(uint64).max - MAX_FIELD));
-        euint64 pull = FHE.select(eligible, value, zero);
+        eligible = FHE.and(eligible, FHE.le(s.returned, type(uint64).max - 2 * MAX_FIELD));
+        euint64 pull = FHE.add(FHE.select(eligible, value, zero), FHE.select(eligible, reserve, zero));
         FHE.allowTransient(pull, bill.asset);
         euint64 received = IConfidentialToken(bill.asset).confidentialTransferFrom(msg.sender, address(this), pull);
         require(FHE.isInitialized(received));
         ebool exact = FHE.and(eligible, FHE.eq(received, pull));
+        s.ordinary = FHE.select(exact, value, s.ordinary);
+        s.reserve = FHE.select(exact, reserve, s.reserve);
+        FHE.allowThis(s.ordinary);
+        FHE.allowThis(s.reserve);
         s.backing = FHE.select(exact, received, s.backing);
         s.accepted = FHE.or(s.accepted, exact);
         s.credit = FHE.add(s.credit, FHE.select(exact, zero, received));

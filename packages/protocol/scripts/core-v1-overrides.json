@@ -1,0 +1,81 @@
+[
+  {
+    "type": "function",
+    "name": "commit",
+    "inputs": [
+      {
+        "name": "input",
+        "type": "bytes32",
+        "internalType": "externalEuint64"
+      },
+      {
+        "name": "proof",
+        "type": "bytes",
+        "internalType": "bytes"
+      },
+      {
+        "name": "nonce",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "digest",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "receiptHandles",
+    "inputs": [
+      {
+        "name": "i",
+        "type": "uint8",
+        "internalType": "uint8"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct Receipt",
+        "components": [
+          {
+            "name": "revision",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "deposited",
+            "type": "bytes32",
+            "internalType": "euint64"
+          },
+          {
+            "name": "charged",
+            "type": "bytes32",
+            "internalType": "euint64"
+          },
+          {
+            "name": "returned",
+            "type": "bytes32",
+            "internalType": "euint64"
+          },
+          {
+            "name": "outstanding",
+            "type": "bytes32",
+            "internalType": "euint64"
+          },
+          {
+            "name": "accepted",
+            "type": "bytes32",
+            "internalType": "ebool"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  }
+]

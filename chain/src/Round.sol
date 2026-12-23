@@ -2,14 +2,11 @@
 pragma solidity 0.8.28;
 
 import {PaymentTypes, Terms, Phase, Purpose, Receipt, Outcome} from "./PaymentTypes.sol";
-import {Settlement} from "./Settlement.sol";
-import {SmartSplit} from "./SmartSplit.sol";
+import {SafetyNet} from "./SafetyNet.sol";
 import {ZamaBscConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
-import {FHE, euint64, ebool} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool} from "@fhevm/solidity/lib/FHE.sol";
 
-contract Round is Settlement, ZamaBscConfig {
-    euint64 private best;
-    ebool private covered;
+contract Round is SafetyNet, ZamaBscConfig {
     constructor(Terms memory t, address creator, bytes32 id) PaymentTypes(t, creator, id) {}
 
     function terms() external view returns (Terms memory) {
@@ -59,20 +56,8 @@ contract Round is Settlement, ZamaBscConfig {
             stage = 0;
             closure();
         } else {
-            euint64[4] memory caps;
-            for (uint256 i; i < 4; i++) {
-                caps[i] = slots[i].backing;
-            }
-            if (stage == 0) {
-                (best, covered) = SmartSplit.level(caps, bill.price);
-                FHE.allowThis(best);
-                FHE.allowThis(covered);
-                stage = 1;
-            } else {
-                provisional = SmartSplit.allocate(caps, bill.price, best, covered);
-                for (uint256 i; i < 4; i++) {
-                    FHE.allowThis(provisional[i]);
-                }
+            ebool covered = computeLayer();
+            if (++stage == 4) {
                 stage = 0;
                 phase = Phase.Verifying;
                 request(Purpose.Decision, covered);

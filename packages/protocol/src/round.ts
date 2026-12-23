@@ -1,5 +1,5 @@
 import { encodeFunctionData, type ContractFunctionReturnType, type Hex, zeroHash } from 'viem'
-import { FactoryAbi, RoundAbi } from './generated/abi.js'
+import { FactoryAbi, CoreRoundAbi, RoundAbi } from './generated/abi.js'
 import { readSnapshot, validateAddress, type SnapshotReader } from './network.js'
 import { EXPECTED_TOKEN } from './preflight.js'
 import { NetworkError, type Address, type RoundPhase } from './types.js'
@@ -10,7 +10,7 @@ function conflict(): never {
   throw new NetworkError('conflict', 'Refresh the round before continuing.')
 }
 function valid(t: Terms) {
-  if (t.policyVersion !== 1 || t.asset.toLowerCase() !== EXPECTED_TOKEN)
+  if ((t.policyVersion !== 1 && t.policyVersion !== 2) || t.asset.toLowerCase() !== EXPECTED_TOKEN)
     throw new NetworkError('policy_changed', 'Unsupported terms.')
   validateAddress(t.recipient)
   t.owners.forEach(validateAddress)
@@ -128,7 +128,7 @@ export async function commit(
   round: Address,
   version: bigint,
   digest: Hex,
-  input: Hex,
+  input: Hex | readonly [Hex, Hex],
   proof: Hex,
   nonce: bigint,
 ): Promise<Call> {
@@ -140,15 +140,20 @@ export async function commit(
     status.chainTime >= BigInt(status.terms.cutoff)
   )
     conflict()
-  return {
-    chainId: 97,
-    to: round,
-    data: encodeFunctionData({
-      abi: RoundAbi,
-      functionName: 'commit',
-      args: [input, proof, nonce, digest],
-    }),
-  }
+  if ((status.terms.policyVersion === 1) !== (typeof input === 'string')) conflict()
+  const data =
+    typeof input === 'string'
+      ? encodeFunctionData({
+          abi: CoreRoundAbi,
+          functionName: 'commit',
+          args: [input, proof, nonce, digest],
+        })
+      : encodeFunctionData({
+          abi: RoundAbi,
+          functionName: 'commit',
+          args: [input, proof, nonce, digest],
+        })
+  return { chainId: 97, to: round, data }
 }
 export async function advance(
   reader: SnapshotReader,

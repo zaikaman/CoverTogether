@@ -146,15 +146,17 @@
 
 ### Tests first
 
-- [ ] T060 [P] [US3] Test ordinary-first settlement, zero reserve, $50/$250 reserves covering a $150 gap, combined bounds and one-unit residual failure in `chain/test/SafetyNet.t.sol` against T052.
-- [ ] T061 [P] [US3] Test identical visible steps, combined consent, private receipt breakdown and absence of public reserve signals in `tests/e2e/reserve.spec.ts`.
+- [X] T060 [P] [US3] Test ordinary-first settlement, zero reserve, $50/$250 reserves covering a $150 gap, combined bounds and one-unit residual failure in `chain/test/SafetyNet.t.sol` against T052.
+- [X] T061 [P] [US3] Test identical visible steps, combined consent, private receipt breakdown and absence of public reserve signals in `tests/e2e/reserve.spec.ts`.
 
 ### Implementation
 
-- [ ] T062 [US3] Add encrypted reserve ceilings and one combined deposit to `chain/src/Funding.sol` and capped residual allocation to `chain/src/SafetyNet.sol`. Execute fixed steps for zero and nonzero reserves.
-- [ ] T063 [US3] Integrate reserve use, one combined return and owner-only breakdown in `chain/src/Round.sol` and `chain/src/Receipts.sol`. Regenerate bindings and extend `apps/web/src/wallet/actions.ts`.
-- [ ] T064 [US3] Show optional support, total exposure, explicit confirmation and returned excess in `apps/web/src/components/CommitmentSummary.tsx`, `apps/web/src/routes/Invite.tsx` and `apps/web/src/components/ReceiptLedger.tsx`.
+- [X] T062 [US3] Add encrypted reserve ceilings and one combined deposit to `chain/src/Funding.sol` and capped residual allocation to `chain/src/SafetyNet.sol`. Execute fixed steps for zero and nonzero reserves.
+- [X] T063 [US3] Integrate reserve use, one combined return and owner-only breakdown in `chain/src/Round.sol` and `chain/src/Receipts.sol`. Regenerate bindings and extend `apps/web/src/wallet/actions.ts`.
+- [X] T064 [US3] Show optional support, total exposure, explicit confirmation and returned excess in `apps/web/src/components/CommitmentSummary.tsx`, `apps/web/src/routes/Invite.tsx` and `apps/web/src/components/ReceiptLedger.tsx`.
 - [ ] T065 [US3] Run T060–T061 and the live reserve pair using the optional release procedure below. Compare public calls, gas, timing and transfer patterns and record reconciliation and remaining inferences in `evidence/safety-net.json`.
+
+**Phase 6 verification** — T060, T061, T062, T063 and T064 are complete locally for policy v2. The wallet accepts an optional reserve after the nonce. Zero and positive reserves use the same paired input, identical visible steps, combined consent confirmation, anchored `CommitmentSummary` and four computation stages. Existing core-v1 receipts remain readable and keep single-field entry. Six synthetic ledgers match the reference simulator; see [local measurements](../../evidence/safety-net.json). Browser E2E (`tests/e2e/reserve.spec.ts`), axe accessibility and responsive visual checks (1440/768/390/320 px and 200% zoom at 320 px) pass with zero overflow. T065 requires a separate chain 97 release, paired live runs, access checks and a core rerun. Public funding remains paused (`LIVE_FUNDING_ENABLED = false`).
 
 ## Phase 7 — US4 · Verify a provider's right to claim (P2)
 

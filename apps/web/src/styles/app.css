@@ -343,9 +343,9 @@ textarea {
   justify-content: center;
   gap: var(--ct-space-2);
   min-height: 3rem;
-  min-width: 2.75rem;
+  min-width: 0;
   max-width: 100%;
-  padding: 0.65rem 1.35rem;
+  padding: 0.65rem clamp(12px, 3.5vw, 22px);
   border-radius: var(--ct-radius-control);
   border: 1.5px solid transparent;
   font-size: 1rem;
@@ -360,6 +360,10 @@ textarea {
     border-color 140ms ease-out,
     color 140ms ease-out;
   text-align: center;
+}
+
+.ct-btn > svg {
+  flex: none;
 }
 
 .ct-btn--primary {
@@ -410,7 +414,7 @@ textarea {
 
 .ct-btn--sm {
   min-height: 2.75rem;
-  padding: 0.45rem 0.85rem;
+  padding: 0.45rem clamp(10px, 3vw, 14px);
   font-size: 0.9375rem;
   border-radius: var(--ct-radius-input);
 }
@@ -971,7 +975,116 @@ textarea {
 
 .ct-ledger-divider {
   border-top: 1.5px solid var(--ct-rule);
-  margin: var(--ct-space-2) 0;
+  margin: var(--ct-space-3) 0 var(--ct-space-2);
+}
+
+.ct-ledger-group {
+  display: grid;
+  gap: var(--ct-space-2);
+  min-width: 0;
+}
+
+.ct-ledger-group-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--ct-muted);
+}
+
+/* Commitment summary (anchored worst-case exposure + combined consent) */
+.ct-commitment-box {
+  display: grid;
+  gap: clamp(12px, 3vw, 18px);
+  padding: clamp(12px, 3vw, 20px);
+  border-radius: var(--ct-radius-input);
+  border: 1px solid var(--ct-rule);
+  background: var(--ct-canvas);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ct-commitment-head {
+  display: grid;
+  gap: 0.15rem;
+  padding-bottom: var(--ct-space-3);
+  border-bottom: 1px solid var(--ct-rule);
+  min-width: 0;
+}
+
+.ct-commitment-label {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ct-muted);
+}
+
+.ct-commitment-total {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.45rem;
+  font-size: clamp(1.5rem, 3.2vw, 2rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--ct-evergreen);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.ct-commitment-unit {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ct-muted);
+}
+
+.ct-commitment-ledger .ct-ledger-row {
+  padding-bottom: var(--ct-space-2);
+  min-width: 0;
+}
+
+.ct-commitment-ledger .ct-ledger-row dt,
+.ct-commitment-ledger .ct-ledger-row dd {
+  font-size: 0.9375rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ct-consent-box {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(8px, 2.5vw, 12px);
+  padding: clamp(10px, 2.5vw, 14px) clamp(10px, 3vw, 16px);
+  border-radius: var(--ct-radius-input);
+  border: 1.5px solid var(--ct-boundary);
+  background: var(--ct-paper);
+  font-size: 0.9375rem;
+  line-height: 1.48;
+  color: var(--ct-ink);
+  cursor: pointer;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.75rem;
+}
+
+.ct-consent-box > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.ct-consent-box:hover {
+  border-color: var(--ct-evergreen);
+}
+
+.ct-consent-box input[type='checkbox'] {
+  flex: none;
+  width: clamp(18px, 5vw, 22px);
+  height: clamp(18px, 5vw, 22px);
+  margin-top: 0.15rem;
+  accent-color: var(--ct-action);
 }
 
 .ct-primary-metric {
@@ -1027,6 +1140,10 @@ textarea {
   color: var(--ct-evergreen);
   cursor: pointer;
   list-style-position: outside;
+}
+
+.ct-details summary > svg {
+  flex: none;
 }
 
 .ct-details-body {
@@ -1146,12 +1263,13 @@ textarea {
 /* Recovery and return panels */
 .ct-recovery-box {
   display: grid;
-  gap: var(--ct-space-3);
-  padding: var(--ct-space-4);
+  gap: clamp(10px, 2.5vw, 14px);
+  padding: clamp(12px, 3vw, 18px);
   border-radius: var(--ct-radius-input);
   border: 1px solid var(--ct-rule);
   background: var(--ct-canvas);
   min-width: 0;
+  max-width: 100%;
   transition:
     background-color 150ms ease-in-out,
     border-color 150ms ease-in-out;
@@ -1379,6 +1497,8 @@ textarea {
   .ct-panel,
   .ct-notice,
   .ct-recovery-box,
+  .ct-commitment-box,
+  .ct-consent-box,
   .ct-status-cell,
   .ct-btn,
   .ct-money-wrap {

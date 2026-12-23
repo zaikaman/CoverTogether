@@ -1,5 +1,6 @@
 import { it, expect, vi } from 'vitest'
 import {
+  encryptedSubmission,
   approval,
   feePreview,
   prepareExpire,
@@ -28,6 +29,7 @@ import { EXPECTED_TOKEN } from '@covertogether/protocol/preflight'
 import { createNetwork } from '@covertogether/protocol/network'
 import { getStatus } from '@covertogether/protocol/round'
 
+import * as zama from '../../apps/web/src/wallet/zama.js'
 const identity = {
   chainId: 97,
   account: getAddress('0x' + '12'.repeat(20)),
@@ -106,7 +108,7 @@ it('rejects a substituted operator and allows revocation during policy drift', a
   expect(context.check).not.toHaveBeenCalled()
 })
 
-function recoveryReader(state: number, outcome: number, time = 1n) {
+function recoveryReader(state: number, outcome: number, time = 1n, policyVersion = 1) {
   const factory = getAddress('0x' + '99'.repeat(20))
   const salt = ('0x' + '33'.repeat(32)) as `0x${string}`
   const call = vi.fn().mockResolvedValue({})
@@ -131,7 +133,7 @@ function recoveryReader(state: number, outcome: number, time = 1n) {
             getAddress('0x' + '55'.repeat(20)),
             getAddress('0x' + '66'.repeat(20)),
           ],
-          policyVersion: 1,
+          policyVersion,
           cutoff: 4,
           deadline: 8,
           price: 1n,
@@ -207,4 +209,40 @@ it('validates wallet identity before submitting recovery and never retries failu
   }
   await expect(submitRecovery(session, rightWallet, badCall)).rejects.toThrow()
   expect(sendTransaction).toHaveBeenCalledTimes(1)
+})
+
+it('encrypts both v2 fields together even for zero support and refuses v1 support', async () => {
+  const session = openPrivateSession(identity)
+  const { reader, salt } = recoveryReader(0, 0, 1n, 2)
+  const context = {
+    reader,
+    version: 7n,
+    digest: zeroHash,
+    check: () =>
+      Promise.resolve({ fundingReady: true, recoveryAvailable: true as const, reasons: [] }),
+  }
+  await expect(encryptedSubmission(session, context, 1n, 1n, -1n)).rejects.toThrow('Invalid limit')
+  await expect(
+    encryptedSubmission(session, { ...context, reader: recoveryReader(0, 0).reader }, 1n, 1n, 1n),
+  ).rejects.toThrow('does not support')
+  const second = ('0x' + '77'.repeat(32)) as `0x${string}`
+  const encrypt = vi
+    .spyOn(zama, 'encryptAmount')
+    .mockResolvedValue({ encryptedValues: [salt, second], inputProof: '0x01' })
+  try {
+    for (const extra of [0n, 250n]) {
+      const call = await encryptedSubmission(session, context, 300n, 1n, extra)
+      expect(encrypt).toHaveBeenLastCalledWith(session, 300n, extra)
+      expect(decodeFunctionData({ abi: RoundAbi, data: call.data }).args).toEqual([
+        [salt, second],
+        '0x01',
+        1n,
+        zeroHash,
+      ])
+    }
+    expect(encrypt).toHaveBeenCalledTimes(2)
+  } finally {
+    encrypt.mockRestore()
+    closePrivateSession(session)
+  }
 })

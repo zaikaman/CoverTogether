@@ -28,8 +28,10 @@ export {
   watchWallet,
 } from './session.js'
 
-export async function encryptAmount(session: PrivateSession, value: bigint) {
-  if (value < 0n || value > ((1n << 64n) - 1n) / 9n) throw new RangeError('Invalid limit')
+export async function encryptAmount(session: PrivateSession, value: bigint, reserve?: bigint) {
+  const amounts = reserve === undefined ? [value] : [value, reserve]
+  if (amounts.some((amount) => amount < 0n || amount > ((1n << 64n) - 1n) / 9n))
+    throw new RangeError('Invalid limit')
   return runPrivate(session, async () => {
     const [
       relayer,
@@ -69,7 +71,7 @@ export async function encryptAmount(session: PrivateSession, value: bigint) {
     session.cleanup.add(dispose)
     try {
       return await sdk.encrypt({
-        values: [{ type: 'euint64', value }],
+        values: amounts.map((value) => ({ type: 'euint64' as const, value })),
         userAddress: session.identity.account,
         contractAddress: session.identity.round,
       })

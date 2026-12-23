@@ -19,6 +19,10 @@ abstract contract Receipts is PaymentTypes {
         address owner = bill.owners[i];
         r.revision++;
         r.deposited = disclose(FHE.add(FHE.add(s.backing, s.credit), s.returned), owner);
+        // Only the residual above the ordinary ceiling can consume reserve.
+        euint64 ordinaryUsed = FHE.min(s.charge, s.ordinary);
+        r.ordinaryUsed = disclose(ordinaryUsed, owner);
+        r.reserveUsed = disclose(FHE.sub(s.charge, ordinaryUsed), owner);
         r.charged = disclose(s.charge, owner);
         r.returned = disclose(s.returned, owner);
         r.outstanding = disclose(s.credit, owner);

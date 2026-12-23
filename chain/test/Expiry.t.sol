@@ -42,7 +42,7 @@ contract ExpiryTest is PaymentFixture {
         deposit(0, 100 * U, 1);
         deposit(1, 200 * U, 1);
         deposit(2, 600 * U, 1);
-        (externalEuint64 h, bytes memory p) = encryptUint64(300 * U, address(round), t.owners[3]);
+        (externalEuint64[2] memory h, bytes memory p) = pair(300 * U, 0, t.owners[3]);
         vm.expectRevert();
         round.expire(3);
         vm.warp(t.cutoff);
@@ -96,8 +96,7 @@ contract ExpiryTest is PaymentFixture {
         fund();
         step();
         resolve();
-        step();
-        step();
+        compute();
         (Purpose p, uint64 v, bytes memory r, bytes memory s) = proof();
         vm.warp(t.deadline);
         expireNow();
@@ -117,8 +116,7 @@ contract ExpiryTest is PaymentFixture {
         }
         step();
         resolve();
-        step();
-        step();
+        compute();
         resolve();
         resolve();
         vm.expectRevert();

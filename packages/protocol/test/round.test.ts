@@ -11,7 +11,7 @@ import {
 import { createNetwork } from '../src/network.js'
 import { EXPECTED_TOKEN } from '../src/preflight.js'
 import { decodeFunctionData, getAddress, zeroHash, type PublicClient } from 'viem'
-import { FactoryAbi, RoundAbi } from '../src/generated/abi.js'
+import { FactoryAbi, RoundAbi, CoreRoundAbi } from '../src/generated/abi.js'
 
 const address = getAddress('0x' + '12'.repeat(20))
 const factory = getAddress('0x' + '34'.repeat(20))
@@ -58,10 +58,10 @@ it('validates terms and encodes only the frozen request', async () => {
 })
 it('binds the input to the reviewed digest and proof to its purpose', async () => {
   const input = ('0x' + '22'.repeat(32)) as `0x${string}`
-  function collecting() {
+  function collecting(policyVersion = 1) {
     readContract
       .mockReturnValueOnce(true)
-      .mockReturnValueOnce(terms)
+      .mockReturnValueOnce({ ...terms, policyVersion })
       .mockReturnValueOnce(factory)
       .mockReturnValueOnce([zeroHash, zeroHash, 0, 0, 7n, 0, false])
       .mockReturnValueOnce([0, 7n, zeroHash])
@@ -70,8 +70,23 @@ it('binds the input to the reviewed digest and proof to its purpose', async () =
   await expect(commit(reader, address, 7n, input, input, '0x01', 4n)).rejects.toThrow()
   collecting()
   const call = await commit(reader, address, 7n, zeroHash, input, '0x01', 4n)
-  expect(decodeFunctionData({ abi: RoundAbi, data: call.data }).args).toEqual([
+  expect(decodeFunctionData({ abi: CoreRoundAbi, data: call.data }).args).toEqual([
     input,
+    '0x01',
+    4n,
+    zeroHash,
+  ])
+  const reserve = ('0x' + '33'.repeat(32)) as `0x${string}`
+  collecting(2)
+  await expect(commit(reader, address, 7n, zeroHash, input, '0x01', 4n)).rejects.toThrow()
+  collecting()
+  await expect(
+    commit(reader, address, 7n, zeroHash, [input, reserve], '0x01', 4n),
+  ).rejects.toThrow()
+  collecting(2)
+  const pair = await commit(reader, address, 7n, zeroHash, [input, reserve], '0x01', 4n)
+  expect(decodeFunctionData({ abi: RoundAbi, data: pair.data }).args).toEqual([
+    [input, reserve],
     '0x01',
     4n,
     zeroHash,

@@ -101,6 +101,7 @@ export type PaymentRuntime = {
     status: RoundStatusData,
     amount: bigint,
     nonce: bigint,
+    reserve?: bigint,
   ) => Promise<Hash>
   advanceRound: (round: Address, version: bigint) => Promise<Hash>
   expireRound: (reviewed: RoundStatusData) => Promise<Hash>
@@ -452,8 +453,8 @@ function createLiveRuntime(): PaymentRuntime {
       return {
         revision: result.revision,
         deposited,
-        ordinaryCharged: charged,
-        extraCharged: 0n,
+        ordinaryCharged: toBigIntValue(result.ordinaryCharged),
+        extraCharged: toBigIntValue(result.extraCharged),
         charged,
         returned,
         outstanding,
@@ -536,8 +537,8 @@ export function resolvePaymentRuntime(): PaymentRuntime {
       runPrivate(session, () => candidate.authorizeReceipt(session, round)),
     approveOperator: (session, status, until) =>
       runPrivate(session, () => candidate.approveOperator(session, status, until)),
-    commitLimit: (session, status, amount, nonce) =>
-      runPrivate(session, () => candidate.commitLimit(session, status, amount, nonce)),
+    commitLimit: (session, status, amount, nonce, reserve) =>
+      runPrivate(session, () => candidate.commitLimit(session, status, amount, nonce, reserve)),
   }
 }
 

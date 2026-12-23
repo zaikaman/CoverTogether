@@ -187,53 +187,60 @@ export function ReceiptLedger({
             </button>
           </div>
 
-          <dl className="ct-ledger">
-            <div className="ct-ledger-row">
-              <dt>Deposited</dt>
-              <dd>
-                {formatTokenAmount(receipt.deposited)} {TOKEN_SYMBOL}
-              </dd>
-            </div>
-            <div className="ct-ledger-row">
-              <dt>Ordinary charge</dt>
-              <dd>
-                {formatTokenAmount(receipt.ordinaryCharged)} {TOKEN_SYMBOL}
-              </dd>
-            </div>
-            <div className="ct-ledger-row">
-              <dt>Extra used</dt>
-              <dd>
-                {formatTokenAmount(receipt.extraCharged)} {TOKEN_SYMBOL}
-              </dd>
-            </div>
-            <div className="ct-ledger-row ct-ledger-row--total">
-              <dt>Total paid</dt>
-              <dd>
-                {formatTokenAmount(receipt.charged)} {TOKEN_SYMBOL}
-              </dd>
-            </div>
-          </dl>
+          <div className="ct-ledger-group">
+            <h2 className="ct-ledger-group-title">Charges</h2>
+            <dl className="ct-ledger">
+              <div className="ct-ledger-row">
+                <dt>Deposited</dt>
+                <dd>
+                  {formatTokenAmount(receipt.deposited)} {TOKEN_SYMBOL}
+                </dd>
+              </div>
+              <div className="ct-ledger-row">
+                <dt>Ordinary charge</dt>
+                <dd>
+                  {formatTokenAmount(receipt.ordinaryCharged)} {TOKEN_SYMBOL}
+                </dd>
+              </div>
+              <div className="ct-ledger-row">
+                <dt>Extra used</dt>
+                <dd>
+                  {formatTokenAmount(receipt.extraCharged)} {TOKEN_SYMBOL}
+                </dd>
+              </div>
+              <div className="ct-ledger-row ct-ledger-row--total">
+                <dt>Total paid</dt>
+                <dd>
+                  {formatTokenAmount(receipt.charged)} {TOKEN_SYMBOL}
+                </dd>
+              </div>
+            </dl>
+          </div>
 
           <div className="ct-ledger-divider" />
 
-          <dl className="ct-ledger">
-            <div className="ct-ledger-row">
-              <dt>Returned to you</dt>
-              <dd>
-                {formatTokenAmount(receipt.returned)} {TOKEN_SYMBOL}
-              </dd>
-            </div>
-            <div className="ct-ledger-row">
-              <dt>Still owed</dt>
-              <dd>
-                {formatTokenAmount(receipt.outstanding)} {TOKEN_SYMBOL}
-              </dd>
-            </div>
-          </dl>
+          <div className="ct-ledger-group">
+            <h2 className="ct-ledger-group-title">Returns</h2>
+            <dl className="ct-ledger">
+              <div className="ct-ledger-row">
+                <dt>Returned to you</dt>
+                <dd>
+                  {formatTokenAmount(receipt.returned)} {TOKEN_SYMBOL}
+                </dd>
+              </div>
+              <div className="ct-ledger-row">
+                <dt>Still owed</dt>
+                <dd>
+                  {formatTokenAmount(receipt.outstanding)} {TOKEN_SYMBOL}
+                </dd>
+              </div>
+            </dl>
+          </div>
 
           <p className="ct-hint">
-            Deposited equals total paid plus returned to you plus still owed. Network fees are paid
-            separately.
+            {roundStatus?.terms.policyVersion === 2
+              ? 'Deposited combines your usual limit and any optional extra. Unused amounts return together in one transfer. Deposited equals total paid plus returned to you plus still owed. Network fees are paid separately.'
+              : 'Deposited equals total paid plus returned to you plus still owed. Network fees are paid separately.'}
           </p>
 
           {payoutUnconfirmed ? (
