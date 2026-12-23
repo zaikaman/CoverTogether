@@ -33,6 +33,7 @@
     "eslint-plugin-jsx-a11y": "6"
   },
   "scripts": {
+    "evidence": "node packages/protocol/scripts/build-evidence.ts",
     "format:check": "prettier --check . && forge fmt --root chain --check",
     "format": "prettier --write . && forge fmt --root chain",
     "lint": "eslint . --max-warnings 0",

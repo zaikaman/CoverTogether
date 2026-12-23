@@ -2,7 +2,11 @@
   "name": "@covertogether/protocol",
   "private": true,
   "type": "module",
+  "imports": {
+    "#evidence-schema": "./src/evidence-schema.ts"
+  },
   "exports": {
+    "./evidence": "./src/evidence.ts",
     ".": "./src/types.ts",
     "./preflight": "./src/preflight.ts",
     "./recovery": "./src/recovery.ts",

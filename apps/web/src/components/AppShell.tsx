@@ -21,6 +21,8 @@ export function AppShell({
     }
   }, [homeBackground])
 
+  const isEvidenceArea = pathname.startsWith('/evidence') || pathname.startsWith('/replay')
+
   return (
     <div className="ct-shell">
       <a className="skip" href="#main">
@@ -34,6 +36,9 @@ export function AppShell({
         <nav className="ct-nav" aria-label="Primary">
           <a href="/playground" aria-current={pathname === '/playground' ? 'page' : undefined}>
             How it works
+          </a>
+          <a href="/evidence" aria-current={isEvidenceArea ? 'page' : undefined}>
+            Evidence
           </a>
           <a href="/create" aria-current={pathname === '/create' ? 'page' : undefined}>
             Create a payment

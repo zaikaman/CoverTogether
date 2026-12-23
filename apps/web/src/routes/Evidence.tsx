@@ -1,0 +1,487 @@
+import { evidenceIds, getEvidence, type EvidenceRecord } from '@covertogether/protocol/evidence'
+import accessReport from '../../../../evidence/access.json'
+import { ModeHeader } from '../components/ModeHeader.js'
+import {
+  AlertIcon,
+  CheckIcon,
+  ClockIcon,
+  ExternalLinkIcon,
+  LockIcon,
+  ShieldIcon,
+} from '../components/Icons.js'
+
+const UNTESTED_CAPABILITIES = [
+  {
+    name: 'Safety Net reserve (live testnet)',
+    detail: 'Tested in synthetic playground only. On-chain reserve contract deferred past core-v1.',
+  },
+  {
+    name: 'Timed coverage verifier (live testnet)',
+    detail:
+      'Synthetic merchant-timeout preset works in the playground. Live /verify/:round deferred.',
+  },
+  {
+    name: 'Affordability Discovery / Plan choice (live testnet)',
+    detail: 'Synthetic 3-option preset works in the playground. On-chain menu voting deferred.',
+  },
+  {
+    name: 'Sponsor backing, Circles & partner checkout (live)',
+    detail: 'Sponsor policy is simulated in the playground. Live P3 extensions remain untested.',
+  },
+  {
+    name: 'Public browser wallet funding',
+    detail:
+      'Paused (LIVE_FUNDING_ENABLED = false). Recorded runs used local signing on a protected preview.',
+  },
+  {
+    name: 'Testnet HCU & dependency depth telemetry',
+    detail: 'Left null in manifest.json until measured directly against relayer/node metrics.',
+  },
+] as const
+
+const EVIDENCE_GROUPS = [
+  {
+    heading: 'Core testnet payment rounds',
+    ids: ['paid', 'paid-resume', 'short', 'short-resume'],
+  },
+  {
+    heading: 'Access & privacy enforcement',
+    ids: ['access'],
+  },
+  {
+    heading: 'Recovery, expiry & fault injection',
+    ids: ['expiry', 'retry', 'recovery-local'],
+  },
+] as const
+
+const VALID_BSC_TX = /^https:\/\/testnet\.bscscan\.com\/tx\/0x[a-f0-9]{64}$/
+
+function VerdictBadge({ status }: { status: EvidenceRecord['status'] }) {
+  if (status === 'verified') {
+    return (
+      <span className="ct-sheet-status">
+        <CheckIcon size={15} />
+        Verified
+      </span>
+    )
+  }
+  if (status === 'inconclusive') {
+    return (
+      <span className="ct-sheet-status ct-sheet-status--warning">
+        <ClockIcon size={15} />
+        Inconclusive
+      </span>
+    )
+  }
+  return (
+    <span className="ct-sheet-status ct-sheet-status--neutral">
+      <LockIcon size={15} />
+      Untested
+    </span>
+  )
+}
+
+export function Evidence({ runId }: { runId?: string | undefined }) {
+  if (!runId) {
+    return (
+      <div className="ct-stack">
+        <ModeHeader mode="replay" identifier="core-v1" identifierLabel="Release" />
+
+        <header className="ct-page-head">
+          <h1 className="ct-page-title">Payment evidence</h1>
+          <p className="ct-lead">
+            Redacted verification records for CoverTogether core-v1. Verified checks, local
+            injections, and untested capabilities are listed separately—nothing is claimed without
+            matching evidence.
+          </p>
+        </header>
+
+        {EVIDENCE_GROUPS.map((group) => (
+          <section key={group.heading} className="ct-panel ct-stack--sm">
+            <h2 className="ct-section-title">{group.heading}</h2>
+            <ul className="ct-evidence-rows">
+              {group.ids
+                .filter((id) => evidenceIds.includes(id))
+                .map((id) => {
+                  const rec = getEvidence(id)
+                  return (
+                    <li className="ct-evidence-row" key={id}>
+                      <div className="ct-stack--xs">
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            gap: '0.5rem',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <span className="ct-evidence-row-title ct-mono">{rec.runId}</span>
+                          <VerdictBadge status={rec.status} />
+                        </div>
+                        <p className="ct-muted">
+                          {rec.environment} · Expected: {rec.expected} · Observed:{' '}
+                          {rec.observed ?? 'None'}
+                        </p>
+                      </div>
+                      <div className="ct-btn-row">
+                        <a className="ct-link-btn" href={`/evidence/${rec.runId}`}>
+                          Evidence details
+                        </a>
+                        <a className="ct-link-btn" href={`/replay/${rec.runId}`}>
+                          Open replay
+                        </a>
+                      </div>
+                    </li>
+                  )
+                })}
+            </ul>
+          </section>
+        ))}
+
+        {/* Honest Untested / Deferred list */}
+        <section className="ct-panel ct-stack--sm" aria-labelledby="untested-heading">
+          <div className="ct-pg-panel-head">
+            <h2 id="untested-heading" className="ct-section-title">
+              Untested &amp; deferred checks
+            </h2>
+            <p className="ct-muted">
+              Synthetic examples in the playground remain clearly labeled and do not represent live
+              verified contracts.
+            </p>
+          </div>
+          <ul className="ct-evidence-rows">
+            {UNTESTED_CAPABILITIES.map((item) => (
+              <li className="ct-evidence-row" key={item.name}>
+                <div className="ct-stack--xs">
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '0.5rem',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <span className="ct-evidence-row-title">{item.name}</span>
+                    <VerdictBadge status="untested" />
+                  </div>
+                  <p className="ct-muted">{item.detail}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <div className="ct-btn-row">
+          <a className="ct-btn ct-btn--primary" href="/playground">
+            Try the simulator
+          </a>
+          <a className="ct-btn ct-btn--secondary" href="/live">
+            Open live testnet view
+          </a>
+        </div>
+      </div>
+    )
+  }
+
+  let record: EvidenceRecord | null = null
+  let errorMsg: string | null = null
+  try {
+    record = getEvidence(runId)
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : 'No evidence record exists for this ID.'
+  }
+
+  if (!record || errorMsg) {
+    return (
+      <div className="ct-narrow">
+        <ModeHeader mode="replay" identifier={runId} identifierLabel="Requested ID" />
+        <h1 className="ct-page-title">Evidence not found</h1>
+        <div className="ct-notice ct-notice--danger" role="alert">
+          <AlertIcon />
+          <div>{errorMsg}</div>
+        </div>
+        <div className="ct-btn-row">
+          <a className="ct-btn ct-btn--primary" href="/evidence">
+            Browse all evidence
+          </a>
+          <a className="ct-btn ct-btn--secondary" href="/replay/paid">
+            Open paid replay
+          </a>
+        </div>
+      </div>
+    )
+  }
+
+  const isAccess = record.runId === 'access'
+
+  return (
+    <div className="ct-stack">
+      <ModeHeader
+        mode="replay"
+        identifier={record.round ?? record.runId}
+        identifierLabel={record.round ? 'Round' : 'Run ID'}
+      />
+
+      <header className="ct-page-head">
+        <div className="ct-stack--xs">
+          <div>
+            <VerdictBadge status={record.status} />
+          </div>
+          <h1 className="ct-page-title">Evidence · {record.runId}</h1>
+          <p className="ct-lead">
+            {record.environment === 'local-injection'
+              ? 'Controlled local fault-injection evidence. Separate from public BNB Smart Chain testnet traces.'
+              : 'Redacted BNB Smart Chain testnet evidence verified against the bundled core-v1 release manifest.'}
+          </p>
+        </div>
+      </header>
+
+      {/* Role visibility & real denial matrix for access check */}
+      {isAccess ? (
+        <div className="ct-split">
+          <section className="ct-panel ct-stack--sm" aria-labelledby="access-matrix-heading">
+            <div className="ct-stack--xs">
+              <h2 id="access-matrix-heading" className="ct-section-title">
+                Same receipt field, four callers
+              </h2>
+              <p className="ct-muted">
+                Every signer requested the identical encrypted receipt handle on round{' '}
+                <span className="ct-mono">{accessReport.round}</span>. Only an explicit entitlement
+                rejection counts—timeouts abort the check.
+              </p>
+            </div>
+            <div
+              className="ct-table-wrap"
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- WCAG scrollable table region
+              tabIndex={0}
+              role="region"
+              aria-label="Receipt access results"
+            >
+              <table className="ct-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Caller</th>
+                    <th scope="col">Result</th>
+                    <th scope="col">Detail</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <strong>Receipt owner</strong>
+                    </td>
+                    <td>
+                      <span className="ct-sheet-status">
+                        <CheckIcon size={14} />
+                        Allowed
+                      </span>
+                    </td>
+                    <td>Owner read succeeded</td>
+                  </tr>
+                  <tr>
+                    <td>Organizer</td>
+                    <td>
+                      <span className="ct-sheet-status ct-sheet-status--danger">
+                        <LockIcon size={14} />
+                        Denied
+                      </span>
+                    </td>
+                    <td className="ct-mono">{accessReport.denial.organizer}</td>
+                  </tr>
+                  <tr>
+                    <td>Provider</td>
+                    <td>
+                      <span className="ct-sheet-status ct-sheet-status--danger">
+                        <LockIcon size={14} />
+                        Denied
+                      </span>
+                    </td>
+                    <td className="ct-mono">{accessReport.denial.provider}</td>
+                  </tr>
+                  <tr>
+                    <td>Unrelated wallet</td>
+                    <td>
+                      <span className="ct-sheet-status ct-sheet-status--danger">
+                        <LockIcon size={14} />
+                        Denied
+                      </span>
+                    </td>
+                    <td className="ct-mono">{accessReport.denial.unrelated}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <a className="ct-link-btn" href="/replay/paid">
+              Open matching paid round replay
+            </a>
+          </section>
+
+          <section className="ct-panel ct-stack--sm" aria-labelledby="metadata-heading">
+            <h2 id="metadata-heading" className="ct-section-title">
+              Observable metadata comparison
+            </h2>
+            <p className="ct-muted">
+              Confidential amounts stay encrypted, but on-chain traces are not anonymous. These are
+              the observed shape comparisons across the paired runs:
+            </p>
+            <div
+              className="ct-table-wrap"
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- WCAG scrollable table region
+              tabIndex={0}
+              role="region"
+              aria-label="Observable metadata comparison table"
+            >
+              <table className="ct-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Metric</th>
+                    <th scope="col" className="num">
+                      Paid pair
+                    </th>
+                    <th scope="col" className="num">
+                      Short pair
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Same transaction count</td>
+                    <td className="num">
+                      {accessReport.comparisons.paid.sameTransactionCount ? 'Yes' : 'No'}
+                    </td>
+                    <td className="num">
+                      {accessReport.comparisons.short.sameTransactionCount ? 'Yes' : 'No'}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Same state transitions</td>
+                    <td className="num">
+                      {accessReport.comparisons.paid.sameTransitions ? 'Yes' : 'No'}
+                    </td>
+                    <td className="num">
+                      {accessReport.comparisons.short.sameTransitions ? 'Yes' : 'No'}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Different input lengths</td>
+                    <td className="num">{accessReport.comparisons.paid.differentInputLengths}</td>
+                    <td className="num">{accessReport.comparisons.short.differentInputLengths}</td>
+                  </tr>
+                  <tr>
+                    <td>Different event shapes</td>
+                    <td className="num">{accessReport.comparisons.paid.differentEventShapes}</td>
+                    <td className="num">{accessReport.comparisons.short.differentEventShapes}</td>
+                  </tr>
+                  <tr>
+                    <td>Pairs with differing gas</td>
+                    <td className="num">{accessReport.comparisons.paid.differentGasUsed}</td>
+                    <td className="num">{accessReport.comparisons.short.differentGasUsed}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="ct-hint">{accessReport.observable}</p>
+          </section>
+        </div>
+      ) : null}
+
+      {/* Core evidence record */}
+      <section className="ct-panel ct-stack--sm" aria-labelledby="record-summary-heading">
+        <h2 id="record-summary-heading" className="ct-section-title">
+          Record summary
+        </h2>
+        <dl className="ct-ledger">
+          <div className="ct-ledger-row">
+            <dt>Check status</dt>
+            <dd>{record.status}</dd>
+          </div>
+          <div className="ct-ledger-row">
+            <dt>Expected</dt>
+            <dd>{record.expected}</dd>
+          </div>
+          <div className="ct-ledger-row">
+            <dt>Observed</dt>
+            <dd>{record.observed ?? 'Not observed yet'}</dd>
+          </div>
+          <div className="ct-ledger-row">
+            <dt>Environment</dt>
+            <dd className="ct-mono">{record.environment}</dd>
+          </div>
+          <div className="ct-ledger-row">
+            <dt>Release</dt>
+            <dd className="ct-mono">{record.release}</dd>
+          </div>
+          <div className="ct-ledger-row">
+            <dt>Source file</dt>
+            <dd className="ct-mono">{record.source}</dd>
+          </div>
+          <div className="ct-ledger-row">
+            <dt>Measured gas</dt>
+            <dd className="ct-num">
+              {record.measurements.gas !== null
+                ? record.measurements.gas.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+                : 'Not recorded'}
+            </dd>
+          </div>
+          <div className="ct-ledger-row">
+            <dt>Elapsed chain seconds</dt>
+            <dd className="ct-num">
+              {record.measurements.elapsedChainSeconds !== null
+                ? `${record.measurements.elapsedChainSeconds} s`
+                : 'Not recorded'}
+            </dd>
+          </div>
+          <div className="ct-ledger-row">
+            <dt>HCU / Dependency depth</dt>
+            <dd>
+              {record.measurements.hcu ?? 'Untested'} /{' '}
+              {record.measurements.dependencyDepth ?? 'Untested'}
+            </dd>
+          </div>
+        </dl>
+
+        {record.transactions.length > 0 ? (
+          <div className="ct-btn-row" style={{ marginTop: '0.5rem' }}>
+            {record.transactions.slice(0, 2).map((tx) =>
+              VALID_BSC_TX.test(tx.url) ? (
+                <a
+                  key={tx.hash}
+                  className="ct-link-btn"
+                  href={tx.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {tx.action} tx ({tx.hash.slice(0, 8)}…)
+                  <ExternalLinkIcon size={15} />
+                </a>
+              ) : null,
+            )}
+            <a className="ct-link-btn" href={`/replay/${record.runId}`}>
+              View all {record.transactions.length} transactions in replay
+            </a>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="ct-notice" aria-label="Trust limits and reproduction">
+        <ShieldIcon />
+        <div className="ct-stack--xs">
+          <strong>Reproduce this check</strong>
+          <p className="ct-url-box" style={{ margin: 0 }}>
+            {record.reproduce}
+          </p>
+          <p className="ct-muted">{record.limitations}</p>
+        </div>
+      </section>
+
+      <div className="ct-btn-row">
+        <a className="ct-btn ct-btn--primary" href={`/replay/${record.runId}`}>
+          Open full replay
+        </a>
+        <a className="ct-btn ct-btn--secondary" href="/evidence">
+          All evidence records
+        </a>
+      </div>
+    </div>
+  )
+}

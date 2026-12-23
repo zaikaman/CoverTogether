@@ -1,0 +1,814 @@
+[
+  {
+    "mode": "replay",
+    "runId": "paid",
+    "status": "verified",
+    "expected": "paid",
+    "observed": "paid",
+    "environment": "protected-preview-chain-97",
+    "chainId": 97,
+    "release": "core-v1",
+    "releaseDigest": "3d46132d8c907820ee1bf9675fcce7efd8817ee7ee36c1f8448f1be47bc5abaa",
+    "factory": "0xdd63fCeb5d485292042D22Bd86905FC29F84F545",
+    "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+    "deploymentTransaction": "0x76cb0b82bb49724950dd7eedb31b7d92fd89822c348c5d01c804d8ed1b46d8df",
+    "round": "0x190D3a7AC628A30c75Cfc0ce9A8ad9cDE66a49A1",
+    "requestId": "0x6b27b92a72bda45dd9192955fcec38b441c5a9208f4ebe628bbf220feec1ccf0",
+    "originalRound": null,
+    "source": "core-paid.json",
+    "sourceSha256": "449049fee5d70cac3ecf41d7886216383b06b804521c2b0d74273571fe914ba6",
+    "revision": "2e25f994ccb69623095cd7dae72fe0cfda6cc9fe",
+    "transactions": [
+      {
+        "action": "publish",
+        "hash": "0xe0c3c180b8ac99dd17eaeea76eaf1700c1742843c26aaa8192748a31fa7ac252",
+        "block": "150089417",
+        "gas": "3035799",
+        "url": "https://testnet.bscscan.com/tx/0xe0c3c180b8ac99dd17eaeea76eaf1700c1742843c26aaa8192748a31fa7ac252"
+      },
+      {
+        "action": "approve",
+        "hash": "0x802e48ff4c1bf5c3fd4c73cec6bdbb07e13e2e378c1cd1abeece87f663f7ab92",
+        "block": "150089505",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0x802e48ff4c1bf5c3fd4c73cec6bdbb07e13e2e378c1cd1abeece87f663f7ab92"
+      },
+      {
+        "action": "commit",
+        "hash": "0x4bbafe037ae1778685e8abf246a0c911ee5a8350f2f39295a345712c8f44693c",
+        "block": "150089511",
+        "gas": "1820375",
+        "url": "https://testnet.bscscan.com/tx/0x4bbafe037ae1778685e8abf246a0c911ee5a8350f2f39295a345712c8f44693c"
+      },
+      {
+        "action": "revoke",
+        "hash": "0x2405235c06033f484d8a21ff4b01c95eb08b8d92c82673f673f44a7f674aa2f4",
+        "block": "150089517",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0x2405235c06033f484d8a21ff4b01c95eb08b8d92c82673f673f44a7f674aa2f4"
+      },
+      {
+        "action": "approve",
+        "hash": "0x26ec295762aa573c1383e3c72aa18b30b5fa30e4774e2354fe6d38fb895cecad",
+        "block": "150089616",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0x26ec295762aa573c1383e3c72aa18b30b5fa30e4774e2354fe6d38fb895cecad"
+      },
+      {
+        "action": "commit",
+        "hash": "0xc198b884e3eb045b289995d5b5c4589ba0fa808078a93d72b9bd7b3465364f62",
+        "block": "150089622",
+        "gas": "1763090",
+        "url": "https://testnet.bscscan.com/tx/0xc198b884e3eb045b289995d5b5c4589ba0fa808078a93d72b9bd7b3465364f62"
+      },
+      {
+        "action": "revoke",
+        "hash": "0x63d9ad4aa8b6a147edc6ec9d109b5c7315747286924baaeb143ee379c4d9c3e3",
+        "block": "150089628",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0x63d9ad4aa8b6a147edc6ec9d109b5c7315747286924baaeb143ee379c4d9c3e3"
+      },
+      {
+        "action": "approve",
+        "hash": "0xe60d2b411255c6f0e03f939a9170dcc8c0b9089659e8517fbf812c117e9c2899",
+        "block": "150089649",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0xe60d2b411255c6f0e03f939a9170dcc8c0b9089659e8517fbf812c117e9c2899"
+      },
+      {
+        "action": "commit",
+        "hash": "0x00a0871aca01fa143cd3e315cdf3fd9f1849af5adcc3c719a03953fcfa5aaa26",
+        "block": "150089655",
+        "gas": "1765378",
+        "url": "https://testnet.bscscan.com/tx/0x00a0871aca01fa143cd3e315cdf3fd9f1849af5adcc3c719a03953fcfa5aaa26"
+      },
+      {
+        "action": "revoke",
+        "hash": "0x64a72a0ffa4d269ff11bae241fe2bea08047e7fe30c7788f337d93e64bedc4bd",
+        "block": "150089661",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0x64a72a0ffa4d269ff11bae241fe2bea08047e7fe30c7788f337d93e64bedc4bd"
+      },
+      {
+        "action": "approve",
+        "hash": "0x6560328ff535dcb1da54d273033c52e66bc3e3930fefeeb93826a331fd4d6f45",
+        "block": "150089688",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0x6560328ff535dcb1da54d273033c52e66bc3e3930fefeeb93826a331fd4d6f45"
+      },
+      {
+        "action": "commit",
+        "hash": "0x5da1e78a2c272e154dbadbe3cc9bd7ec44b1245925b90ae2678f43f3cc934f40",
+        "block": "150089695",
+        "gas": "1767710",
+        "url": "https://testnet.bscscan.com/tx/0x5da1e78a2c272e154dbadbe3cc9bd7ec44b1245925b90ae2678f43f3cc934f40"
+      },
+      {
+        "action": "revoke",
+        "hash": "0x936be0ad9c7bf3d03c1e3040ce422970576faa429d88db57c83e9ed1e99780bf",
+        "block": "150089701",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0x936be0ad9c7bf3d03c1e3040ce422970576faa429d88db57c83e9ed1e99780bf"
+      },
+      {
+        "action": "advance",
+        "hash": "0xa3b0d53ba29f589152fe27a4d764da57001c57a7ef098ba465ada7a2b1304d7c",
+        "block": "150089710",
+        "gas": "236487",
+        "url": "https://testnet.bscscan.com/tx/0xa3b0d53ba29f589152fe27a4d764da57001c57a7ef098ba465ada7a2b1304d7c"
+      },
+      {
+        "action": "resolve",
+        "hash": "0x9063115aedb2e9b4cedc17c55d27e4adee9bfa2bfbfdf9a7d7db16c32536a91c",
+        "block": "150089733",
+        "gas": "381001",
+        "url": "https://testnet.bscscan.com/tx/0x9063115aedb2e9b4cedc17c55d27e4adee9bfa2bfbfdf9a7d7db16c32536a91c"
+      },
+      {
+        "action": "advance",
+        "hash": "0x4026ea7953a5a024af57b05523f035877be27819efe51ab5db9a17d1dd1612b2",
+        "block": "150089742",
+        "gas": "688245",
+        "url": "https://testnet.bscscan.com/tx/0x4026ea7953a5a024af57b05523f035877be27819efe51ab5db9a17d1dd1612b2"
+      },
+      {
+        "action": "advance",
+        "hash": "0xd2a5037e5e588ae94a18302acf7d599a01dc6e21da206274eb573d8b4b55d32a",
+        "block": "150089751",
+        "gas": "1094948",
+        "url": "https://testnet.bscscan.com/tx/0xd2a5037e5e588ae94a18302acf7d599a01dc6e21da206274eb573d8b4b55d32a"
+      },
+      {
+        "action": "resolve",
+        "hash": "0xf46b5066bd3c21583ffa9607d39b46d77c7c68503676abe1fc142964bf9a60c6",
+        "block": "150089778",
+        "gas": "899739",
+        "url": "https://testnet.bscscan.com/tx/0xf46b5066bd3c21583ffa9607d39b46d77c7c68503676abe1fc142964bf9a60c6"
+      },
+      {
+        "action": "resolve",
+        "hash": "0xe5abefe53b0e6db6a9321fdf1fa4ae53851d003349809e354722aacfd69578c3",
+        "block": "150089801",
+        "gas": "4673742",
+        "url": "https://testnet.bscscan.com/tx/0xe5abefe53b0e6db6a9321fdf1fa4ae53851d003349809e354722aacfd69578c3"
+      },
+      {
+        "action": "resolve",
+        "hash": "0x053e9c2996e378b0e166ff4fae06cb5a5657217d6109117bd9c6e3e94a5e61d9",
+        "block": "150089839",
+        "gas": "379120",
+        "url": "https://testnet.bscscan.com/tx/0x053e9c2996e378b0e166ff4fae06cb5a5657217d6109117bd9c6e3e94a5e61d9"
+      }
+    ],
+    "measurements": {
+      "gas": "18827522",
+      "elapsedChainSeconds": "190",
+      "hcu": null,
+      "dependencyDepth": null
+    },
+    "reproduce": "Run node tests/integration/core-evidence.mjs without CORE_DIR. See docs/core-testnet.md for private reconciliation.",
+    "limitations": "Local signing on a protected preview. Chain time includes returns. Public traces alone cannot verify private balances."
+  },
+  {
+    "mode": "replay",
+    "runId": "paid-resume",
+    "status": "verified",
+    "expected": "paid",
+    "observed": "paid",
+    "environment": "protected-preview-chain-97",
+    "chainId": 97,
+    "release": "core-v1",
+    "releaseDigest": "3d46132d8c907820ee1bf9675fcce7efd8817ee7ee36c1f8448f1be47bc5abaa",
+    "factory": "0xdd63fCeb5d485292042D22Bd86905FC29F84F545",
+    "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+    "deploymentTransaction": "0x76cb0b82bb49724950dd7eedb31b7d92fd89822c348c5d01c804d8ed1b46d8df",
+    "round": "0xc9DB7De6f9cD864581C0C3E73d25AD474c465A16",
+    "requestId": "0x58080d419c61076f149edd4f3d2f7b8e0f20ad42d62230a74099cac2a6deccdd",
+    "originalRound": null,
+    "source": "core-paid.json",
+    "sourceSha256": "449049fee5d70cac3ecf41d7886216383b06b804521c2b0d74273571fe914ba6",
+    "revision": "2e25f994ccb69623095cd7dae72fe0cfda6cc9fe",
+    "transactions": [
+      {
+        "action": "publish",
+        "hash": "0x2555789b18b8d6f4fa821a462ce9f07af6a122942b73b63ae9ff7c72a341d715",
+        "block": "150090276",
+        "gas": "3035799",
+        "url": "https://testnet.bscscan.com/tx/0x2555789b18b8d6f4fa821a462ce9f07af6a122942b73b63ae9ff7c72a341d715"
+      },
+      {
+        "action": "approve",
+        "hash": "0xa4f3f9a17e486e2d6e72f74baa6b062e3bb3b3a7415ab9e2d5707adbe57f4bf6",
+        "block": "150090314",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0xa4f3f9a17e486e2d6e72f74baa6b062e3bb3b3a7415ab9e2d5707adbe57f4bf6"
+      },
+      {
+        "action": "commit",
+        "hash": "0xb499b8480858200078cae46f186f6f5a9b6ff5b04c86bde0eb3271fe68d35b42",
+        "block": "150090321",
+        "gas": "1820351",
+        "url": "https://testnet.bscscan.com/tx/0xb499b8480858200078cae46f186f6f5a9b6ff5b04c86bde0eb3271fe68d35b42"
+      },
+      {
+        "action": "revoke",
+        "hash": "0xb0b300e7b05385426437b5a28d3f58042809ec59777e512034c1c427ca003d4d",
+        "block": "150090327",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0xb0b300e7b05385426437b5a28d3f58042809ec59777e512034c1c427ca003d4d"
+      },
+      {
+        "action": "approve",
+        "hash": "0x689ceacc2f3a61211ad7e07cfc20893161dda8ea6b373634072e18ac1080cb50",
+        "block": "150090348",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0x689ceacc2f3a61211ad7e07cfc20893161dda8ea6b373634072e18ac1080cb50"
+      },
+      {
+        "action": "commit",
+        "hash": "0x76e738ef67d2674239f6a0c3656541feb6cec7392412ad470a64fdd164eba7a5",
+        "block": "150090354",
+        "gas": "1763066",
+        "url": "https://testnet.bscscan.com/tx/0x76e738ef67d2674239f6a0c3656541feb6cec7392412ad470a64fdd164eba7a5"
+      },
+      {
+        "action": "revoke",
+        "hash": "0x4cf06866d9ba06787e3bf266dabac27797d2a8c9ccbb40a6243f3c864656fcc3",
+        "block": "150090360",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0x4cf06866d9ba06787e3bf266dabac27797d2a8c9ccbb40a6243f3c864656fcc3"
+      },
+      {
+        "action": "approve",
+        "hash": "0x3d3329de30498c6a7e27e32936a9d8960e3fe8a806075c8343ec79f913498ed3",
+        "block": "150090380",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0x3d3329de30498c6a7e27e32936a9d8960e3fe8a806075c8343ec79f913498ed3"
+      },
+      {
+        "action": "commit",
+        "hash": "0x92386e1bbb50bc2e8b857ac38808acf0255af977222fcb88664ffd653711ec45",
+        "block": "150090386",
+        "gas": "1765370",
+        "url": "https://testnet.bscscan.com/tx/0x92386e1bbb50bc2e8b857ac38808acf0255af977222fcb88664ffd653711ec45"
+      },
+      {
+        "action": "revoke",
+        "hash": "0xde9a68223b480a887ed7355a65d08e16c29a0e319e8c2c6146c04f577711ebe3",
+        "block": "150090391",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0xde9a68223b480a887ed7355a65d08e16c29a0e319e8c2c6146c04f577711ebe3"
+      },
+      {
+        "action": "approve",
+        "hash": "0x5d6257e152b03358ec472604ffe2144e3533caaf3da4254b58a107ef45d3b4c7",
+        "block": "150090411",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0x5d6257e152b03358ec472604ffe2144e3533caaf3da4254b58a107ef45d3b4c7"
+      },
+      {
+        "action": "commit",
+        "hash": "0x4139649ea198baf5ad4b108d7a73d3741d0ceff2cd19728fabe4389b7da59a0b",
+        "block": "150090417",
+        "gas": "1767694",
+        "url": "https://testnet.bscscan.com/tx/0x4139649ea198baf5ad4b108d7a73d3741d0ceff2cd19728fabe4389b7da59a0b"
+      },
+      {
+        "action": "revoke",
+        "hash": "0x2a82cb8a9de5fd0199a8c4778ecbb73f5332061a71cce1526c1896aab8f632d0",
+        "block": "150090423",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0x2a82cb8a9de5fd0199a8c4778ecbb73f5332061a71cce1526c1896aab8f632d0"
+      },
+      {
+        "action": "advance",
+        "hash": "0xd854ce1f3c2cd4df557bedc0b469aab5afa22ebc964d31f1932bc49d9fbd6e2e",
+        "block": "150090441",
+        "gas": "236487",
+        "url": "https://testnet.bscscan.com/tx/0xd854ce1f3c2cd4df557bedc0b469aab5afa22ebc964d31f1932bc49d9fbd6e2e"
+      },
+      {
+        "action": "resolve",
+        "hash": "0xfa83b44332d13d06aa288926a5f9b83a845a840ce3741281d9d81102a471dc60",
+        "block": "150090459",
+        "gas": "381013",
+        "url": "https://testnet.bscscan.com/tx/0xfa83b44332d13d06aa288926a5f9b83a845a840ce3741281d9d81102a471dc60"
+      },
+      {
+        "action": "advance",
+        "hash": "0x46a115bed7384a7c3e5de67347c3d4902d7cebcb5d844a3aeef6d0bf384fff7b",
+        "block": "150090473",
+        "gas": "688245",
+        "url": "https://testnet.bscscan.com/tx/0x46a115bed7384a7c3e5de67347c3d4902d7cebcb5d844a3aeef6d0bf384fff7b"
+      },
+      {
+        "action": "advance",
+        "hash": "0x1dd9ec4a3229fb96097fd403480a9667cac74fb1df94e43063d55640f3ce2490",
+        "block": "150090481",
+        "gas": "1094948",
+        "url": "https://testnet.bscscan.com/tx/0x1dd9ec4a3229fb96097fd403480a9667cac74fb1df94e43063d55640f3ce2490"
+      },
+      {
+        "action": "resolve",
+        "hash": "0x1a35a52f88ff6d3ab0dce57072444b5ef14a3423929046d55342a613fc7740f7",
+        "block": "150090514",
+        "gas": "899691",
+        "url": "https://testnet.bscscan.com/tx/0x1a35a52f88ff6d3ab0dce57072444b5ef14a3423929046d55342a613fc7740f7"
+      },
+      {
+        "action": "resolve",
+        "hash": "0xa5a8992da76f714c71bc64da7989675b7e6a11dd381a79e8c2c91499ad691753",
+        "block": "150090532",
+        "gas": "4673754",
+        "url": "https://testnet.bscscan.com/tx/0xa5a8992da76f714c71bc64da7989675b7e6a11dd381a79e8c2c91499ad691753"
+      },
+      {
+        "action": "resolve",
+        "hash": "0x3be7b74b750bc0efd48e74298cb8ea17ed89410c6a7bfcf82aa0f3528c22fee7",
+        "block": "150090572",
+        "gas": "379144",
+        "url": "https://testnet.bscscan.com/tx/0x3be7b74b750bc0efd48e74298cb8ea17ed89410c6a7bfcf82aa0f3528c22fee7"
+      }
+    ],
+    "measurements": {
+      "gas": "18827450",
+      "elapsedChainSeconds": "134",
+      "hcu": null,
+      "dependencyDepth": null
+    },
+    "reproduce": "Run node tests/integration/core-evidence.mjs without CORE_DIR. See docs/core-testnet.md for private reconciliation.",
+    "limitations": "Local signing on a protected preview. Chain time includes returns. Public traces alone cannot verify private balances."
+  },
+  {
+    "mode": "replay",
+    "runId": "short",
+    "status": "verified",
+    "expected": "unsuccessful",
+    "observed": "unsuccessful",
+    "environment": "protected-preview-chain-97",
+    "chainId": 97,
+    "release": "core-v1",
+    "releaseDigest": "3d46132d8c907820ee1bf9675fcce7efd8817ee7ee36c1f8448f1be47bc5abaa",
+    "factory": "0xdd63fCeb5d485292042D22Bd86905FC29F84F545",
+    "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+    "deploymentTransaction": "0x76cb0b82bb49724950dd7eedb31b7d92fd89822c348c5d01c804d8ed1b46d8df",
+    "round": "0x1878A527b7fc8377CA1A52D79f666bd866D851e2",
+    "requestId": "0x21ceacc50ff99b7f51a86bfa0c43225bc9e291869d8e33c9bf8d1d73bed60705",
+    "originalRound": null,
+    "source": "core-short.json",
+    "sourceSha256": "4c99307e9a1d69690fe42af32e43ba1743025fba84458627675e499146d45cfc",
+    "revision": "2e25f994ccb69623095cd7dae72fe0cfda6cc9fe",
+    "transactions": [
+      {
+        "action": "publish",
+        "hash": "0x5a0b224f95c2a9bff78ca7fbb4971a0d958b427b28cea015f0c3a83235254434",
+        "block": "150089962",
+        "gas": "3035799",
+        "url": "https://testnet.bscscan.com/tx/0x5a0b224f95c2a9bff78ca7fbb4971a0d958b427b28cea015f0c3a83235254434"
+      },
+      {
+        "action": "approve",
+        "hash": "0x2c764f8215c372485ebed5b06db3755d9219d8463669a3c77d68f2eefc1f5931",
+        "block": "150090002",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0x2c764f8215c372485ebed5b06db3755d9219d8463669a3c77d68f2eefc1f5931"
+      },
+      {
+        "action": "commit",
+        "hash": "0xcf9eee75ca42e1464960df0847498345560052b14674a736e0955d7054364c63",
+        "block": "150090008",
+        "gas": "1820375",
+        "url": "https://testnet.bscscan.com/tx/0xcf9eee75ca42e1464960df0847498345560052b14674a736e0955d7054364c63"
+      },
+      {
+        "action": "revoke",
+        "hash": "0x93437723938b01b3f8fe84e111c4cd6a6d89883fa356e92bc8864fa946481ca0",
+        "block": "150090014",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0x93437723938b01b3f8fe84e111c4cd6a6d89883fa356e92bc8864fa946481ca0"
+      },
+      {
+        "action": "approve",
+        "hash": "0x365bae670550915bf46c596778950efa68b92b303d70756ab2165657ad8c6d83",
+        "block": "150090033",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0x365bae670550915bf46c596778950efa68b92b303d70756ab2165657ad8c6d83"
+      },
+      {
+        "action": "commit",
+        "hash": "0xc551421f2c7d3f123078388e524d7f0bbf1a66deb493297025d9fed82c6014fd",
+        "block": "150090039",
+        "gas": "1763054",
+        "url": "https://testnet.bscscan.com/tx/0xc551421f2c7d3f123078388e524d7f0bbf1a66deb493297025d9fed82c6014fd"
+      },
+      {
+        "action": "revoke",
+        "hash": "0x1158c6cb87b637cd400255f863fcbe1904dd1d777577cf7b438f42b7cfe2de27",
+        "block": "150090045",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0x1158c6cb87b637cd400255f863fcbe1904dd1d777577cf7b438f42b7cfe2de27"
+      },
+      {
+        "action": "approve",
+        "hash": "0x1a531c406781da90883fda5416ddd7d3db8b635cb6297b9f3fbd08ca1150a291",
+        "block": "150090064",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0x1a531c406781da90883fda5416ddd7d3db8b635cb6297b9f3fbd08ca1150a291"
+      },
+      {
+        "action": "commit",
+        "hash": "0xf53910a711f78d25e83ead559d1e5596e96b6d52e4a8d9da83376cd0ffb3ff4a",
+        "block": "150090070",
+        "gas": "1765406",
+        "url": "https://testnet.bscscan.com/tx/0xf53910a711f78d25e83ead559d1e5596e96b6d52e4a8d9da83376cd0ffb3ff4a"
+      },
+      {
+        "action": "revoke",
+        "hash": "0xc722d939adaba6c799b29f28da2823c97ffa151c9d83f79b4c8e0a85ce0617ca",
+        "block": "150090076",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0xc722d939adaba6c799b29f28da2823c97ffa151c9d83f79b4c8e0a85ce0617ca"
+      },
+      {
+        "action": "approve",
+        "hash": "0x9b476d12521fd809fc9a1f2086428f658d4c648eacfbb7e55ae65c6a3f3ab1c9",
+        "block": "150090097",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0x9b476d12521fd809fc9a1f2086428f658d4c648eacfbb7e55ae65c6a3f3ab1c9"
+      },
+      {
+        "action": "commit",
+        "hash": "0x888a8e728f5cbf724826090838501e7cfa78f7c5604aa60d4485a0de7bc06c34",
+        "block": "150090103",
+        "gas": "1767710",
+        "url": "https://testnet.bscscan.com/tx/0x888a8e728f5cbf724826090838501e7cfa78f7c5604aa60d4485a0de7bc06c34"
+      },
+      {
+        "action": "revoke",
+        "hash": "0x396de937bfa0ce793a74920005dec30d6fb6950a44ac1fa3f04d18e4e3b5db0c",
+        "block": "150090109",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0x396de937bfa0ce793a74920005dec30d6fb6950a44ac1fa3f04d18e4e3b5db0c"
+      },
+      {
+        "action": "advance",
+        "hash": "0xae58303780687b557dd8676a1960764577b9e239dac824ba86977c703cfa2cb0",
+        "block": "150090119",
+        "gas": "236487",
+        "url": "https://testnet.bscscan.com/tx/0xae58303780687b557dd8676a1960764577b9e239dac824ba86977c703cfa2cb0"
+      },
+      {
+        "action": "resolve",
+        "hash": "0x205f4623774caebbb2511217244030140fb0d3511961fe6821fbc102bc35cc75",
+        "block": "150090141",
+        "gas": "381001",
+        "url": "https://testnet.bscscan.com/tx/0x205f4623774caebbb2511217244030140fb0d3511961fe6821fbc102bc35cc75"
+      },
+      {
+        "action": "advance",
+        "hash": "0x2278d269837f69ef6f1a9869da03c2128e23032a3c6bae1af56aa7fb28809eda",
+        "block": "150090151",
+        "gas": "688245",
+        "url": "https://testnet.bscscan.com/tx/0x2278d269837f69ef6f1a9869da03c2128e23032a3c6bae1af56aa7fb28809eda"
+      },
+      {
+        "action": "advance",
+        "hash": "0x8f305a1238c6cd6c6f6881463492040d10f8ce2ad490f40a62ce6e52ee3f0bc2",
+        "block": "150090165",
+        "gas": "1094948",
+        "url": "https://testnet.bscscan.com/tx/0x8f305a1238c6cd6c6f6881463492040d10f8ce2ad490f40a62ce6e52ee3f0bc2"
+      },
+      {
+        "action": "resolve",
+        "hash": "0x46597dc9fe13f0560fbb95a575cfe1a96351394dff2c88de463829007e4f915c",
+        "block": "150090194",
+        "gas": "4717005",
+        "url": "https://testnet.bscscan.com/tx/0x46597dc9fe13f0560fbb95a575cfe1a96351394dff2c88de463829007e4f915c"
+      },
+      {
+        "action": "resolve",
+        "hash": "0x17b7253bcff7eee048963bb6f4b1fdd7c3411b8002a2e610dd715cb1c544e649",
+        "block": "150090233",
+        "gas": "379156",
+        "url": "https://testnet.bscscan.com/tx/0x17b7253bcff7eee048963bb6f4b1fdd7c3411b8002a2e610dd715cb1c544e649"
+      }
+    ],
+    "measurements": {
+      "gas": "17971074",
+      "elapsedChainSeconds": "122",
+      "hcu": null,
+      "dependencyDepth": null
+    },
+    "reproduce": "Run node tests/integration/core-evidence.mjs without CORE_DIR. See docs/core-testnet.md for private reconciliation.",
+    "limitations": "Local signing on a protected preview. Chain time includes returns. Public traces alone cannot verify private balances."
+  },
+  {
+    "mode": "replay",
+    "runId": "short-resume",
+    "status": "verified",
+    "expected": "unsuccessful",
+    "observed": "unsuccessful",
+    "environment": "protected-preview-chain-97",
+    "chainId": 97,
+    "release": "core-v1",
+    "releaseDigest": "3d46132d8c907820ee1bf9675fcce7efd8817ee7ee36c1f8448f1be47bc5abaa",
+    "factory": "0xdd63fCeb5d485292042D22Bd86905FC29F84F545",
+    "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+    "deploymentTransaction": "0x76cb0b82bb49724950dd7eedb31b7d92fd89822c348c5d01c804d8ed1b46d8df",
+    "round": "0xe2BdA5CF81B57a7CA8D4F4d5cAC1195C036E645f",
+    "requestId": "0xcdc35867f088fc3a56b491cd2943151bd1786705b143beed992b6de7851af22d",
+    "originalRound": null,
+    "source": "core-short.json",
+    "sourceSha256": "4c99307e9a1d69690fe42af32e43ba1743025fba84458627675e499146d45cfc",
+    "revision": "2e25f994ccb69623095cd7dae72fe0cfda6cc9fe",
+    "transactions": [
+      {
+        "action": "publish",
+        "hash": "0xeda6c61aadbf81d21fb41c04911ba5083e7d52953e04e67a43d3153f4ecd5718",
+        "block": "150090635",
+        "gas": "3035799",
+        "url": "https://testnet.bscscan.com/tx/0xeda6c61aadbf81d21fb41c04911ba5083e7d52953e04e67a43d3153f4ecd5718"
+      },
+      {
+        "action": "approve",
+        "hash": "0xddbd31af44e6021d615ca13b9c35da000a1942460ebdaf4f5cbd446babab1e75",
+        "block": "150090685",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0xddbd31af44e6021d615ca13b9c35da000a1942460ebdaf4f5cbd446babab1e75"
+      },
+      {
+        "action": "commit",
+        "hash": "0xe77c54c441450af8ad7da04afc26240ce80f031dc8e1b8981f5c1dd203c79162",
+        "block": "150090690",
+        "gas": "1820375",
+        "url": "https://testnet.bscscan.com/tx/0xe77c54c441450af8ad7da04afc26240ce80f031dc8e1b8981f5c1dd203c79162"
+      },
+      {
+        "action": "revoke",
+        "hash": "0xdf6705ae701f30d06bf8cd0b48bb2fc9a8aebeb2307f93bfad65ae4b0fe02532",
+        "block": "150090696",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0xdf6705ae701f30d06bf8cd0b48bb2fc9a8aebeb2307f93bfad65ae4b0fe02532"
+      },
+      {
+        "action": "approve",
+        "hash": "0x12c21646ecae962262c8581bb6d865df47b4aeaad744abd1095b1a9dde0c36c7",
+        "block": "150090727",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0x12c21646ecae962262c8581bb6d865df47b4aeaad744abd1095b1a9dde0c36c7"
+      },
+      {
+        "action": "commit",
+        "hash": "0x205ddeb4598f43ea3818542df006a315193c5b7844f1da27c50b8c2c6dac3bc5",
+        "block": "150090734",
+        "gas": "1763078",
+        "url": "https://testnet.bscscan.com/tx/0x205ddeb4598f43ea3818542df006a315193c5b7844f1da27c50b8c2c6dac3bc5"
+      },
+      {
+        "action": "revoke",
+        "hash": "0x226872ee9d4e3d6ad1228d9c5f099f2099663e9deba0c2563fbaa101af9dbf2f",
+        "block": "150090739",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0x226872ee9d4e3d6ad1228d9c5f099f2099663e9deba0c2563fbaa101af9dbf2f"
+      },
+      {
+        "action": "approve",
+        "hash": "0x36dffc163d4eec4bb3eae5ecc305bc470527f6030b82d0d3d3fd22268f4a5c75",
+        "block": "150090762",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0x36dffc163d4eec4bb3eae5ecc305bc470527f6030b82d0d3d3fd22268f4a5c75"
+      },
+      {
+        "action": "commit",
+        "hash": "0x219e6a5847d2e9d93022555dc8ddeb8c7fba2b15adfd501902aed1b9bcf9d526",
+        "block": "150090769",
+        "gas": "1765394",
+        "url": "https://testnet.bscscan.com/tx/0x219e6a5847d2e9d93022555dc8ddeb8c7fba2b15adfd501902aed1b9bcf9d526"
+      },
+      {
+        "action": "revoke",
+        "hash": "0x5abefd579ee5d1b39e9f61c8a538d5dcd02ba162013b579866e84439f4d5a293",
+        "block": "150090775",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0x5abefd579ee5d1b39e9f61c8a538d5dcd02ba162013b579866e84439f4d5a293"
+      },
+      {
+        "action": "approve",
+        "hash": "0xbbe58630d18643ffffa65922fdcea0b2d4300c916554bb6564e00bdb29931620",
+        "block": "150090796",
+        "gas": "51210",
+        "url": "https://testnet.bscscan.com/tx/0xbbe58630d18643ffffa65922fdcea0b2d4300c916554bb6564e00bdb29931620"
+      },
+      {
+        "action": "commit",
+        "hash": "0x3e61f150afcf90fbd5d55e3487caf60863c46abf1490619427d6cb9d13d01f49",
+        "block": "150090802",
+        "gas": "1767710",
+        "url": "https://testnet.bscscan.com/tx/0x3e61f150afcf90fbd5d55e3487caf60863c46abf1490619427d6cb9d13d01f49"
+      },
+      {
+        "action": "revoke",
+        "hash": "0x78e09ae729f981d450a48c72b6da08991b8947331804e5066f75012b9451dc48",
+        "block": "150090808",
+        "gas": "29262",
+        "url": "https://testnet.bscscan.com/tx/0x78e09ae729f981d450a48c72b6da08991b8947331804e5066f75012b9451dc48"
+      },
+      {
+        "action": "advance",
+        "hash": "0x5d83ae9b51c76db24c2f8919b5313c653560b05577af85dbbfcef8de44072f9d",
+        "block": "150090827",
+        "gas": "236487",
+        "url": "https://testnet.bscscan.com/tx/0x5d83ae9b51c76db24c2f8919b5313c653560b05577af85dbbfcef8de44072f9d"
+      },
+      {
+        "action": "resolve",
+        "hash": "0xb3389c96a7a0bc705f89f26afa5d2e0f7dfd55319fc75e9b6e41437339f428e4",
+        "block": "150090844",
+        "gas": "380989",
+        "url": "https://testnet.bscscan.com/tx/0xb3389c96a7a0bc705f89f26afa5d2e0f7dfd55319fc75e9b6e41437339f428e4"
+      },
+      {
+        "action": "advance",
+        "hash": "0x4d11312ed5b2197c47be990b47349d6bac3a0eff1748ededb439fa4eede65bae",
+        "block": "150090858",
+        "gas": "688241",
+        "url": "https://testnet.bscscan.com/tx/0x4d11312ed5b2197c47be990b47349d6bac3a0eff1748ededb439fa4eede65bae"
+      },
+      {
+        "action": "advance",
+        "hash": "0x104c7f7bb5337ff210321d0447473a83a3f35a78cbfb84c3b2497be884df0892",
+        "block": "150090873",
+        "gas": "1094948",
+        "url": "https://testnet.bscscan.com/tx/0x104c7f7bb5337ff210321d0447473a83a3f35a78cbfb84c3b2497be884df0892"
+      },
+      {
+        "action": "resolve",
+        "hash": "0xf6058cdca202969cf328c971420d2f9459a55856ad4f3d917ca7a1a20a19c9e1",
+        "block": "150090902",
+        "gas": "4716957",
+        "url": "https://testnet.bscscan.com/tx/0xf6058cdca202969cf328c971420d2f9459a55856ad4f3d917ca7a1a20a19c9e1"
+      },
+      {
+        "action": "resolve",
+        "hash": "0x18840788249e78664bc4fa23c5b5792352bc37fa44a3173671c9ef5889dc32e9",
+        "block": "150090946",
+        "gas": "379156",
+        "url": "https://testnet.bscscan.com/tx/0x18840788249e78664bc4fa23c5b5792352bc37fa44a3173671c9ef5889dc32e9"
+      }
+    ],
+    "measurements": {
+      "gas": "17971022",
+      "elapsedChainSeconds": "141",
+      "hcu": null,
+      "dependencyDepth": null
+    },
+    "reproduce": "Run node tests/integration/core-evidence.mjs without CORE_DIR. See docs/core-testnet.md for private reconciliation.",
+    "limitations": "Local signing on a protected preview. Chain time includes returns. Public traces alone cannot verify private balances."
+  },
+  {
+    "mode": "replay",
+    "runId": "access",
+    "status": "verified",
+    "expected": "owner-read-others-denied",
+    "observed": "owner-read-others-denied",
+    "environment": "protected-preview-chain-97",
+    "chainId": 97,
+    "release": "core-v1",
+    "releaseDigest": "3d46132d8c907820ee1bf9675fcce7efd8817ee7ee36c1f8448f1be47bc5abaa",
+    "factory": "0xdd63fCeb5d485292042D22Bd86905FC29F84F545",
+    "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+    "deploymentTransaction": "0x76cb0b82bb49724950dd7eedb31b7d92fd89822c348c5d01c804d8ed1b46d8df",
+    "round": "0x190D3a7AC628A30c75Cfc0ce9A8ad9cDE66a49A1",
+    "requestId": "0x6b27b92a72bda45dd9192955fcec38b441c5a9208f4ebe628bbf220feec1ccf0",
+    "originalRound": null,
+    "source": "access.json",
+    "sourceSha256": "6bc00d73658c9c04d1e76c758e2e455385e0aacf62948feb696c3b2b6d2ee33d",
+    "revision": "2e25f994ccb69623095cd7dae72fe0cfda6cc9fe",
+    "transactions": [],
+    "measurements": {
+      "gas": null,
+      "elapsedChainSeconds": null,
+      "hcu": null,
+      "dependencyDepth": null
+    },
+    "reproduce": "Run the access mode with the original signer vault. Run node tests/integration/core-evidence.mjs without CORE_DIR to recheck public traces.",
+    "limitations": "Off-chain reads require the original signers. See the paid run for the matching chain history. Amounts stay private. Wallets, transaction timing, encrypted handles, exact gas and byte content remain observable. Event shape compares ordered signature topics, topic counts and data lengths. Gas differed in 8 paid and 5 unsuccessful transaction pairs. The organizer, provider and unrelated signer each received NotEntitledError for the same field."
+  },
+  {
+    "mode": "replay",
+    "runId": "expiry",
+    "status": "verified",
+    "expected": "expired-and-closed",
+    "observed": "expired-and-closed",
+    "environment": "protected-preview-chain-97",
+    "chainId": 97,
+    "release": "core-v1",
+    "releaseDigest": "3d46132d8c907820ee1bf9675fcce7efd8817ee7ee36c1f8448f1be47bc5abaa",
+    "factory": "0xdd63fCeb5d485292042D22Bd86905FC29F84F545",
+    "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+    "deploymentTransaction": "0x76cb0b82bb49724950dd7eedb31b7d92fd89822c348c5d01c804d8ed1b46d8df",
+    "round": "0x11997b1045578f1090a41c37AF50118C7eAac4F2",
+    "requestId": null,
+    "originalRound": null,
+    "source": "core-recovery.json",
+    "sourceSha256": "c8d54b312c1a8747b0b71eafa3b850d2df3ebdb2a82d6bf8b28890789073cc7a",
+    "revision": "2e25f994ccb69623095cd7dae72fe0cfda6cc9fe",
+    "transactions": [
+      {
+        "action": "commit",
+        "hash": "0x26b643776cbd2fce64dfb479aee1ed559416fe7b4a44ee200927de64b642b870",
+        "block": null,
+        "gas": null,
+        "url": "https://testnet.bscscan.com/tx/0x26b643776cbd2fce64dfb479aee1ed559416fe7b4a44ee200927de64b642b870"
+      },
+      {
+        "action": "expire",
+        "hash": "0x6133db941dd8bf257910c8ee09b14400c480284f102ac6bf7d307d30c504eae2",
+        "block": null,
+        "gas": null,
+        "url": "https://testnet.bscscan.com/tx/0x6133db941dd8bf257910c8ee09b14400c480284f102ac6bf7d307d30c504eae2"
+      },
+      {
+        "action": "resolve",
+        "hash": "0x768b06dded9d52ada7c9ec22f46a024bedd784c97fd1cf5ae677ddcac92a6108",
+        "block": null,
+        "gas": null,
+        "url": "https://testnet.bscscan.com/tx/0x768b06dded9d52ada7c9ec22f46a024bedd784c97fd1cf5ae677ddcac92a6108"
+      }
+    ],
+    "measurements": {
+      "gas": null,
+      "elapsedChainSeconds": null,
+      "hcu": null,
+      "dependencyDepth": null
+    },
+    "reproduce": "Run node tests/integration/core-recovery-audit.mjs without CORE_DIR.",
+    "limitations": "Real testnet transfers succeeded. Return failures, partial delivery, and reentry are local injections only. Browser signing remains paused. A local signer submitted the protected preview’s unsigned calls."
+  },
+  {
+    "mode": "replay",
+    "runId": "retry",
+    "status": "verified",
+    "expected": "new-escrow",
+    "observed": "new-escrow",
+    "environment": "protected-preview-chain-97",
+    "chainId": 97,
+    "release": "core-v1",
+    "releaseDigest": "3d46132d8c907820ee1bf9675fcce7efd8817ee7ee36c1f8448f1be47bc5abaa",
+    "factory": "0xdd63fCeb5d485292042D22Bd86905FC29F84F545",
+    "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+    "deploymentTransaction": "0x76cb0b82bb49724950dd7eedb31b7d92fd89822c348c5d01c804d8ed1b46d8df",
+    "round": "0x8664c61feA8AEdA4006EcAF89ee28DC12f117873",
+    "requestId": null,
+    "originalRound": "0xe2BdA5CF81B57a7CA8D4F4d5cAC1195C036E645f",
+    "source": "core-recovery.json",
+    "sourceSha256": "c8d54b312c1a8747b0b71eafa3b850d2df3ebdb2a82d6bf8b28890789073cc7a",
+    "revision": "2e25f994ccb69623095cd7dae72fe0cfda6cc9fe",
+    "transactions": [
+      {
+        "action": "retry",
+        "hash": "0x0959c194250dae0efb3daf75588f341f6534352cc86b6a35784458d27f423c89",
+        "block": null,
+        "gas": null,
+        "url": "https://testnet.bscscan.com/tx/0x0959c194250dae0efb3daf75588f341f6534352cc86b6a35784458d27f423c89"
+      }
+    ],
+    "measurements": {
+      "gas": null,
+      "elapsedChainSeconds": null,
+      "hcu": null,
+      "dependencyDepth": null
+    },
+    "reproduce": "Run node tests/integration/core-recovery-audit.mjs without CORE_DIR.",
+    "limitations": "Real testnet transfers succeeded. Return failures, partial delivery, and reentry are local injections only. Browser signing remains paused. A local signer submitted the protected preview’s unsigned calls."
+  },
+  {
+    "mode": "replay",
+    "runId": "recovery-local",
+    "status": "verified",
+    "expected": "faults-contained",
+    "observed": "faults-contained",
+    "environment": "local-injection",
+    "chainId": null,
+    "release": "core-v1",
+    "releaseDigest": "3d46132d8c907820ee1bf9675fcce7efd8817ee7ee36c1f8448f1be47bc5abaa",
+    "factory": null,
+    "token": null,
+    "deploymentTransaction": null,
+    "round": null,
+    "requestId": null,
+    "originalRound": null,
+    "source": "core-recovery.json",
+    "sourceSha256": "c8d54b312c1a8747b0b71eafa3b850d2df3ebdb2a82d6bf8b28890789073cc7a",
+    "revision": "2e25f994ccb69623095cd7dae72fe0cfda6cc9fe",
+    "transactions": [],
+    "measurements": {
+      "gas": null,
+      "elapsedChainSeconds": null,
+      "hcu": null,
+      "dependencyDepth": null
+    },
+    "reproduce": "npx vitest run tests/integration/reconciliation.test.ts",
+    "limitations": "Local fault injection only. Rejected deposit recovery before correction. Missing consent, late input, decision timeout and stale callback. Organizer-free recovery and stale revision rejection. Isolated return revert, zero delivery, partial delivery and reentry. Fresh retry with unchanged dates"
+  }
+]

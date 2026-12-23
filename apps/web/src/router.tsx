@@ -7,6 +7,9 @@ import { Create } from './routes/Create.js'
 import { Invite } from './routes/Invite.js'
 import { Status } from './routes/Status.js'
 import { Receipt } from './routes/Receipt.js'
+import { Replay } from './routes/Replay.js'
+import { Evidence } from './routes/Evidence.js'
+import { Live } from './routes/Live.js'
 
 type MatchedRoute =
   | { kind: 'home'; title: string }
@@ -15,23 +18,49 @@ type MatchedRoute =
   | { kind: 'invite'; title: string; round: string }
   | { kind: 'status'; title: string; round: string }
   | { kind: 'receipt'; title: string; round: string }
+  | { kind: 'replay'; title: string; runId?: string }
+  | { kind: 'evidence'; title: string; runId?: string }
+  | { kind: 'live'; title: string }
   | { kind: 'placeholder'; title: string; message: string }
   | { kind: 'not-found'; title: string }
+
+function safeDecode(segment: string): string {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
+}
 
 function matchRoute(pathname: string): MatchedRoute {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (path === '/') return { kind: 'home', title: 'One bill. Four private limits.' }
   if (path === '/playground') return { kind: 'playground', title: 'Example invoice' }
   if (path === '/create') return { kind: 'create', title: 'Create a payment' }
+  if (path === '/live') return { kind: 'live', title: 'Live BNB testnet' }
+  if (path === '/replay') return { kind: 'replay', title: 'Recorded testnet replays' }
+  if (path === '/evidence') return { kind: 'evidence', title: 'Payment evidence' }
+
+  const replayMatch = /^\/replay\/([^/]+)$/.exec(path)
+  if (replayMatch?.[1]) {
+    const runId = safeDecode(replayMatch[1])
+    return { kind: 'replay', title: `Replay · ${runId}`, runId }
+  }
+
+  const evidenceMatch = /^\/evidence\/([^/]+)$/.exec(path)
+  if (evidenceMatch?.[1]) {
+    const runId = safeDecode(evidenceMatch[1])
+    return { kind: 'evidence', title: `Evidence · ${runId}`, runId }
+  }
 
   const receiptMatch = /^\/r\/([^/]+)\/receipt$/.exec(path)
   if (receiptMatch?.[1]) {
-    return { kind: 'receipt', title: 'Private receipt', round: decodeURIComponent(receiptMatch[1]) }
+    return { kind: 'receipt', title: 'Private receipt', round: safeDecode(receiptMatch[1]) }
   }
 
   const statusMatch = /^\/r\/([^/]+)\/status$/.exec(path)
   if (statusMatch?.[1]) {
-    return { kind: 'status', title: 'Payment status', round: decodeURIComponent(statusMatch[1]) }
+    return { kind: 'status', title: 'Payment status', round: safeDecode(statusMatch[1]) }
   }
 
   const inviteMatch = /^\/r\/([^/]+)$/.exec(path)
@@ -39,7 +68,7 @@ function matchRoute(pathname: string): MatchedRoute {
     return {
       kind: 'invite',
       title: 'Payment invitation',
-      round: decodeURIComponent(inviteMatch[1]),
+      round: safeDecode(inviteMatch[1]),
     }
   }
 
@@ -48,27 +77,6 @@ function matchRoute(pathname: string): MatchedRoute {
       kind: 'placeholder',
       title: 'Verify coverage',
       message: 'Independent coverage verification arrives in Phase 7.',
-    }
-  }
-  if (/^\/replay\/[^/]+$/.test(path)) {
-    return {
-      kind: 'placeholder',
-      title: 'Recorded example',
-      message: 'Historical testnet replays arrive in Phase 5 after Phase 4 live evidence.',
-    }
-  }
-  if (/^\/evidence\/[^/]+$/.test(path)) {
-    return {
-      kind: 'placeholder',
-      title: 'Payment evidence',
-      message: 'Public redacted evidence views arrive in Phase 5.',
-    }
-  }
-  if (path === '/live') {
-    return {
-      kind: 'placeholder',
-      title: 'Testnet payment',
-      message: 'Live testnet funding is paused until Phase 4 recovery checks pass.',
     }
   }
 
@@ -83,6 +91,15 @@ export function AppRouter() {
   useEffect(() => {
     document.title = `${route.title} · CoverTogether`
   }, [route.title])
+
+  const headerModeLabel =
+    route.kind === 'playground'
+      ? 'Example · Invented amounts'
+      : route.kind === 'replay' || route.kind === 'evidence'
+        ? 'Recorded testnet round'
+        : route.kind === 'live'
+          ? 'Live BNB testnet · Test assets'
+          : runtime.label
 
   let content: React.ReactNode
   switch (route.kind) {
@@ -103,6 +120,15 @@ export function AppRouter() {
       break
     case 'receipt':
       content = <Receipt roundParam={route.round} />
+      break
+    case 'replay':
+      content = <Replay runId={route.runId} />
+      break
+    case 'evidence':
+      content = <Evidence runId={route.runId} />
+      break
+    case 'live':
+      content = <Live />
       break
     case 'placeholder':
       content = (
@@ -136,7 +162,7 @@ export function AppRouter() {
   return (
     <AppShell
       pathname={pathname}
-      modeLabel={runtime.label}
+      modeLabel={headerModeLabel}
       isFixture={runtime.isFixture}
       homeBackground={route.kind === 'home'}
     >

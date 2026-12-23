@@ -43,6 +43,16 @@ export default defineConfig({
           })
       },
     },
+    {
+      name: 'static-evidence',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'evidence/manifest.json',
+          source: readFileSync('../../evidence/manifest.json'),
+        })
+      },
+    },
     react(),
     copyEncryptionWorker(),
   ],

@@ -28,11 +28,7 @@ export type PublicRound = PublicRequest & {
   chainTime: bigint
   deadlines: readonly bigint[]
 }
-export type PublicEvidence = {
-  runId: string
-  status: 'verified' | 'inconclusive' | 'untested'
-  transactions: readonly Hash[]
-}
+export type { EvidenceRecord as PublicEvidence } from './evidence-schema.js'
 export type PublicCounter = { block: bigint; confirmations: bigint }
 export type NetworkErrorCode =
   | 'invalid_identifier'

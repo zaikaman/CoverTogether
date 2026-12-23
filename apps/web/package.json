@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prebuild": "node ../../packages/protocol/scripts/build-evidence.ts --check",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"
