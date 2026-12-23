@@ -39,6 +39,8 @@ function inviteBadge(
   tone: InvoiceStatusTone
 } {
   switch (status.phase) {
+    case 'covered':
+      return { label: 'Funds locked', tone: 'positive' }
     case 'paid':
       return { label: 'Paid', tone: 'positive' }
     case 'unsuccessful':
@@ -195,6 +197,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
   }, [])
 
   const supportsReserve = status?.terms.policyVersion === 2
+  const isTimed = Boolean(status?.claimExpiry && status.claimExpiry > 0)
   const parsedLimit =
     limitRaw.trim() === ''
       ? { amount: null, error: null }
@@ -218,7 +221,15 @@ export function Invite({ roundParam }: { roundParam: string }) {
     !hasHeldMismatch
   const wrongNetwork = wallet.connected && wallet.chainId !== 97
   const cutoffPassed = status ? status.chainTime >= BigInt(status.terms.cutoff) : false
-  const canExpire = status !== null && status.state === 0 && cutoffPassed && !status.canAdvance
+  const claimExpiryPassed =
+    status !== null &&
+    status.claimExpiry !== undefined &&
+    status.claimExpiry > 0 &&
+    status.chainTime >= BigInt(status.claimExpiry)
+  const canExpire =
+    status !== null &&
+    ((status.state === 0 && cutoffPassed && !status.canAdvance) ||
+      (status.state === 8 && claimExpiryPassed))
   const isInvitedOwner =
     status !== null &&
     wallet.connected &&
@@ -631,7 +642,9 @@ export function Invite({ roundParam }: { roundParam: string }) {
       <div className="ct-split ct-split--invite">
         <div className="ct-stack">
           <InvoiceSheet
-            kicker="Frozen invoice · Smart Split"
+            kicker={
+              isTimed ? 'Frozen invoice · Timed coverage lock' : 'Frozen invoice · Smart Split'
+            }
             amount={invoiceAmount}
             unit={TOKEN_SYMBOL}
             statusLabel={badge.label}
@@ -643,10 +656,22 @@ export function Invite({ roundParam }: { roundParam: string }) {
             owners={status.terms.owners}
             cutoff={status.terms.cutoff}
             deadline={status.terms.deadline}
+            {...(isTimed && status.claimExpiry
+              ? {
+                  claimExpiry: status.claimExpiry,
+                  claimBeforeEmphasis: true,
+                  claimExpired: claimExpiryPassed,
+                }
+              : {})}
             explorerBaseUrl={runtime.explorerBaseUrl}
           />
 
           <div className="ct-btn-row">
+            {isTimed ? (
+              <a className="ct-btn ct-btn--secondary" href={`/verify/${status.round}`}>
+                Verify coverage
+              </a>
+            ) : null}
             <a className="ct-btn ct-btn--secondary" href={`/r/${status.round}/status`}>
               Check payment status
             </a>
@@ -663,32 +688,36 @@ export function Invite({ roundParam }: { roundParam: string }) {
                 <h2 className="ct-section-title" id="commit-heading">
                   {status.phase === 'paid'
                     ? 'The provider received the full amount.'
-                    : status.phase === 'unsuccessful'
-                      ? "The group couldn't cover this bill."
-                      : status.phase === 'expired'
-                        ? 'The deadline passed.'
-                        : status.phase === 'paying'
-                          ? 'Payment submitted. Waiting for confirmation.'
-                          : status.phase === 'unknown'
-                            ? "We can't confirm the transfer yet."
-                            : canExpire
-                              ? 'Funding cutoff passed.'
-                              : 'Collection closed.'}
+                    : status.phase === 'covered'
+                      ? 'Funds locked for this invoice.'
+                      : status.phase === 'unsuccessful'
+                        ? "The group couldn't cover this bill."
+                        : status.phase === 'expired'
+                          ? 'The deadline passed.'
+                          : status.phase === 'paying'
+                            ? 'Payment submitted. Waiting for confirmation.'
+                            : status.phase === 'unknown'
+                              ? "We can't confirm the transfer yet."
+                              : canExpire
+                                ? 'Funding cutoff passed.'
+                                : 'Collection closed.'}
                 </h2>
                 <p className="ct-muted">
                   {status.phase === 'paid'
                     ? status.returns === 'outstanding'
                       ? 'Paid status is final. Unused surplus returns remain available in your private receipt without the organizer.'
                       : 'Check your own charge and return inside your private receipt.'
-                    : status.phase === 'unsuccessful'
-                      ? 'The recipient received zero and every deposit is owed back to its original wallet. No gap or individual amount is disclosed. Recover your funds without the organizer.'
-                      : status.phase === 'expired'
-                        ? 'Original depositors can recover unspent funds independently from their private receipt.'
-                        : status.phase === 'paying' || status.phase === 'unknown'
-                          ? 'Duplicate payments and competing refunds stay blocked until the transfer confirms on chain.'
-                          : canExpire
-                            ? 'Anyone can mark this round expired — no organizer required. Caller pays network gas.'
-                            : 'Check payment status for the current step.'}
+                    : status.phase === 'covered'
+                      ? 'The full invoice is reserved exclusively for the designated recipient until the claim deadline. Withdrawal is blocked while locked.'
+                      : status.phase === 'unsuccessful'
+                        ? 'The recipient received zero and every deposit is owed back to its original wallet. No gap or individual amount is disclosed. Recover your funds without the organizer.'
+                        : status.phase === 'expired'
+                          ? 'Original depositors can recover unspent funds independently from their private receipt.'
+                          : status.phase === 'paying' || status.phase === 'unknown'
+                            ? 'Duplicate payments and competing refunds stay blocked until the transfer confirms on chain.'
+                            : canExpire
+                              ? 'Anyone can mark this round expired — no organizer required. Caller pays network gas.'
+                              : 'Check payment status for the current step.'}
                 </p>
               </div>
 
@@ -916,6 +945,14 @@ export function Invite({ roundParam }: { roundParam: string }) {
                     error={parsedLimit.error}
                   />
 
+                  {isTimed ? (
+                    <p>
+                      Timed coverage lock: if the group covers the bill, the full invoice stays
+                      reserved exclusively for the recipient until the claim expiry. Contributors
+                      cannot withdraw while locked. If the recipient does not claim before expiry,
+                      the lock invalidates and all deposits return.
+                    </p>
+                  ) : null}
                   {supportsReserve ? (
                     <MoneyField
                       id="invite-reserve"
@@ -952,6 +989,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
                   <CommitmentSummary
                     mode="entry"
                     supportsReserve={supportsReserve}
+                    timedMode={isTimed}
                     ordinaryAmount={parsedLimit.amount}
                     reserveAmount={parsedReserve.amount}
                     tokenSymbol={TOKEN_SYMBOL}
@@ -1010,6 +1048,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
                   <CommitmentSummary
                     mode={step}
                     supportsReserve={supportsReserve}
+                    timedMode={isTimed}
                     ordinaryAmount={parsedLimit.amount}
                     reserveAmount={parsedReserve.amount}
                     tokenSymbol={TOKEN_SYMBOL}
@@ -1134,6 +1173,14 @@ export function Invite({ roundParam }: { roundParam: string }) {
                 Publicly visible: wallet addresses, timestamps, the invoice amount, transaction
                 submission timing, gas fees, and the single final outcome (paid or unsuccessful).
               </p>
+              {isTimed ? (
+                <p>
+                  Timed coverage lock: if the group covers the bill, the full invoice stays reserved
+                  exclusively for the recipient until the claim expiry. Contributors cannot withdraw
+                  while locked. If the recipient does not claim before expiry, the lock invalidates
+                  and all deposits return.
+                </p>
+              ) : null}
               {supportsReserve ? (
                 <p>
                   Ordinary limits go first. Optional extra support is used only if ordinary limits

@@ -51,9 +51,11 @@ async function simulate(
 export async function expire(reader: SnapshotReader, reviewed: Status) {
   const s = await reconcile(reader, reviewed.round, reviewed)
   if (
-    s.state > 3 ||
-    (s.chainTime < BigInt(s.terms.deadline) &&
-      (s.state !== 0 || s.canAdvance || s.chainTime < BigInt(s.terms.cutoff)))
+    s.state === 8
+      ? !s.claimExpiry || s.chainTime < BigInt(s.claimExpiry)
+      : s.state > 3 ||
+        (s.chainTime < BigInt(s.terms.deadline) &&
+          (s.state !== 0 || s.canAdvance || s.chainTime < BigInt(s.terms.cutoff)))
   )
     conflict()
   return simulate(

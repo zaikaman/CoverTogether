@@ -23,7 +23,12 @@ contract Factory {
     }
 
     function publish(Terms calldata t, bytes32 salt) external returns (Round round) {
-        return create(t, salt);
+        return create(t, salt, 0);
+    }
+
+    function publishTimed(Terms calldata t, bytes32 salt, uint48 expiry) external returns (Round) {
+        require(expiry > t.deadline);
+        return create(t, salt, expiry);
     }
 
     function retry(bytes32 requestId, bytes32 salt) external returns (Round round) {
@@ -31,11 +36,11 @@ contract Factory {
         require(address(prior) != address(0) && prior.organizer() == msg.sender);
         require(address(replacement[requestId]) == address(0));
         require(prior.outcome() == Outcome.Unsuccessful || prior.outcome() == Outcome.Expired);
-        round = create(prior.terms(), salt);
+        round = create(prior.terms(), salt, prior.claimExpiry());
         replacement[requestId] = round;
     }
 
-    function create(Terms memory t, bytes32 salt) private returns (Round round) {
+    function create(Terms memory t, bytes32 salt, uint48 expiry) private returns (Round round) {
         require(block.chainid == 97 || block.chainid == 31337);
         require(t.asset == address(token) && t.recipient != address(0) && t.policyVersion == 2);
         require(t.price > 0 && t.price <= MAX_FIELD && t.cutoff > block.timestamp && t.deadline > t.cutoff);
@@ -47,8 +52,8 @@ contract Factory {
         }
         require(salt != 0 && !salts[msg.sender][salt]);
         salts[msg.sender][salt] = true;
-        bytes32 id = keccak256(abi.encode(block.chainid, address(this), msg.sender, salt, t));
-        round = new Round(t, msg.sender, id);
+        bytes32 id = keccak256(abi.encode(block.chainid, address(this), msg.sender, salt, t, expiry));
+        round = new Round(t, msg.sender, id, expiry);
         require(t.recipient != address(round));
         isRound[address(round)] = true;
         attempts[id] = round;

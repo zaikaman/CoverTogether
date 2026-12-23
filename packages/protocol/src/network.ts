@@ -45,6 +45,7 @@ export function createNetwork(config: NetworkConfig): SnapshotReader {
       config.client ??
       createPublicClient({
         chain: bscTestnet,
+        cacheTime: 0,
         transport: http(endpoint.href, { retryCount: 0, timeout: 10000 }),
       }),
     factory: config.factory,
@@ -76,6 +77,7 @@ export async function readSnapshot(
   reader: SnapshotReader,
   round: string,
   signal?: AbortSignal,
+  confirmHead?: (block: bigint, timestamp: bigint) => Promise<void>,
 ): Promise<PublicRound> {
   validateAddress(round)
   const budgetMs = Math.min(reader.readBudgetMs, 10000)
@@ -118,6 +120,8 @@ export async function readSnapshot(
       const canonical = await reader.client.getBlock({ blockNumber: before.number })
       check()
       const head = await reader.client.getBlock({ blockTag: 'latest' })
+      check()
+      if (confirmHead && head.number > before.number) await confirmHead(head.number, head.timestamp)
       check()
       const now = reader.now()
       if (

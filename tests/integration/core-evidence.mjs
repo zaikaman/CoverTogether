@@ -12,7 +12,9 @@ import {
   decodeFunctionData,
 } from 'viem'
 import {
-  FactoryAbi,
+  FactoryAbi as LegacyFactoryAbi,
+  TimedFactoryAbi,
+  TimedRoundAbi,
   CoreRoundAbi,
   RoundAbi as SafetyRoundAbi,
   IConfidentialTokenAbi,
@@ -20,9 +22,17 @@ import {
 const json = (p) => JSON.parse(readFileSync(p, 'utf8'))
 const save = (name, record) =>
   writeFileSync('evidence/' + name + '.json', JSON.stringify(record, null, 2) + '\n')
-const safety = process.env.SAFETY_NET === '1'
-const RoundAbi = safety ? SafetyRoundAbi : CoreRoundAbi
-const core = json(safety ? 'deployments/97/safety-net-v2.json' : 'deployments/97/core.json')
+const timed = process.env.TIMED_COVERAGE === '1'
+const FactoryAbi = timed ? TimedFactoryAbi : LegacyFactoryAbi
+const safety = timed || process.env.SAFETY_NET === '1'
+const RoundAbi = timed ? TimedRoundAbi : safety ? SafetyRoundAbi : CoreRoundAbi
+const core = json(
+  timed
+    ? 'deployments/97/coverage-v3.json'
+    : safety
+      ? 'deployments/97/safety-net-v2.json'
+      : 'deployments/97/core.json',
+)
 const client = createPublicClient({
   transport: http('https://data-seed-prebsc-1-s1.bnbchain.org:8545'),
 })
@@ -110,7 +120,7 @@ async function audit(run, round, transactions, expected) {
         const { phase, stage, outcome } = events[0].args
         steps.push({ action, phase, stage, outcome })
       } else if (target === core.factory.toLowerCase()) {
-        action = 'publish'
+        action = timed ? 'publishTimed' : 'publish'
         check(
           parseEventLogs({ abi: FactoryAbi, eventName: 'Published', logs: receipt.logs }).some(
             (e) => e.args.round === round && e.args.requestId === snapshot[0],
@@ -179,7 +189,10 @@ async function audit(run, round, transactions, expected) {
       })
     }
   }
-  check(BigInt(version) === snapshot[4] && records[0].action === 'publish', 'Missing transitions')
+  check(
+    BigInt(version) === snapshot[4] && records[0].action === (timed ? 'publishTimed' : 'publish'),
+    'Missing transitions',
+  )
   check(
     commits.size === 4 &&
       revoked.size === 4 &&
@@ -226,7 +239,9 @@ async function one(run, outcome, prior) {
   const r = local?.rounds[run]
   if (local)
     check(
-      r?.verified && r.preview && (!run.endsWith('Resume') || (r.resumed && r.returnResumed)),
+      r?.verified &&
+        (timed || r.preview) &&
+        (!run.endsWith('Resume') || (r.resumed && r.returnResumed)),
       'Missing private reconciliation or interruption',
     )
   const hashes = local
@@ -269,7 +284,8 @@ const base = {
   factory: core.factory,
   deploymentTransaction: core.deploymentTransaction,
 }
-if (safety) await safetyReport()
+if (timed) await coverageReport()
+else if (safety) await safetyReport()
 else await coreReport()
 async function coreReport() {
   for (const run of ['paid', 'short']) {
@@ -425,4 +441,169 @@ async function safetyReport() {
       runs,
     },
   })
+}
+
+async function coverageReport() {
+  // The primary RPC prunes old contract state. Pin archive reads to its canonical blocks.
+  const archive = createPublicClient({ transport: http('https://bsc-testnet-rpc.publicnode.com') })
+  check((await archive.getChainId()) === 97, 'Archive network')
+  async function canonical(blockNumber) {
+    const [head, historical] = await Promise.all([
+      client.getBlock({ blockNumber }),
+      archive.getBlock({ blockNumber }),
+    ])
+    check(head.hash === historical.hash, 'Archive block mismatch')
+    return head
+  }
+  const previous = local ? null : json('evidence/coverage.json')
+  const runs = []
+  for (const [index, run] of ['claim', 'expire'].entries()) {
+    const paid = run === 'claim'
+    const prior = previous?.runs[index]
+    const record = await one(run, paid ? 1 : 4, prior?.record)
+    const { round, transactions } = record
+    const terms = await read(round, 'terms')
+    const expiry = await read(round, 'claimExpiry')
+    const steps = traces[run].steps
+    const lockIndex = steps.findIndex((s) => s.phase === 8)
+    check(
+      lockIndex >= 0 && steps[lockIndex + 1]?.action === run && expiry > terms.deadline,
+      'lock transition',
+    )
+    const lockVersion = BigInt(lockIndex + 1)
+    const action = transactions.find((t) => t.action === run)
+    const tx = await client.getTransaction({ hash: action.hash })
+    const block = await client.getBlock({ blockNumber: tx.blockNumber })
+    check(
+      paid
+        ? tx.from.toLowerCase() === terms.recipient.toLowerCase() &&
+            block.timestamp < BigInt(expiry)
+        : block.timestamp >= BigInt(expiry),
+      'claim cutoff',
+    )
+    const observed = local ? local.rounds[run] : prior
+    const snapshotAt = async (blockNumber) => {
+      await canonical(blockNumber)
+      return archive.readContract({
+        address: round,
+        abi: RoundAbi,
+        functionName: 'snapshot',
+        blockNumber,
+      })
+    }
+    const locked = await snapshotAt(BigInt(observed.lockBlock))
+    check(
+      locked[2] === 8 &&
+        locked[4] === lockVersion &&
+        (await client.getBlock({ blockNumber: BigInt(observed.lockBlock) })).timestamp <
+          BigInt(expiry),
+      'missing coverage',
+    )
+    async function deny(account, blockNumber) {
+      try {
+        await canonical(blockNumber)
+        await archive.simulateContract({
+          address: round,
+          abi: RoundAbi,
+          functionName: 'claim',
+          args: [lockVersion],
+          account,
+          blockNumber,
+        })
+      } catch (error) {
+        if (/revert/i.test(error.shortMessage ?? error.message)) return
+        throw error
+      }
+      throw Error('Claim unexpectedly succeeded')
+    }
+    await deny(terms.owners[0], BigInt(observed.lockBlock))
+    await deny(terms.recipient, block.number)
+    let cutoffBlock
+    if (!paid) {
+      const invalid = BigInt(observed.invalidBlock)
+      const stale = await snapshotAt(invalid)
+      check(
+        stale[2] === 8 &&
+          stale[4] === lockVersion &&
+          invalid < block.number &&
+          (await client.getBlock({ blockNumber: invalid })).timestamp >= BigInt(expiry),
+        'missing pre-release expiry',
+      )
+      await deny(terms.recipient, invalid)
+      // Replay the race on the first canonical block at the exclusive cutoff.
+      let low = BigInt(observed.lockBlock),
+        high = invalid
+      while (high - low > 1n) {
+        const mid = (low + high) / 2n
+        if ((await client.getBlock({ blockNumber: mid })).timestamp < BigInt(expiry)) low = mid
+        else high = mid
+      }
+      const boundary = await client.getBlock({ blockNumber: high })
+      await deny(terms.recipient, high)
+      cutoffBlock = {
+        number: String(high),
+        timestamp: String(boundary.timestamp),
+        claimRejected: true,
+      }
+    }
+    runs.push({
+      record,
+      lockBlock: observed.lockBlock,
+      lockVersion: String(lockVersion),
+      claimExpiry: String(expiry),
+      actionTime: String(block.timestamp),
+      ...(paid ? {} : { invalidBlock: observed.invalidBlock, cutoffBlock }),
+      outcome: paid ? 'paid' : 'expired',
+      recipientDeltaBaseUnits: paid ? '1200000000' : '0',
+      returns: paid ? 'All excess returned' : 'All deposits returned',
+      outstandingBaseUnits: '0',
+    })
+  }
+  // Observations from the signed-out Chromium pass on this release.
+  const browserChecks = [
+    { block: '150125923', claim: 'paid', expire: 'covered' },
+    { block: '150126124', claim: 'paid', expire: 'expired' },
+  ]
+  for (const sample of browserChecks) {
+    const blockNumber = BigInt(sample.block)
+    const block = await canonical(blockNumber)
+    for (const run of runs) {
+      const { round, runId } = run.record
+      const snapshot = await archive.readContract({
+        address: round,
+        abi: RoundAbi,
+        functionName: 'snapshot',
+        blockNumber,
+      })
+      const status =
+        snapshot[3] === 1
+          ? 'paid'
+          : snapshot[2] === 8
+            ? block.timestamp >= BigInt(run.claimExpiry)
+              ? 'expired'
+              : 'covered'
+            : 'unknown'
+      check(status === sample[runId], 'browser observation mismatch')
+    }
+  }
+  const report = {
+    ...base,
+    browserChecks,
+    asset: core.token,
+    invoiceBaseUnits: '1200000000',
+    status: 'verified',
+    method:
+      'Signed-out protocol reads and locally signed testnet transactions. Private wallet balance deltas and four owner receipts reconciled before export. Public replay checks transitions, claim rejection, transfer destinations and closure. HCU and depth are derived from executor log replay.',
+    unavailable: {
+      source:
+        'Playwright controlled RPC disconnect after a positive check in tests/e2e/verify.spec.ts',
+      status: 'unknown',
+      claimable: false,
+    },
+    exactCutoff:
+      'Forge testExactCutoffRefundsAll checks equality. The public replay checks the first block at or after expiry before the release transaction.',
+    runs,
+  }
+  if (local) save('coverage', report)
+  else check(JSON.stringify(previous) === JSON.stringify(report), 'Coverage report mismatch')
 }

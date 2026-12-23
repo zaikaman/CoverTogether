@@ -7,6 +7,7 @@ export function CommitmentSummary({
   ordinaryAmount,
   reserveAmount = 0n,
   supportsReserve,
+  timedMode = false,
   tokenSymbol,
   mode,
   roundAddress,
@@ -18,6 +19,7 @@ export function CommitmentSummary({
   ordinaryAmount: bigint | null
   reserveAmount?: bigint | null
   supportsReserve: boolean
+  timedMode?: boolean | undefined
   tokenSymbol: string
   mode: CommitmentSummaryMode
   roundAddress?: string
@@ -77,6 +79,12 @@ export function CommitmentSummary({
 
         {isExpanded ? (
           <>
+            {timedMode ? (
+              <div className="ct-ledger-row">
+                <dt>Settlement mode</dt>
+                <dd>Timed coverage lock (recipient claims before expiry)</dd>
+              </div>
+            ) : null}
             {supportsReserve ? (
               <div className="ct-ledger-row">
                 <dt>Order of use</dt>
@@ -98,7 +106,9 @@ export function CommitmentSummary({
               <dd>{feeText ?? 'Shown in your wallet before signing'}</dd>
             </div>
             <div className="ct-ledger-row">
-              <dt>If shortfall or expired</dt>
+              <dt>
+                {timedMode ? 'If shortfall, expired, or unclaimed' : 'If shortfall or expired'}
+              </dt>
               <dd>Recipient receives 0; deposit owed back</dd>
             </div>
           </>

@@ -410,13 +410,18 @@ export function Status({ roundParam }: { roundParam: string }) {
   }
 
   const info = describePhase(status.phase)
+  const isTimed = Boolean(status.claimExpiry && status.claimExpiry > 0)
   const isClosureRecheck = status.state === 5 && status.stage === 1
   const payoutUnconfirmed = status.state === 4 || status.state === 6
   const canExpire =
     !payoutUnconfirmed &&
-    status.state <= 3 &&
-    (status.chainTime >= BigInt(status.terms.deadline) ||
-      (status.state === 0 && !status.canAdvance && status.chainTime >= BigInt(status.terms.cutoff)))
+    (status.state === 8
+      ? Boolean(status.claimExpiry && status.chainTime >= BigInt(status.claimExpiry))
+      : status.state <= 3 &&
+        (status.chainTime >= BigInt(status.terms.deadline) ||
+          (status.state === 0 &&
+            !status.canAdvance &&
+            status.chainTime >= BigInt(status.terms.cutoff))))
   const isOrganizer =
     wallet.connected &&
     wallet.account !== null &&
@@ -455,7 +460,12 @@ export function Status({ roundParam }: { roundParam: string }) {
           ? 'Paused until transfer confirmation'
           : 'No final return settled yet'
 
-  const activeDeadline = status.phase === 'collecting' ? status.terms.cutoff : status.terms.deadline
+  const activeDeadline =
+    status.phase === 'collecting'
+      ? status.terms.cutoff
+      : status.phase === 'covered' && status.claimExpiry
+        ? status.claimExpiry
+        : status.terms.deadline
 
   return (
     <div className="ct-narrow">
@@ -472,7 +482,7 @@ export function Status({ roundParam }: { roundParam: string }) {
       </div>
 
       <InvoiceSheet
-        kicker="Round invoice · Smart Split"
+        kicker={isTimed ? 'Round invoice · Timed coverage lock' : 'Round invoice · Smart Split'}
         amount={formatTokenAmount(status.terms.price)}
         unit={TOKEN_SYMBOL}
         statusLabel={info.label}
@@ -482,6 +492,14 @@ export function Status({ roundParam }: { roundParam: string }) {
         assetAddress={status.terms.asset}
         cutoff={status.terms.cutoff}
         deadline={status.terms.deadline}
+        {...(isTimed && status.claimExpiry
+          ? {
+              claimExpiry: status.claimExpiry,
+              claimBeforeEmphasis: status.phase !== 'paid',
+              claimExpired:
+                status.phase === 'expired' || status.chainTime >= BigInt(status.claimExpiry),
+            }
+          : {})}
         explorerBaseUrl={runtime.explorerBaseUrl}
       />
 
@@ -702,7 +720,15 @@ export function Status({ roundParam }: { roundParam: string }) {
         ) : null}
 
         <div className="ct-btn-row">
-          <a className="ct-btn ct-btn--primary" href={`/r/${status.round}/receipt`}>
+          {isTimed ? (
+            <a className="ct-btn ct-btn--primary" href={`/verify/${status.round}`}>
+              Verify coverage
+            </a>
+          ) : null}
+          <a
+            className={`ct-btn ${isTimed ? 'ct-btn--secondary' : 'ct-btn--primary'}`}
+            href={`/r/${status.round}/receipt`}
+          >
             Open private receipt
           </a>
           <button

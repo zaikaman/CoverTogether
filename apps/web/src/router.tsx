@@ -10,6 +10,7 @@ import { Receipt } from './routes/Receipt.js'
 import { Replay } from './routes/Replay.js'
 import { Evidence } from './routes/Evidence.js'
 import { Live } from './routes/Live.js'
+import { Verify } from './routes/Verify.js'
 
 type MatchedRoute =
   | { kind: 'home'; title: string }
@@ -18,6 +19,7 @@ type MatchedRoute =
   | { kind: 'invite'; title: string; round: string }
   | { kind: 'status'; title: string; round: string }
   | { kind: 'receipt'; title: string; round: string }
+  | { kind: 'verify'; title: string; round: string }
   | { kind: 'replay'; title: string; runId?: string }
   | { kind: 'evidence'; title: string; runId?: string }
   | { kind: 'live'; title: string }
@@ -72,11 +74,12 @@ function matchRoute(pathname: string): MatchedRoute {
     }
   }
 
-  if (/^\/verify\/[^/]+$/.test(path)) {
+  const verifyMatch = /^\/verify\/([^/]+)$/.exec(path)
+  if (verifyMatch?.[1]) {
     return {
-      kind: 'placeholder',
+      kind: 'verify',
       title: 'Verify coverage',
-      message: 'Independent coverage verification arrives in Phase 7.',
+      round: safeDecode(verifyMatch[1]),
     }
   }
 
@@ -97,7 +100,7 @@ export function AppRouter() {
       ? 'Example · Invented amounts'
       : route.kind === 'replay' || route.kind === 'evidence'
         ? 'Recorded testnet round'
-        : route.kind === 'live'
+        : route.kind === 'live' || route.kind === 'verify'
           ? 'Live BNB testnet · Test assets'
           : runtime.label
 
@@ -120,6 +123,9 @@ export function AppRouter() {
       break
     case 'receipt':
       content = <Receipt roundParam={route.round} />
+      break
+    case 'verify':
+      content = <Verify roundParam={route.round} />
       break
     case 'replay':
       content = <Replay runId={route.runId} />

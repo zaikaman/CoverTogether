@@ -20,6 +20,7 @@ abstract contract Settlement is Proofs {
     }
 
     function pay() internal {
+        // Consume any timed lock before the token call. Only payout reconciliation can release funds now.
         phase = Phase.Paying;
         euint64 actual = send(bill.recipient, FHE.asEuint64(bill.price));
         euint8 other = FHE.select(FHE.eq(actual, 0), FHE.asEuint8(0), FHE.asEuint8(2));

@@ -1,5 +1,5 @@
 import { encodeFunctionData, type ContractFunctionReturnType, type Hex, zeroHash } from 'viem'
-import { FactoryAbi, CoreRoundAbi, RoundAbi } from './generated/abi.js'
+import { FactoryAbi, CoreRoundAbi, RoundAbi, TimedRoundAbi } from './generated/abi.js'
 import { readSnapshot, validateAddress, type SnapshotReader } from './network.js'
 import { EXPECTED_TOKEN } from './preflight.js'
 import { NetworkError, type Address, type RoundPhase } from './types.js'
@@ -26,7 +26,7 @@ function valid(t: Terms) {
     throw new NetworkError('invalid_identifier', 'Invalid payment terms.')
 }
 
-async function readAt(reader: SnapshotReader, round: Address, blockNumber: bigint) {
+async function readAt(reader: SnapshotReader, round: Address, blockNumber: bigint, timed: boolean) {
   const { client, factory } = reader
   if (
     !(await client.readContract({
@@ -49,6 +49,10 @@ async function readAt(reader: SnapshotReader, round: Address, blockNumber: bigin
   valid(terms)
   const [requestId, termsDigest, state, outcome, version, stage, canAdvance] = snapshot
   const [purpose, proofVersion, handle] = pending
+  const claimExpiry =
+    timed || state === 8
+      ? await client.readContract({ ...base, abi: TimedRoundAbi, functionName: 'claimExpiry' })
+      : 0
   const phases: RoundPhase[] = [
     'collecting',
     'verifying',
@@ -58,6 +62,7 @@ async function readAt(reader: SnapshotReader, round: Address, blockNumber: bigin
     'unknown',
     'unknown',
     'unknown',
+    block.timestamp >= BigInt(claimExpiry) ? 'expired' : 'covered',
   ]
   const phase =
     outcome === 1
@@ -85,21 +90,48 @@ async function readAt(reader: SnapshotReader, round: Address, blockNumber: bigin
     proof: { purpose, handle },
     returns: state === 7 ? 'closed' : state === 5 ? 'outstanding' : 'pending',
     chainTime: block.timestamp,
-    deadlines: [BigInt(terms.cutoff), BigInt(terms.deadline)],
+    ...(claimExpiry ? { claimExpiry } : {}),
+    deadlines: [
+      BigInt(terms.cutoff),
+      BigInt(terms.deadline),
+      ...(claimExpiry ? [BigInt(claimExpiry)] : []),
+    ],
   }
 }
 
-export async function getStatus(reader: SnapshotReader, round: Address) {
+export async function getStatus(reader: SnapshotReader, round: Address, timed = false) {
   let details: Awaited<ReturnType<typeof readAt>> | undefined
   const snapshot = await readSnapshot(
     {
       ...reader,
       readRound: async (address, block) => {
-        details = await readAt(reader, address, block)
+        details = await readAt(reader, address, block, timed)
         return details
       },
     },
     round,
+    undefined,
+    timed
+      ? async (blockNumber, headTime) => {
+          const [id, digest, state, outcome, version] = await reader.client.readContract({
+            address: round,
+            abi: RoundAbi,
+            functionName: 'snapshot',
+            blockNumber,
+          })
+          if (
+            !details ||
+            id !== details.requestId ||
+            digest !== details.termsDigest ||
+            state !== details.state ||
+            outcome !== details.outcome ||
+            version !== details.version
+          )
+            conflict()
+          if (details.state === 8 && details.claimExpiry && headTime >= BigInt(details.claimExpiry))
+            details.phase = 'expired'
+        }
+      : undefined,
   )
   if (!details) conflict()
   return { ...details, ...snapshot }

@@ -166,16 +166,18 @@
 
 ### Tests first
 
-- [ ] T066 [P] [US4] Test premature release, copied links, alternate recipient, immediate-mode exclusion, single claim, claim versus expiry and unresolved payout in `chain/test/Coverage.t.sol`.
-- [ ] T067 [P] [US4] Reject stale snapshots, altered terms, disconnected RPC, wrong deployment, consumed proof and cached positive results in `packages/protocol/test/coverage.test.ts` and `tests/e2e/verify.spec.ts`.
+- [X] T066 [P] [US4] Test premature release, copied links, alternate recipient, immediate-mode exclusion, single claim, claim versus expiry and unresolved payout in `chain/test/Coverage.t.sol`.
+- [X] T067 [P] [US4] Reject stale snapshots, altered terms, disconnected RPC, wrong deployment, consumed proof and cached positive results in `packages/protocol/test/coverage.test.ts` and `tests/e2e/verify.spec.ts`.
 
 ### Implementation
 
-- [ ] T068 [US4] Add timed mode and exclusive claim expiry to `chain/src/PaymentTypes.sol`. In `chain/src/Round.sol` reserve the entire selected invoice, bind its live state version and block competing withdrawal or reassignment.
-- [ ] T069 [US4] Implement atomic lock consumption, payee-only claim and unclaimed expiry in `chain/src/Settlement.sol` and `chain/src/Round.sol`. Reuse payout reconciliation from US2 and regenerate bindings.
-- [ ] T070 [US4] Implement verifyCoverage and claim in `packages/protocol/src/coverage.ts`. Compare every identity and terms field from the browser contract at a fresh canonical block. Recheck before signing and invalidate at expiry without waiting for a transaction.
-- [ ] T071 [US4] Add timed consent and the signed-out verifier in `apps/web/src/routes/Create.tsx`, `apps/web/src/routes/Invite.tsx` and `apps/web/src/routes/Verify.tsx`. Register the route in `apps/web/src/router.tsx` and show exact claim deadline, state, evidence and eligible action.
-- [ ] T072 [US4] Run T066–T067 and two live claim and expiry rounds. Document the paid result, invalidated guarantee, recovered funds and unavailable state in `evidence/coverage.json`.
+- [X] T068 [US4] Add timed mode and exclusive claim expiry to `chain/src/PaymentTypes.sol`. In `chain/src/Round.sol` reserve the entire selected invoice, bind its live state version and block competing withdrawal or reassignment.
+- [X] T069 [US4] Implement atomic lock consumption, payee-only claim and unclaimed expiry in `chain/src/Settlement.sol` and `chain/src/Round.sol`. Reuse payout reconciliation from US2 and regenerate bindings.
+- [X] T070 [US4] Implement verifyCoverage and claim in `packages/protocol/src/coverage.ts`. Compare every identity and terms field from the browser contract at a fresh canonical block. Recheck before signing and invalidate at expiry without waiting for a transaction.
+- [X] T071 [US4] Add timed consent and the signed-out verifier in `apps/web/src/routes/Create.tsx`, `apps/web/src/routes/Invite.tsx` and `apps/web/src/routes/Verify.tsx`. Register the route in `apps/web/src/router.tsx` and show exact claim deadline, state, evidence and eligible action.
+- [X] T072 [US4] Run T066–T067 and two live claim and expiry rounds. Document the paid result, invalidated guarantee, recovered funds and unavailable state in `evidence/coverage.json`.
+
+**Phase 7 verification** — T066–T072 passed. The [v3 factory](../../deployments/97/coverage-v3.json) retains policy 2 paired deposits. The [public replay](../../evidence/coverage.json) confirms one payee claim and an unclaimed lock that rejected a simulated claim at the exact cutoff block 150126122. Signed-out Chromium observed expiry before release. Owner and recipient checks reconciled both closed rounds. The browser adapter returned unknown on a simulated disconnect. See the [replay procedure](../../docs/core-testnet.md#timed-coverage-v3). T071 adds timed settlement consent in `Create.tsx`, `Invite.tsx` and `Status.tsx`, the signed-out `/verify/:round` route in `Verify.tsx` and `router.tsx`, and runtime coverage verification helpers in `runtime.ts`. Local verification passed `format:check`, `lint`, `typecheck`, `test:integration` (52/52), `build`, and `test:e2e` (62/62 desktop & 320px mobile with 0 axe violations and 0 overflow), plus visual review at 1440px, 390px and 320px. Public funding stays disabled (`LIVE_FUNDING_ENABLED = false`).
 
 ## Phase 8 — US5 · Choose an affordable plan privately (P2 stretch)
 

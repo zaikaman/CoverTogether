@@ -1,0 +1,646 @@
+{
+  "chainId": 97,
+  "release": "coverage-v3",
+  "factory": "0x3d897f17a4B60B5eE4fC4C23B05472BAd313CCE0",
+  "deploymentTransaction": "0x5a5d303e75876693b5fdcc007e66e46ae5f68efb8178fbb9d2a02ef6471abe81",
+  "browserChecks": [
+    {
+      "block": "150125923",
+      "claim": "paid",
+      "expire": "covered"
+    },
+    {
+      "block": "150126124",
+      "claim": "paid",
+      "expire": "expired"
+    }
+  ],
+  "asset": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+  "invoiceBaseUnits": "1200000000",
+  "status": "verified",
+  "method": "Signed-out protocol reads and locally signed testnet transactions. Private wallet balance deltas and four owner receipts reconciled before export. Public replay checks transitions, claim rejection, transfer destinations and closure. HCU and depth are derived from executor log replay.",
+  "unavailable": {
+    "source": "Playwright controlled RPC disconnect after a positive check in tests/e2e/verify.spec.ts",
+    "status": "unknown",
+    "claimable": false
+  },
+  "exactCutoff": "Forge testExactCutoffRefundsAll checks equality. The public replay checks the first block at or after expiry before the release transaction.",
+  "runs": [
+    {
+      "record": {
+        "runId": "claim",
+        "round": "0xc762BB62c057b8Bd29d20BA9782F47AEd0B8a309",
+        "requestId": "0x42cf3c52655823f6d059f442cd1f4efd2d3bf90bdbc721c24cd959cf9ac613b5",
+        "status": "verified",
+        "closed": true,
+        "organizerFreeAdvancement": true,
+        "elapsedChainSeconds": 224,
+        "transactions": [
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "publishTimed",
+            "hash": "0x6ad2e9a9dc0b0ae9d1ee3d68a0a9b3b6468fc88a9bb0fc322a1f2eecf7fb2683",
+            "block": "150124842",
+            "gas": "3244580",
+            "inputBytes": 388,
+            "eventCount": 1,
+            "eventShape": "0xf21a48db04eb1311d0cb8bdeff56985a5a6fd6a2ebfd8d3c870acf0c8f978ba8"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "approve",
+            "hash": "0x3553f15f14b13613b50b01d935fac6aa965c80e8c865a350598516abb482e6ba",
+            "block": "150124881",
+            "gas": "51210",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [
+              "deposit"
+            ],
+            "hcu": 3172578,
+            "dependencyDepth": 1359000,
+            "action": "commit",
+            "hash": "0xde7035a817e438d85d9bd47d1e66a6a02aeb983cac3e9e13f7cfbc4a96cbe24b",
+            "block": "150124896",
+            "gas": "2375872",
+            "inputBytes": 484,
+            "eventCount": 91,
+            "eventShape": "0xcd7eeca78785cccb8966f9024788355e983366a4158e141c8434b164acbc2c9a"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "revoke",
+            "hash": "0xfd1e93a5c25eee4fc92b2d604516b093d7e9c225a1a9d36495a69aa7ffb071fd",
+            "block": "150124902",
+            "gas": "29262",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "approve",
+            "hash": "0xd692017bd5390c2cb3157fb634e134282cc2e1b8a569a97653b5c4db06ff01be",
+            "block": "150124923",
+            "gas": "51210",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [
+              "deposit"
+            ],
+            "hcu": 3172546,
+            "dependencyDepth": 1359000,
+            "action": "commit",
+            "hash": "0x9d8023038b1b005a926579212c3fc5e3501c350e23dfa94d45291af5f3b791e5",
+            "block": "150124930",
+            "gas": "2318611",
+            "inputBytes": 484,
+            "eventCount": 90,
+            "eventShape": "0x473f694e0733c4962ef81233801d48f59d44a6cbdf8bfd4e68e0960f4ebf07f7"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "revoke",
+            "hash": "0x0efad72bc1625330f2d54e784607a9f75624c3f74e42e5f92844f34c6a98fa46",
+            "block": "150124937",
+            "gas": "29262",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "approve",
+            "hash": "0xa5438a915ef182cb67c1b3573962ec02bf5942f182ba63cf7a04eb1ef69888d3",
+            "block": "150124968",
+            "gas": "51210",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [
+              "deposit"
+            ],
+            "hcu": 3172546,
+            "dependencyDepth": 1359000,
+            "action": "commit",
+            "hash": "0xc465a7790afbad4ede9cb09dfa7fc5abb0ae39fcb4d249e237445689158dd847",
+            "block": "150124975",
+            "gas": "2320915",
+            "inputBytes": 484,
+            "eventCount": 90,
+            "eventShape": "0x473f694e0733c4962ef81233801d48f59d44a6cbdf8bfd4e68e0960f4ebf07f7"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "revoke",
+            "hash": "0x8272c40f76ad19b9883ce29b6e774d3802da9f4157f12a3d0e6b596c1ccb45af",
+            "block": "150124981",
+            "gas": "29262",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "approve",
+            "hash": "0xe5d09dac387a65fb2b9ec6cb60ea0d89303900ce4bd17f453b01e334796f7d56",
+            "block": "150125002",
+            "gas": "51210",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [
+              "deposit"
+            ],
+            "hcu": 3172546,
+            "dependencyDepth": 1359000,
+            "action": "commit",
+            "hash": "0xfe757d4433cb5934493b820710b0284459428f61e7bfd9d6ed9ce5904df34e4e",
+            "block": "150125009",
+            "gas": "2323243",
+            "inputBytes": 484,
+            "eventCount": 90,
+            "eventShape": "0x473f694e0733c4962ef81233801d48f59d44a6cbdf8bfd4e68e0960f4ebf07f7"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "revoke",
+            "hash": "0x1bf3ce784cf506079180e6e6ed7f2d1dabcb961c80cf0917afe8137e5b82d113",
+            "block": "150125015",
+            "gas": "29262",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [],
+            "hcu": 149000,
+            "dependencyDepth": 105000,
+            "action": "advance",
+            "hash": "0x02ebd426bbda9d3712ff5e5b17dd9090c70cb7bfba9a3dc46e66fccee704bcf0",
+            "block": "150125025",
+            "gas": "236478",
+            "inputBytes": 36,
+            "eventCount": 8,
+            "eventShape": "0x8092e8518495ea48cba1a56e0df893f031f7e52890f101638ccbedc13269d4d5"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "resolve",
+            "hash": "0xb348aec8116f4ab725ee81a1addca837194b2a65ddb075402e61aa3a0f09889b",
+            "block": "150125119",
+            "gas": "381022",
+            "inputBytes": 740,
+            "eventCount": 2,
+            "eventShape": "0xb8206fbd2e4adb5957e90a8de4f9a4777445597a6a41acac41dd888ffc39f6ce"
+          },
+          {
+            "transfers": [],
+            "hcu": 7156032,
+            "dependencyDepth": 2949000,
+            "action": "advance",
+            "hash": "0xa79c22e1ebec3f3ab0e348e3a6fb6e024f1d2edf040048e51739dc16969b2090",
+            "block": "150125128",
+            "gas": "686051",
+            "inputBytes": 36,
+            "eventCount": 32,
+            "eventShape": "0x95e53e7230e9adae371cae6a43b0c258c81e9e41697d36888fce7bdf3bc47007"
+          },
+          {
+            "transfers": [],
+            "hcu": 4574224,
+            "dependencyDepth": 2358000,
+            "action": "advance",
+            "hash": "0x9f6530b425999202d0dfe3490756c987c105a444ac37d9d91a636876e162a18a",
+            "block": "150125137",
+            "gas": "1079397",
+            "inputBytes": 36,
+            "eventCount": 50,
+            "eventShape": "0x2cbd1ade7bac76ba5ea7b54955e3e63021182e2a5c0c34706bfada700de65006"
+          },
+          {
+            "transfers": [],
+            "hcu": 7156000,
+            "dependencyDepth": 2949000,
+            "action": "advance",
+            "hash": "0xe56134086efb3eda1683d6f217711b8857690ae6bd243e118db0dc46c5f85d46",
+            "block": "150125150",
+            "gas": "645695",
+            "inputBytes": 36,
+            "eventCount": 31,
+            "eventShape": "0x050dd3ed37acd752badfe3dda8a9a6f9d4c9a0d835805135ca8e5909625cbe28"
+          },
+          {
+            "transfers": [],
+            "hcu": 5254192,
+            "dependencyDepth": 2520000,
+            "action": "advance",
+            "hash": "0xa043f7a6fc2eb519a76f8119099f003052e69850246d2de618d7fbbed0e6acbf",
+            "block": "150125165",
+            "gas": "1127319",
+            "inputBytes": 36,
+            "eventCount": 56,
+            "eventShape": "0x0c38d3fdb5ccd776e153df58a9ca2e08dd22cbf36eb1c796ff7b945657252e83"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "resolve",
+            "hash": "0xc9a8236cc13fb14283e922f8684e881f525f2ed4fbe60989e3d8ef6d98cb6551",
+            "block": "150125194",
+            "gas": "381117",
+            "inputBytes": 740,
+            "eventCount": 2,
+            "eventShape": "0xb8206fbd2e4adb5957e90a8de4f9a4777445597a6a41acac41dd888ffc39f6ce"
+          },
+          {
+            "transfers": [
+              "payment"
+            ],
+            "hcu": 862160,
+            "dependencyDepth": 400032,
+            "action": "claim",
+            "hash": "0x30957873f93d29242d5b9dfb0bd37e93f0e9380cce06b60f3b9fdede7b7f60d2",
+            "block": "150125205",
+            "gas": "575528",
+            "inputBytes": 36,
+            "eventCount": 25,
+            "eventShape": "0xa574a6a282157b1756dc5563fa76055155b1d20ec3e4682b4a162ae75a38711d"
+          },
+          {
+            "transfers": [
+              "return",
+              "return",
+              "return",
+              "return"
+            ],
+            "hcu": 10309256,
+            "dependencyDepth": 1723000,
+            "action": "resolve",
+            "hash": "0x209bf2fcd00d68927fff0378658da48b97121e8828357393b35b822e9f198db4",
+            "block": "150125293",
+            "gas": "5563315",
+            "inputBytes": 740,
+            "eventCount": 229,
+            "eventShape": "0xeaf188cf208541bec1192a52d6518c88121cb24b28d13dc3b645f330062e4dcd"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "resolve",
+            "hash": "0xdab47ad9220689d802d39ddd04d2af2fe1ef43628fa31089c584175204106a82",
+            "block": "150125338",
+            "gas": "379105",
+            "inputBytes": 740,
+            "eventCount": 2,
+            "eventShape": "0xb8206fbd2e4adb5957e90a8de4f9a4777445597a6a41acac41dd888ffc39f6ce"
+          }
+        ]
+      },
+      "lockBlock": "150125196",
+      "lockVersion": "11",
+      "claimExpiry": "1798017458",
+      "actionTime": "1798016905",
+      "outcome": "paid",
+      "recipientDeltaBaseUnits": "1200000000",
+      "returns": "All excess returned",
+      "outstandingBaseUnits": "0"
+    },
+    {
+      "record": {
+        "runId": "expire",
+        "round": "0x84955988c522C1EF82Bb110568f9B79761E5efa8",
+        "requestId": "0xb0a14bc7ec6909195a492c7c853361918cda8b2f7b5cf213bdf2176d0d52b531",
+        "status": "verified",
+        "closed": true,
+        "organizerFreeAdvancement": true,
+        "elapsedChainSeconds": 364,
+        "transactions": [
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "publishTimed",
+            "hash": "0xd0cdc68cf9af96945919ea302946a94d405f3a2c6aa02d3ac2f8b37a0bff784d",
+            "block": "150125378",
+            "gas": "3244580",
+            "inputBytes": 388,
+            "eventCount": 1,
+            "eventShape": "0xf21a48db04eb1311d0cb8bdeff56985a5a6fd6a2ebfd8d3c870acf0c8f978ba8"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "approve",
+            "hash": "0x7b6ccc69e41cf9f39fabd39b14128fffcdbd6357c35f6e8ae76a0268752285e9",
+            "block": "150125472",
+            "gas": "51210",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [
+              "deposit"
+            ],
+            "hcu": 3172578,
+            "dependencyDepth": 1359000,
+            "action": "commit",
+            "hash": "0x668cafea393777fa4e29363a2b7b3cbd091d8f9b526a2b525e5a5b945108fce8",
+            "block": "150125479",
+            "gas": "2375920",
+            "inputBytes": 484,
+            "eventCount": 91,
+            "eventShape": "0xcd7eeca78785cccb8966f9024788355e983366a4158e141c8434b164acbc2c9a"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "revoke",
+            "hash": "0x7e5e464a4c0d786dbc93d4b0423b3e6ac205152f48b21d4ca56402976e5fb190",
+            "block": "150125485",
+            "gas": "29262",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "approve",
+            "hash": "0x1c4855d61970cbe7140b2d3bb808355782952da94f2e4ff382385888c25f85c4",
+            "block": "150125505",
+            "gas": "51210",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [
+              "deposit"
+            ],
+            "hcu": 3172546,
+            "dependencyDepth": 1359000,
+            "action": "commit",
+            "hash": "0x244c7db1e3bb0d098da7d17a2ada8da20f6804575e4ab5b65e90a497d2e8b449",
+            "block": "150125511",
+            "gas": "2318623",
+            "inputBytes": 484,
+            "eventCount": 90,
+            "eventShape": "0x473f694e0733c4962ef81233801d48f59d44a6cbdf8bfd4e68e0960f4ebf07f7"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "revoke",
+            "hash": "0xa1b96bab2721dfc7dcd3a52041b33e777d17990f9dc9f32cc90db34431beb4be",
+            "block": "150125517",
+            "gas": "29262",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "approve",
+            "hash": "0x7d980322479fd0f3bc18adccd2ed5e0245eeb2bbd42c3ebb402c825f74ba232f",
+            "block": "150125544",
+            "gas": "51210",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [
+              "deposit"
+            ],
+            "hcu": 3172546,
+            "dependencyDepth": 1359000,
+            "action": "commit",
+            "hash": "0x38aa0493a1c4de07181bff1f2f6c529a92a9287569f80bad4f42b96207da5185",
+            "block": "150125551",
+            "gas": "2320951",
+            "inputBytes": 484,
+            "eventCount": 90,
+            "eventShape": "0x473f694e0733c4962ef81233801d48f59d44a6cbdf8bfd4e68e0960f4ebf07f7"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "revoke",
+            "hash": "0x8187fa3ce89429c2ae8de1a8a10d9f96a3ad3a1413e938e819cc88f094e9a069",
+            "block": "150125557",
+            "gas": "29262",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "approve",
+            "hash": "0x224204b3278fe98b4b05c2b94391bea7a3b4ea7218b10810d6fea9dab8da7660",
+            "block": "150125578",
+            "gas": "51210",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [
+              "deposit"
+            ],
+            "hcu": 3172546,
+            "dependencyDepth": 1359000,
+            "action": "commit",
+            "hash": "0x1e0fc865cb2d5d380c28c568d2146f08e152f5cd178f2726496e1a40c29d1592",
+            "block": "150125585",
+            "gas": "2323267",
+            "inputBytes": 484,
+            "eventCount": 90,
+            "eventShape": "0x473f694e0733c4962ef81233801d48f59d44a6cbdf8bfd4e68e0960f4ebf07f7"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "revoke",
+            "hash": "0xfeaf7ad37d4b3d08bea1f698f5e7ce0b53e5fea7af7fd0249b3f895907160ec1",
+            "block": "150125590",
+            "gas": "29262",
+            "inputBytes": 68,
+            "eventCount": 1,
+            "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+          },
+          {
+            "transfers": [],
+            "hcu": 149000,
+            "dependencyDepth": 105000,
+            "action": "advance",
+            "hash": "0x6b382729291e43dd9e8aca2fdffd94901c20c7b9e843ff0ed5c4a6637e5ae251",
+            "block": "150125601",
+            "gas": "236478",
+            "inputBytes": 36,
+            "eventCount": 8,
+            "eventShape": "0x8092e8518495ea48cba1a56e0df893f031f7e52890f101638ccbedc13269d4d5"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "resolve",
+            "hash": "0x0470956fd1581461a6b116bb541e9f033a477e81347ca5892c2459b12bc30e9b",
+            "block": "150125617",
+            "gas": "380974",
+            "inputBytes": 740,
+            "eventCount": 2,
+            "eventShape": "0xb8206fbd2e4adb5957e90a8de4f9a4777445597a6a41acac41dd888ffc39f6ce"
+          },
+          {
+            "transfers": [],
+            "hcu": 7156032,
+            "dependencyDepth": 2949000,
+            "action": "advance",
+            "hash": "0x34a5e7a2ce757861cd562e076691d52b78100a020d56a0f9f59930ad21adcb97",
+            "block": "150125631",
+            "gas": "686051",
+            "inputBytes": 36,
+            "eventCount": 32,
+            "eventShape": "0x95e53e7230e9adae371cae6a43b0c258c81e9e41697d36888fce7bdf3bc47007"
+          },
+          {
+            "transfers": [],
+            "hcu": 4574224,
+            "dependencyDepth": 2358000,
+            "action": "advance",
+            "hash": "0x4dabbcdad4a0045dd972db7a30bed82abc21ddb3142c005fe077f52bb5a516e2",
+            "block": "150125644",
+            "gas": "1079397",
+            "inputBytes": 36,
+            "eventCount": 50,
+            "eventShape": "0x2cbd1ade7bac76ba5ea7b54955e3e63021182e2a5c0c34706bfada700de65006"
+          },
+          {
+            "transfers": [],
+            "hcu": 7156000,
+            "dependencyDepth": 2949000,
+            "action": "advance",
+            "hash": "0x449b54e97c8a3c219f9257f9d6186ec3c8f031ddea34e146f60a0495461d62c4",
+            "block": "150125657",
+            "gas": "645695",
+            "inputBytes": 36,
+            "eventCount": 31,
+            "eventShape": "0x050dd3ed37acd752badfe3dda8a9a6f9d4c9a0d835805135ca8e5909625cbe28"
+          },
+          {
+            "transfers": [],
+            "hcu": 5254192,
+            "dependencyDepth": 2520000,
+            "action": "advance",
+            "hash": "0xa083208516d29d0c78147261ac7673e5360b7a26905f63fc489a01615afe5915",
+            "block": "150125671",
+            "gas": "1127319",
+            "inputBytes": 36,
+            "eventCount": 56,
+            "eventShape": "0x0c38d3fdb5ccd776e153df58a9ca2e08dd22cbf36eb1c796ff7b945657252e83"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "resolve",
+            "hash": "0x95faa69de8fbd10b2e9f6cc0fa184d8a8e1c3114090a1a5a414096445ae109dd",
+            "block": "150125699",
+            "gas": "381105",
+            "inputBytes": 740,
+            "eventCount": 2,
+            "eventShape": "0xb8206fbd2e4adb5957e90a8de4f9a4777445597a6a41acac41dd888ffc39f6ce"
+          },
+          {
+            "transfers": [
+              "return",
+              "return",
+              "return",
+              "return"
+            ],
+            "hcu": 10309384,
+            "dependencyDepth": 1723032,
+            "action": "expire",
+            "hash": "0x72627374ad835ff82497a7b9d8d6d6e3e56eb7765801219f66f7814b91e28baf",
+            "block": "150126142",
+            "gas": "5277523",
+            "inputBytes": 36,
+            "eventCount": 232,
+            "eventShape": "0xd05b944d635ce0e4b5fc5ec8f4c1ac915bdd26db4eef6244caa590a89cd7cfce"
+          },
+          {
+            "transfers": [],
+            "hcu": 0,
+            "dependencyDepth": 0,
+            "action": "resolve",
+            "hash": "0x5eac93eff6a9e23700ea3d067a6571334be191275a8c4616d16a154a6d737c75",
+            "block": "150126188",
+            "gas": "379117",
+            "inputBytes": 740,
+            "eventCount": 2,
+            "eventShape": "0xb8206fbd2e4adb5957e90a8de4f9a4777445597a6a41acac41dd888ffc39f6ce"
+          }
+        ]
+      },
+      "lockBlock": "150125743",
+      "lockVersion": "11",
+      "claimExpiry": "1798017318",
+      "actionTime": "1798017327",
+      "invalidBlock": "150126130",
+      "cutoffBlock": {
+        "number": "150126122",
+        "timestamp": "1798017318",
+        "claimRejected": true
+      },
+      "outcome": "expired",
+      "recipientDeltaBaseUnits": "0",
+      "returns": "All deposits returned",
+      "outstandingBaseUnits": "0"
+    }
+  ]
+}

@@ -21,8 +21,9 @@ cast balance 0xF8953c7cd1dbe2fDCE1e23eDBCc3641BaFAe9082 --ether --rpc-url https:
 
 | Release | Local ledger in the vault | Runner selection | Public records |
 | --- | --- | --- | --- |
-| [Core v1](../deployments/97/core.json) | `core-v1.json` | Unset `SAFETY_NET` | [Payment](../evidence/core-paid.json), [shortfall](../evidence/core-short.json), [recovery](../evidence/core-recovery.json) |
+| [Core v1](../deployments/97/core.json) | `core-v1.json` | Unset `SAFETY_NET` and `TIMED_COVERAGE` | [Payment](../evidence/core-paid.json), [shortfall](../evidence/core-short.json), [recovery](../evidence/core-recovery.json) |
 | [Safety Net v2](../deployments/97/safety-net-v2.json) | `safety-net-v2.json` | `$env:SAFETY_NET = '1'` | [Six reconciled rounds and access checks](../evidence/safety-net.json), [expiry and retry](../evidence/safety-net-recovery.json) |
+| [Timed coverage v3](../deployments/97/coverage-v3.json) | `coverage-v3.json` | `$env:TIMED_COVERAGE = '1'` | [Claim and expiry](../evidence/coverage.json) |
 
 For public verification, leave `CORE_DIR` unset. For [private checks](#repeat-the-private-checks), use the PowerShell pipe below with the selected release. The runner reads the signers in the listed order. Keep keys, ledgers, private totals and `preview.cookies` in the vault. Never paste decrypted values into chat, command arguments, logs or environment files.
 
@@ -98,3 +99,31 @@ This checks chain 97 receipts, four grants and revocations, the order of encrypt
 The [recovery record](../evidence/safety-net-recovery.json) covers the additional cutoff run, duplicate rejection and the retry of the interrupted shortfall. The public audit cannot establish personal amounts or permission denials. The original Windows user can repeat the private checks with the six-wallet function above. Set `SAFETY_NET=1` and `CORE_DIR` as above, then run `Invoke-CoreCheck access` and `Invoke-CoreCheck totals`. These modes read the separate v2 ledger. They check the same encrypted reserve handle across roles and reconcile each closed round against historical balance handles. Clear both variables afterward.
 
 For the v2 preview build, set `VITE_RELEASE=safety-net-v2`, `VITE_CHAIN_ID=97` and `VITE_FACTORY_ADDRESS` from the v2 manifest. Use the testnet build command above. The signing runner uses the separate `SAFETY_NET=1` flag. Its single-use scenarios are `gap`, `sufficient`, `paid`, `short`, `paidResume`, `shortResume` and `expiry`. Never replay a funded scenario to regenerate evidence. With the local v2 ledger and completed access checks, the same exporter can regenerate the redacted record by setting `CORE_DIR` for that invocation.
+
+## Timed coverage v3
+
+The [v3 factory](../deployments/97/coverage-v3.json) retains policy 2 paired deposits. It adds a separate timed publication selector and binds the absolute claim expiry into both request ID and terms digest. A zero expiry selects immediate settlement. The original deployment ABIs remain available. Public funding stays disabled.
+
+To replay the [public record](../evidence/coverage.json) without keys, run these commands at the repository root.
+
+```powershell
+forge build --root chain --quiet
+Remove-Item Env:CORE_DIR -ErrorAction SilentlyContinue
+$env:TIMED_COVERAGE = '1'
+try {
+  node tests/integration/core-evidence.mjs
+  if ($LASTEXITCODE) { throw 'Coverage replay failed' }
+} finally {
+  Remove-Item Env:TIMED_COVERAGE
+}
+```
+
+Replay uses the BNB Chain testnet RPC for receipts and HCU state overrides. It checks PublicNode archive block hashes against that RPC before reading historical state. It checks the live factory, both publication and settlement histories, the recipient restriction, claim timing and the expired lock before release. The running client also checked private wallet deltas and owner receipts before export. Only the original signers can independently verify those private facts.
+
+The two funded modes `claim` and `expire` are single-use. Do not repeat them to refresh evidence. The runner uses the vault pipe above with `TIMED_COVERAGE=1`. It imports the protocol modules compiled from the checkout with the following command.
+
+```powershell
+npx tsc --target es2023 --module esnext --moduleResolution bundler --strict --skipLibCheck --outDir chain/cache/protocol packages/protocol/src/coverage.ts packages/protocol/src/recovery.ts
+```
+
+For a checked local build use `VITE_RELEASE=coverage-v3`, `VITE_CHAIN_ID=97` and `VITE_FACTORY_ADDRESS` from the manifest. Use the testnet build command from `apps/web/vercel.json`. The unsigned adapter exposes `publishTimed`, `verifyCoverage` and `claim`. Read the timed terms with `getStatus(reader, round, true)`. Pin the reviewed invoice and version for verification. Refresh on a conflict, disconnect or deadline change. A status lookup and a prior success cannot authorize a claim.

@@ -18,6 +18,9 @@ export function InvoiceSheet({
   owners,
   cutoff,
   deadline,
+  claimExpiry,
+  claimBeforeEmphasis = false,
+  claimExpired = false,
   explorerBaseUrl,
   variant = 'full',
   paid = false,
@@ -35,6 +38,9 @@ export function InvoiceSheet({
   owners?: readonly string[]
   cutoff?: number
   deadline?: number
+  claimExpiry?: number | undefined
+  claimBeforeEmphasis?: boolean
+  claimExpired?: boolean
   explorerBaseUrl?: string
   variant?: 'hero' | 'full'
   paid?: boolean
@@ -78,6 +84,25 @@ export function InvoiceSheet({
             </>
           ) : null}
         </p>
+        {claimBeforeEmphasis && claimExpiry !== undefined && claimExpiry > 0 ? (
+          <div
+            className={`ct-claim-before${
+              claimExpired
+                ? ' ct-claim-before--expired'
+                : statusTone === 'positive'
+                  ? ' ct-claim-before--active'
+                  : ' ct-claim-before--muted'
+            }`}
+          >
+            <ClockIcon size={18} />
+            <div className="ct-claim-before-copy">
+              <p className="ct-claim-before-label">
+                {claimExpired ? 'Claim deadline passed' : 'Claim before'}
+              </p>
+              <Deadline unixSeconds={claimExpiry} />
+            </div>
+          </div>
+        ) : null}
         {summary ? <p className="ct-muted">{summary}</p> : null}
         {statusLabel ? (
           <div>
@@ -155,7 +180,9 @@ export function InvoiceSheet({
             </div>
           ) : null}
 
-          {cutoff !== undefined || deadline !== undefined ? (
+          {cutoff !== undefined ||
+          deadline !== undefined ||
+          (claimExpiry !== undefined && claimExpiry > 0 && !claimBeforeEmphasis) ? (
             <div className="ct-sheet-row">
               <dt>Deadlines</dt>
               <dd className="ct-stack--xs">
@@ -164,6 +191,9 @@ export function InvoiceSheet({
                 ) : null}
                 {deadline !== undefined ? (
                   <Deadline unixSeconds={deadline} label="Decision deadline" />
+                ) : null}
+                {claimExpiry !== undefined && claimExpiry > 0 ? (
+                  <Deadline unixSeconds={claimExpiry} label="Claim expiry" />
                 ) : null}
               </dd>
             </div>

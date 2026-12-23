@@ -10,6 +10,12 @@ import { formatAmount } from '@covertogether/reference'
 import type { Address, Hash, RoundPhase } from '@covertogether/protocol'
 import { createNetwork, validateAddress } from '@covertogether/protocol/network'
 import { EXPECTED_TOKEN } from '@covertogether/protocol/preflight'
+import {
+  claim as protocolClaim,
+  publishTimed as protocolPublishTimed,
+  verifyCoverage as protocolVerifyCoverage,
+  type CoverageTerms,
+} from '@covertogether/protocol/coverage'
 import { advance, getStatus, type Terms } from '@covertogether/protocol/round'
 import { reconcile } from '@covertogether/protocol/recovery'
 import { formatEther, getAddress, type WalletClient } from 'viem'
@@ -47,8 +53,25 @@ export type RoundStatusData = {
   observedBlock: bigint
   observedBlockHash: Hash
   chainTime: bigint
+  claimExpiry?: number
   deadlines: readonly bigint[]
 }
+
+export type CoverageVerification =
+  | {
+      status: 'unknown'
+      claimable: false
+      reason?: string | undefined
+    }
+  | (RoundStatusData & {
+      chainId: 97
+      recipient: Address
+      asset: Address
+      amount: bigint
+      claimExpiry: number
+      status: RoundPhase
+      claimable: boolean
+    })
 
 export type WalletState = {
   connected: boolean
@@ -89,6 +112,9 @@ export type PaymentRuntime = {
   getStatus: (round: Address) => Promise<RoundStatusData>
   reconcileStatus: (round: Address, reviewed?: RoundStatusData) => Promise<RoundStatusData>
   publish: (terms: Terms) => Promise<PublishResult>
+  publishTimed?: (terms: Terms, claimExpiry: number) => Promise<PublishResult>
+  verifyCoverage: (round: Address, expected: CoverageTerms) => Promise<CoverageVerification>
+  claimCoverage: (round: Address, expected: CoverageTerms, account: Address) => Promise<Hash>
   feePreview: (round: Address, amount: bigint) => Promise<FeeEstimate>
   approveOperator: (
     session: PrivateSession,
@@ -260,6 +286,11 @@ function createLiveRuntime(): PaymentRuntime {
     return createNetwork({ rpcUrl: getRpcUrl(), factory })
   }
 
+  const isTimedRelease = () => import.meta.env.VITE_RELEASE === 'coverage-v3'
+
+  const normalizeReturns = (value: string): RoundStatusData['returns'] =>
+    value === 'closed' ? 'closed' : value === 'outstanding' ? 'outstanding' : 'pending'
+
   return {
     label: 'BNB testnet · Funding paused',
     isFixture: false,
@@ -311,36 +342,86 @@ function createLiveRuntime(): PaymentRuntime {
     },
     getStatus: async (round) => {
       const reader = getReader()
-      const raw = await getStatus(reader, round)
-      const returnsState: RoundStatusData['returns'] =
-        raw.returns === 'closed'
-          ? 'closed'
-          : raw.returns === 'outstanding'
-            ? 'outstanding'
-            : 'pending'
+      const raw = await getStatus(reader, round, isTimedRelease())
       return {
         ...raw,
-        returns: returnsState,
+        returns: normalizeReturns(raw.returns),
       }
     },
     reconcileStatus: async (round, reviewed) => {
       const reader = getReader()
-      const raw = await reconcile(reader, round, reviewed)
-      const returnsState: RoundStatusData['returns'] =
-        raw.returns === 'closed'
-          ? 'closed'
-          : raw.returns === 'outstanding'
-            ? 'outstanding'
-            : 'pending'
+      const raw = isTimedRelease()
+        ? await getStatus(reader, round, true)
+        : await reconcile(reader, round, reviewed)
+      if (
+        isTimedRelease() &&
+        reviewed &&
+        (reviewed.factory !== raw.factory ||
+          reviewed.round !== round ||
+          reviewed.requestId !== raw.requestId ||
+          reviewed.termsDigest !== raw.termsDigest ||
+          reviewed.version !== raw.version ||
+          reviewed.state !== raw.state ||
+          reviewed.outcome !== raw.outcome ||
+          reviewed.stage !== raw.stage ||
+          reviewed.observedBlock > raw.observedBlock ||
+          (reviewed.observedBlock === raw.observedBlock &&
+            reviewed.observedBlockHash !== raw.observedBlockHash))
+      ) {
+        throw new Error('Refresh the round before continuing.')
+      }
       return {
         ...raw,
-        returns: returnsState,
+        returns: normalizeReturns(raw.returns),
       }
     },
     publish: () =>
       Promise.reject(
         new Error('Live testnet funding is paused until Phase 4 recovery checks pass.'),
       ),
+    publishTimed: async (terms, claimExpiry) => {
+      if (!isLiveFundingEnabled()) {
+        throw new Error('Public browser funding is paused on this build.')
+      }
+      const reader = getReader()
+      const bytes = new Uint8Array(32)
+      crypto.getRandomValues(bytes)
+      const salt: Hash = `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
+      await protocolPublishTimed(reader, terms, salt, claimExpiry)
+      throw new Error('Timed publishing requires an enabled funding release.')
+    },
+    verifyCoverage: async (round, expected) => {
+      const reader = getReader()
+      const result = await protocolVerifyCoverage(reader, round, expected)
+      if (!('recipient' in result)) {
+        return { status: 'unknown', claimable: false }
+      }
+      const { returns, ...rest } = result
+      return {
+        ...rest,
+        returns: normalizeReturns(returns),
+        get status() {
+          return result.status
+        },
+        get phase() {
+          return result.phase
+        },
+        get claimable() {
+          return result.claimable
+        },
+      }
+    },
+    claimCoverage: async (round, expected, account) => {
+      if (!isLiveFundingEnabled()) {
+        throw new Error('Public browser funding and claiming are paused on this build.')
+      }
+      const config = await getConfig()
+      const { getWalletClient } = await import('wagmi/actions')
+      const { submitPublicCall } = await import('../wallet/actions.js')
+      const call = await protocolClaim(getReader(), round, expected, account)
+      const client = (await getWalletClient(config)) as unknown as WalletClient
+      return submitPublicCall(client, account, call)
+    },
     feePreview: () => Promise.reject(new Error('Fee estimates require a live configured round.')),
     approveOperator: () =>
       Promise.reject(
@@ -474,13 +555,23 @@ function createLiveRuntime(): PaymentRuntime {
 
 type TestBridge = Omit<
   PaymentRuntime,
-  'isFixture' | 'reconcileStatus' | 'expireRound' | 'recoverCredit' | 'retryRound'
+  | 'isFixture'
+  | 'reconcileStatus'
+  | 'expireRound'
+  | 'recoverCredit'
+  | 'retryRound'
+  | 'verifyCoverage'
+  | 'claimCoverage'
+  | 'publishTimed'
 > & {
   label: string
   reconcileStatus?: PaymentRuntime['reconcileStatus']
   expireRound?: PaymentRuntime['expireRound']
   recoverCredit?: PaymentRuntime['recoverCredit']
   retryRound?: PaymentRuntime['retryRound']
+  publishTimed?: PaymentRuntime['publishTimed']
+  verifyCoverage?: PaymentRuntime['verifyCoverage']
+  claimCoverage?: PaymentRuntime['claimCoverage']
 }
 
 export function resolvePaymentRuntime(): PaymentRuntime {
@@ -515,6 +606,18 @@ export function resolvePaymentRuntime(): PaymentRuntime {
       candidate.retryRound
         ? candidate.retryRound(reviewed)
         : Promise.reject(new Error('Retry is not configured in this fixture.')),
+    publishTimed: (terms, claimExpiry) =>
+      candidate.publishTimed
+        ? candidate.publishTimed(terms, claimExpiry)
+        : Promise.reject(new Error('Timed publish is not configured in this fixture.')),
+    verifyCoverage: (round, expected) =>
+      candidate.verifyCoverage
+        ? candidate.verifyCoverage(round, expected)
+        : Promise.resolve({ status: 'unknown', claimable: false }),
+    claimCoverage: (round, expected, account) =>
+      candidate.claimCoverage
+        ? candidate.claimCoverage(round, expected, account)
+        : Promise.reject(new Error('Coverage claim is not configured in this fixture.')),
     subscribeWallet: (listener) => {
       return candidate.subscribeWallet((next) => {
         invalidateWalletSession(
@@ -542,6 +645,7 @@ export function resolvePaymentRuntime(): PaymentRuntime {
   }
 }
 
+export type { CoverageTerms }
 export { EXPECTED_TOKEN, openPrivateSession, closePrivateSession, invalidateWalletSession }
 
 const RuntimeContext = createContext<PaymentRuntime | null>(null)

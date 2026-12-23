@@ -7,7 +7,7 @@ import {ZamaBscConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {FHE, ebool} from "@fhevm/solidity/lib/FHE.sol";
 
 contract Round is SafetyNet, ZamaBscConfig {
-    constructor(Terms memory t, address creator, bytes32 id) PaymentTypes(t, creator, id) {}
+    constructor(Terms memory t, address creator, bytes32 id, uint48 expiry) PaymentTypes(t, creator, id, expiry) {}
 
     function terms() external view returns (Terms memory) {
         return bill;
@@ -33,8 +33,20 @@ contract Round is SafetyNet, ZamaBscConfig {
         recoverCredit(i, revision);
     }
 
+    function claim(uint64 expectedVersion) external transition {
+        require(expectedVersion == version - 1 && phase == Phase.Covered);
+        require(msg.sender == bill.recipient && block.timestamp < claimExpiry);
+        pay();
+    }
+
     function expire(uint64 expectedVersion) external transition {
-        require(expectedVersion == version - 1 && phase <= Phase.Verifying);
+        require(expectedVersion == version - 1);
+        if (phase == Phase.Covered) {
+            require(block.timestamp >= claimExpiry);
+            settle(Outcome.Expired);
+            return;
+        }
+        require(phase <= Phase.Verifying);
         // A complete, untested snapshot remains eligible until the decision deadline.
         require(
             block.timestamp >= bill.deadline
@@ -72,8 +84,9 @@ contract Round is SafetyNet, ZamaBscConfig {
             else if (block.timestamp >= bill.cutoff) settle(Outcome.Expired);
             else phase = Phase.Collecting;
         } else if (p == Purpose.Decision) {
-            if (code == 1) pay();
-            else settle(Outcome.Unsuccessful);
+            if (code == 0) settle(Outcome.Unsuccessful);
+            else if (claimExpiry == 0) pay();
+            else phase = Phase.Covered;
         } else if (p == Purpose.Payout) {
             if (code == 2) {
                 phase = Phase.Hold;

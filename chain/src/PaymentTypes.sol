@@ -12,7 +12,8 @@ enum Phase {
     Paying,
     Returning,
     Hold,
-    Closed
+    Closed,
+    Covered
 }
 enum Purpose {
     None,
@@ -63,6 +64,8 @@ struct Slot {
 
 abstract contract PaymentTypes {
     Terms internal bill;
+    // Zero selects immediate settlement. Timed rounds bind this exclusive cutoff to consent.
+    uint48 public immutable claimExpiry;
     address public immutable organizer;
     bytes32 public immutable termsHash;
     bytes32 public immutable requestId;
@@ -75,12 +78,13 @@ abstract contract PaymentTypes {
     event Transition(uint64 indexed version, Phase phase, uint8 stage, Outcome outcome);
     event ProofRequested(uint64 indexed version, Purpose purpose, bytes32 handle);
 
-    constructor(Terms memory terms_, address creator, bytes32 id) {
+    constructor(Terms memory terms_, address creator, bytes32 id, uint48 expiry) {
+        claimExpiry = expiry;
         require(creator != address(0));
         bill = terms_;
         organizer = creator;
         requestId = id;
-        termsHash = keccak256(abi.encode(block.chainid, msg.sender, address(this), creator, id, terms_));
+        termsHash = keccak256(abi.encode(block.chainid, msg.sender, address(this), creator, id, terms_, expiry));
     }
     modifier transition() {
         require(!entered);

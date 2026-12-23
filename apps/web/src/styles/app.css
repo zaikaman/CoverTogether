@@ -2175,3 +2175,214 @@ textarea {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Phase 7 — Timed payment consent & signed-out coverage verifier */
+.ct-claim-before {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-3);
+  margin-top: var(--ct-space-3);
+  padding: 0.75rem 0.95rem;
+  border-radius: var(--ct-radius-input);
+  border: 1px solid var(--ct-rule);
+  background: var(--ct-canvas);
+  color: var(--ct-ink);
+  min-width: 0;
+}
+
+.ct-claim-before > svg {
+  flex: none;
+  margin-top: 0.15rem;
+}
+
+.ct-claim-before--active {
+  background: var(--ct-mint-soft);
+  border-color: #9ecfb6;
+  color: var(--ct-evergreen);
+}
+
+.ct-claim-before--expired {
+  background: var(--ct-warning-bg);
+  border-color: #e6c68f;
+  color: var(--ct-warning);
+}
+
+.ct-claim-before--muted {
+  background: #f1f4f2;
+  border-color: var(--ct-rule);
+  color: var(--ct-ink);
+}
+
+.ct-claim-before-copy {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.ct-claim-before-label {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.ct-mode-choice-group {
+  display: grid;
+  gap: var(--ct-space-2);
+}
+
+.ct-mode-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-3);
+  padding: var(--ct-space-3) var(--ct-space-4);
+  border-radius: var(--ct-radius-input);
+  border: 1.5px solid var(--ct-rule);
+  background: var(--ct-canvas);
+  cursor: pointer;
+  min-height: 2.75rem;
+  transition:
+    border-color 140ms ease-out,
+    background-color 140ms ease-out;
+}
+
+.ct-mode-choice:hover {
+  border-color: var(--ct-evergreen);
+}
+
+.ct-mode-choice--selected {
+  border-color: var(--ct-evergreen);
+  background: var(--ct-mint-soft);
+}
+
+.ct-mode-choice input[type='radio'] {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: 0.2rem;
+  accent-color: var(--ct-action);
+}
+
+.ct-mode-choice-copy {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.ct-mode-choice-copy strong {
+  color: var(--ct-evergreen);
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.ct-verify-shell {
+  max-width: 45rem;
+}
+
+.ct-ledger-row--stacked {
+  display: grid;
+  justify-content: stretch;
+  gap: var(--ct-space-1);
+}
+
+.ct-verify-hex {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ct-ink);
+  overflow-wrap: anywhere;
+}
+
+.ct-verify-loading {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--ct-space-3);
+  padding: var(--ct-space-4) 0;
+}
+
+.ct-verify-outcome {
+  display: grid;
+  gap: var(--ct-space-3);
+  padding: clamp(18px, 3vw, 24px);
+  border-radius: var(--ct-radius-sheet);
+  border: 1px solid var(--ct-rule);
+  background: var(--ct-paper);
+  min-width: 0;
+}
+
+.ct-verify-outcome--positive {
+  border-color: #a9d6bf;
+  background: var(--ct-mint-soft);
+}
+
+.ct-verify-outcome--warning {
+  border-color: #e6c68f;
+  background: var(--ct-warning-bg);
+}
+
+.ct-verify-outcome--danger {
+  border-color: #e2b0b2;
+  background: var(--ct-danger-bg);
+}
+
+.ct-verify-outcome-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-2);
+  color: var(--ct-evergreen);
+}
+
+.ct-verify-outcome--warning .ct-verify-outcome-head,
+.ct-verify-outcome--warning .ct-subsection-title {
+  color: var(--ct-warning);
+}
+
+.ct-verify-outcome--danger .ct-verify-outcome-head,
+.ct-verify-outcome--danger .ct-subsection-title {
+  color: var(--ct-danger);
+}
+
+.ct-verify-outcome-head > svg {
+  flex: none;
+  margin-top: 0.15rem;
+}
+
+.ct-verify-action {
+  display: grid;
+  gap: var(--ct-space-3);
+  padding-top: var(--ct-space-3);
+  border-top: 1px solid rgba(18, 63, 50, 0.16);
+}
+
+.ct-verify-unverified {
+  display: grid;
+  gap: var(--ct-space-3);
+  padding: clamp(20px, 3.5vw, 28px);
+  border-radius: var(--ct-radius-sheet);
+  border: 1.5px solid #e2b0b2;
+  background: var(--ct-danger-bg);
+  color: var(--ct-danger);
+}
+
+.ct-verify-unverified-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-2);
+}
+
+.ct-verify-unverified-head > svg {
+  flex: none;
+  margin-top: 0.25rem;
+}
+
+.ct-verify-unverified .ct-section-title {
+  color: var(--ct-danger);
+}
+
+@media (forced-colors: active) {
+  .ct-claim-before,
+  .ct-mode-choice,
+  .ct-verify-outcome,
+  .ct-verify-unverified {
+    border: 1px solid CanvasText;
+  }
+}

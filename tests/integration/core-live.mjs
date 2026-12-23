@@ -23,13 +23,17 @@ import { createConfig } from '@zama-fhe/sdk/viem'
 import { node } from '@zama-fhe/sdk/node'
 import { ZamaSDK, MemoryStorage } from '@zama-fhe/sdk'
 import {
-  FactoryAbi,
+  FactoryAbi as LegacyFactoryAbi,
+  TimedFactoryAbi,
+  TimedRoundAbi,
   CoreRoundAbi,
   RoundAbi as SafetyRoundAbi,
 } from '../../packages/protocol/src/generated/abi.ts'
-const safety = process.env.SAFETY_NET === '1'
-const RoundAbi = safety ? SafetyRoundAbi : CoreRoundAbi
-const release = safety ? 'safety-net-v2' : 'core-v1'
+const timed = process.env.TIMED_COVERAGE === '1'
+const FactoryAbi = timed ? TimedFactoryAbi : LegacyFactoryAbi
+const safety = timed || process.env.SAFETY_NET === '1'
+const RoundAbi = timed ? TimedRoundAbi : safety ? SafetyRoundAbi : CoreRoundAbi
+const release = timed ? 'coverage-v3' : safety ? 'safety-net-v2' : 'core-v1'
 const rpc = 'https://data-seed-prebsc-1-s1.bnbchain.org:8545'
 const transport = http(rpc, { retryCount: 0, timeout: 20000 })
 const client = createPublicClient({ chain, transport, cacheTime: 0, pollingInterval: 750 })
@@ -57,7 +61,7 @@ const save = () => {
   writeFileSync(tmp, JSON.stringify(log, null, 2))
   renameSync(tmp, file)
 }
-const manifest = safety ? 'deployments/97/safety-net-v2.json' : 'deployments/97/core.json'
+const manifest = safety ? 'deployments/97/' + release + '.json' : 'deployments/97/core.json'
 const mode = process.argv[2]
 const check = (ok, reason) => {
   if (!ok) throw Error('Guard: ' + reason)
@@ -251,7 +255,11 @@ async function main() {
       const gas = await client.getBalance({ address: addresses[i] })
       console.log('wallet', i, 'gas in wei', String(gas))
       await sdk(i).permits.grantPermit([token])
-      check((await balance(i)) >= (i === 4 ? 0n : 3000000000n), 'funding')
+      check(
+        (await balance(i)) >=
+          (i === 4 ? 0n : timed ? [200n, 400n, 1050n, 1350n][i] * 1000000n : 3000000000n),
+        'funding',
+      )
     }
     console.log('funding verified')
     return
@@ -282,6 +290,25 @@ async function rehearse() {
     keccak256(await client.getCode({ address: core.factory })) === core.factoryCodeHash,
     'factory',
   )
+  if (timed) {
+    const { runCoverage } = await import('./coverage-live.mjs')
+    return runCoverage({
+      core,
+      client,
+      mode,
+      log,
+      save,
+      send,
+      call,
+      read,
+      addresses,
+      token,
+      sdk,
+      check,
+      verifyRound,
+      rpc,
+    })
+  }
   if (mode === 'access') return checkAccess()
   if (mode === 'totals') return auditTotals()
   if (mode === 'prepare') {
@@ -625,7 +652,7 @@ async function verifyRound(r, amounts, paid, reserves) {
         const deposited = normal + (reserves[i] ?? 0n)
         const ordinary = !paid
           ? 0n
-          : mode.startsWith('paid') && normal > 450000000n
+          : (timed || mode.startsWith('paid')) && normal > 450000000n
             ? 450000000n
             : normal
         const extra = mode === 'gap' && i === 2 ? 150000000n : 0n

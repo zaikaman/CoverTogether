@@ -36,7 +36,11 @@ export default defineConfig({
         command === 'build' && (mode === 'testnet' || process.env.CHECK_TESTNET === '1'),
       async configResolved(config) {
         deployment =
-          config.env.VITE_RELEASE === 'safety-net-v2' ? 'safety-net-v2.json' : 'core.json'
+          config.env.VITE_RELEASE === 'coverage-v3'
+            ? 'coverage-v3.json'
+            : config.env.VITE_RELEASE === 'safety-net-v2'
+              ? 'safety-net-v2.json'
+              : 'core.json'
         await checkTestnet(config)
       },
       generateBundle() {

@@ -40,8 +40,10 @@ type FieldErrors = {
   owners?: (string | undefined)[]
   cutoff?: string
   deadline?: string
+  claimExpiry?: string
 }
 
+type SettlementMode = 'immediate' | 'timed'
 type Step = 'draft' | 'preview' | 'published'
 
 export function Create() {
@@ -49,11 +51,13 @@ export function Create() {
   const wallet = useWalletState()
 
   const [step, setStep] = useState<Step>('draft')
+  const [settlementMode, setSettlementMode] = useState<SettlementMode>('immediate')
   const [recipient, setRecipient] = useState('')
   const [amountInput, setAmountInput] = useState('')
   const [owners, setOwners] = useState<[string, string, string, string]>(['', '', '', ''])
   const [cutoffInput, setCutoffInput] = useState(() => defaultLocalDatetime(3600))
   const [deadlineInput, setDeadlineInput] = useState(() => defaultLocalDatetime(7200))
+  const [claimExpiryInput, setClaimExpiryInput] = useState(() => defaultLocalDatetime(10800))
   const [errors, setErrors] = useState<FieldErrors>({})
   const [announcement, setAnnouncement] = useState('')
   const [publishError, setPublishError] = useState<string | null>(null)
@@ -61,6 +65,7 @@ export function Create() {
   const [published, setPublished] = useState<PublishResult | null>(null)
   const [qrOpen, setQrOpen] = useState(false)
   const [copiedInvite, setCopiedInvite] = useState(false)
+  const [copiedVerify, setCopiedVerify] = useState(false)
 
   const qrTriggerRef = useRef<HTMLButtonElement | null>(null)
   const qrCloseRef = useRef<HTMLButtonElement | null>(null)
@@ -88,6 +93,9 @@ export function Create() {
     parsedMoney.amount !== null ? formatTokenAmount(parsedMoney.amount) : amountInput || '0'
   const cutoffUnix = parseLocalDatetimeToUnix(cutoffInput)
   const deadlineUnix = parseLocalDatetimeToUnix(deadlineInput)
+  const claimExpiryUnix =
+    settlementMode === 'timed' ? parseLocalDatetimeToUnix(claimExpiryInput) : null
+  const modeLabel = settlementMode === 'timed' ? 'Timed coverage lock' : 'Immediate payment'
 
   const validateAll = (): {
     valid: boolean
@@ -96,6 +104,7 @@ export function Create() {
     ownerAddrs?: [Address, Address, Address, Address]
     cutoff?: number
     deadline?: number
+    claimExpiry?: number
   } => {
     const nextErrors: FieldErrors = {}
     const recipientAddr = safeValidateAddress(recipient.trim())
@@ -140,6 +149,15 @@ export function Create() {
     if (deadlineUnix === null || (cutoffUnix !== null && deadlineUnix <= cutoffUnix)) {
       nextErrors.deadline = 'Decision deadline must be after the funding cutoff.'
     }
+    if (settlementMode === 'timed') {
+      if (
+        claimExpiryUnix === null ||
+        (deadlineUnix !== null && claimExpiryUnix <= deadlineUnix) ||
+        claimExpiryUnix >= 2 ** 48
+      ) {
+        nextErrors.claimExpiry = 'Claim expiry must be strictly after the decision deadline.'
+      }
+    }
 
     setErrors(nextErrors)
     const hasErrors =
@@ -147,6 +165,7 @@ export function Create() {
       Boolean(nextErrors.amount) ||
       Boolean(nextErrors.cutoff) ||
       Boolean(nextErrors.deadline) ||
+      Boolean(nextErrors.claimExpiry) ||
       Boolean(nextErrors.owners?.some(Boolean))
 
     if (hasErrors) {
@@ -163,6 +182,9 @@ export function Create() {
       ownerAddrs: ownerAddrs as [Address, Address, Address, Address],
       ...(cutoffUnix !== null ? { cutoff: cutoffUnix } : {}),
       ...(deadlineUnix !== null ? { deadline: deadlineUnix } : {}),
+      ...(settlementMode === 'timed' && claimExpiryUnix !== null
+        ? { claimExpiry: claimExpiryUnix }
+        : {}),
     }
   }
 
@@ -190,11 +212,13 @@ export function Create() {
   }
 
   const handleCancelDraft = () => {
+    setSettlementMode('immediate')
     setRecipient('')
     setAmountInput('')
     setOwners(['', '', '', ''])
     setCutoffInput(defaultLocalDatetime(3600))
     setDeadlineInput(defaultLocalDatetime(7200))
+    setClaimExpiryInput(defaultLocalDatetime(10800))
     setErrors({})
     setPublishError(null)
     setStep('draft')
@@ -213,18 +237,35 @@ export function Create() {
     ) {
       return
     }
+    if (settlementMode === 'timed' && result.claimExpiry === undefined) return
     setPublishError(null)
     setPublishing(true)
     try {
-      const res = await runtime.publish({
-        asset: EXPECTED_TOKEN,
-        recipient: result.recipientAddr,
-        owners: result.ownerAddrs,
-        price: result.amount,
-        cutoff: result.cutoff,
-        deadline: result.deadline,
-        policyVersion: 1,
-      })
+      const res =
+        settlementMode === 'timed' && result.claimExpiry !== undefined
+          ? await (runtime.publishTimed
+              ? runtime.publishTimed(
+                  {
+                    asset: EXPECTED_TOKEN,
+                    recipient: result.recipientAddr,
+                    owners: result.ownerAddrs,
+                    price: result.amount,
+                    cutoff: result.cutoff,
+                    deadline: result.deadline,
+                    policyVersion: 2,
+                  },
+                  result.claimExpiry,
+                )
+              : Promise.reject(new Error('Timed publishing is unavailable in this build.')))
+          : await runtime.publish({
+              asset: EXPECTED_TOKEN,
+              recipient: result.recipientAddr,
+              owners: result.ownerAddrs,
+              price: result.amount,
+              cutoff: result.cutoff,
+              deadline: result.deadline,
+              policyVersion: 1,
+            })
       setPublished(res)
       setStep('published')
       setAnnouncement('')
@@ -237,6 +278,8 @@ export function Create() {
 
   const invitePath = published ? `/r/${published.round}` : ''
   const inviteFullUrl = published ? `${window.location.origin}${invitePath}` : ''
+  const verifyPath = published ? `/verify/${published.round}` : ''
+  const verifyFullUrl = published ? `${window.location.origin}${verifyPath}` : ''
 
   const handleCopyInvite = async () => {
     if (!inviteFullUrl) return
@@ -250,6 +293,20 @@ export function Create() {
     } catch {
       setAnnouncement('Copy the invite link manually from the dialog.')
       setQrOpen(true)
+    }
+  }
+
+  const handleCopyVerify = async () => {
+    if (!verifyFullUrl) return
+    try {
+      await navigator.clipboard.writeText(verifyFullUrl)
+      setCopiedVerify(true)
+      setAnnouncement('Verification link copied.')
+      window.setTimeout(() => {
+        setCopiedVerify(false)
+      }, 2200)
+    } catch {
+      setAnnouncement('Copy the verification link manually from the box.')
     }
   }
 
@@ -428,11 +485,63 @@ export function Create() {
 
             <fieldset className="ct-fieldset">
               <legend className="ct-legend">3. Rules and deadlines</legend>
+
+              <div className="ct-mode-choice-group" role="radiogroup" aria-label="Settlement mode">
+                <div
+                  className={`ct-mode-choice${settlementMode === 'immediate' ? ' ct-mode-choice--selected' : ''}`}
+                >
+                  <input
+                    id="settlement-mode-immediate"
+                    type="radio"
+                    name="settlement-mode"
+                    value="immediate"
+                    checked={settlementMode === 'immediate'}
+                    onChange={() => {
+                      setSettlementMode('immediate')
+                      setErrors((prev) => {
+                        const rest = { ...prev }
+                        delete rest.claimExpiry
+                        return rest
+                      })
+                    }}
+                  />
+                  <label htmlFor="settlement-mode-immediate" className="ct-mode-choice-copy">
+                    <strong>Immediate payment</strong>
+                    <span className="ct-hint">
+                      Pays the recipient automatically once verified. Unused surplus returns in the
+                      same round.
+                    </span>
+                  </label>
+                </div>
+
+                <div
+                  className={`ct-mode-choice${settlementMode === 'timed' ? ' ct-mode-choice--selected' : ''}`}
+                >
+                  <input
+                    id="settlement-mode-timed"
+                    type="radio"
+                    name="settlement-mode"
+                    value="timed"
+                    checked={settlementMode === 'timed'}
+                    onChange={() => {
+                      setSettlementMode('timed')
+                    }}
+                  />
+                  <label htmlFor="settlement-mode-timed" className="ct-mode-choice-copy">
+                    <strong>Timed coverage lock (v3)</strong>
+                    <span className="ct-hint">
+                      Reserves the full invoice exclusively for the recipient to claim before a set
+                      expiry. Unclaimed funds return after expiry.
+                    </span>
+                  </label>
+                </div>
+              </div>
+
               <p className="ct-muted">
-                Settlement mode: <strong>Immediate payment (Smart Split)</strong>. Participation
-                counts remain hidden by default. Public records contain only the invoice, asset,
-                ordered wallets, deadlines, and final outcome.
+                Participation counts remain hidden by default. Public records contain only the
+                invoice, asset, ordered wallets, deadlines, and final outcome.
               </p>
+
               <div className="ct-form-grid">
                 <div className="ct-field">
                   <label className="ct-label" htmlFor="create-cutoff">
@@ -478,6 +587,37 @@ export function Create() {
                   ) : null}
                 </div>
               </div>
+
+              {settlementMode === 'timed' ? (
+                <div className="ct-field">
+                  <label className="ct-label" htmlFor="create-claim-expiry">
+                    Claim expiry (local time)
+                  </label>
+                  <input
+                    id="create-claim-expiry"
+                    type="datetime-local"
+                    className="ct-input"
+                    value={claimExpiryInput}
+                    aria-invalid={errors.claimExpiry ? 'true' : undefined}
+                    aria-describedby={
+                      errors.claimExpiry ? 'create-claim-expiry-error' : 'create-claim-expiry-hint'
+                    }
+                    onChange={(event) => {
+                      setClaimExpiryInput(event.target.value)
+                    }}
+                  />
+                  <p className="ct-hint" id="create-claim-expiry-hint">
+                    Exclusive cutoff bound into the request terms. Only the designated recipient can
+                    claim strictly before this timestamp. If unclaimed at or after expiry, coverage
+                    invalidates and all deposits return.
+                  </p>
+                  {errors.claimExpiry ? (
+                    <p className="ct-error" id="create-claim-expiry-error" role="alert">
+                      {errors.claimExpiry}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </fieldset>
 
             <div className="ct-btn-row">
@@ -492,10 +632,14 @@ export function Create() {
 
           <aside className="ct-stack--sm" aria-label="Live draft preview">
             <InvoiceSheet
-              kicker="Draft preview · Immediate payment"
+              kicker={`Draft preview · ${modeLabel}`}
               amount={previewAmount}
               unit={TOKEN_SYMBOL}
-              summary="Changes stay in this browser tab until you publish."
+              summary={
+                settlementMode === 'timed'
+                  ? 'Policy v2 paired deposits with a fixed claim deadline. Changes stay in this tab until published.'
+                  : 'Changes stay in this browser tab until you publish.'
+              }
               statusLabel="Draft · Not published"
               statusTone="neutral"
               {...(recipient.trim() ? { recipient: recipient.trim() } : {})}
@@ -504,6 +648,9 @@ export function Create() {
               owners={filledOwners}
               {...(cutoffUnix !== null ? { cutoff: cutoffUnix } : {})}
               {...(deadlineUnix !== null ? { deadline: deadlineUnix } : {})}
+              {...(claimExpiryUnix !== null
+                ? { claimExpiry: claimExpiryUnix, claimBeforeEmphasis: true }
+                : {})}
             />
           </aside>
         </div>
@@ -520,7 +667,7 @@ export function Create() {
           </div>
 
           <InvoiceSheet
-            kicker="Frozen request preview · Immediate payment"
+            kicker={`Frozen request preview · ${modeLabel}`}
             amount={previewAmount}
             unit={TOKEN_SYMBOL}
             statusLabel="Ready to freeze"
@@ -531,6 +678,9 @@ export function Create() {
             owners={owners.map((o) => o.trim())}
             {...(cutoffUnix !== null ? { cutoff: cutoffUnix } : {})}
             {...(deadlineUnix !== null ? { deadline: deadlineUnix } : {})}
+            {...(claimExpiryUnix !== null
+              ? { claimExpiry: claimExpiryUnix, claimBeforeEmphasis: true }
+              : {})}
           />
 
           {publishError ? (
@@ -589,7 +739,7 @@ export function Create() {
           </div>
 
           <InvoiceSheet
-            kicker="Published request · Immediate payment"
+            kicker={`Published request · ${modeLabel}`}
             amount={previewAmount}
             unit={TOKEN_SYMBOL}
             statusLabel="Collecting"
@@ -600,6 +750,9 @@ export function Create() {
             owners={owners.map((o) => o.trim())}
             {...(cutoffUnix !== null ? { cutoff: cutoffUnix } : {})}
             {...(deadlineUnix !== null ? { deadline: deadlineUnix } : {})}
+            {...(claimExpiryUnix !== null
+              ? { claimExpiry: claimExpiryUnix, claimBeforeEmphasis: true }
+              : {})}
             explorerBaseUrl={runtime.explorerBaseUrl}
           />
 
@@ -633,6 +786,32 @@ export function Create() {
               </a>
             </div>
           </div>
+
+          {settlementMode === 'timed' ? (
+            <div className="ct-panel ct-stack--sm">
+              <p className="ct-label">Signed-out provider verification link</p>
+              <p className="ct-muted">
+                Share this with the recipient after publishing so they can check live coverage
+                without connecting a wallet.
+              </p>
+              <div className="ct-url-box">{verifyPath}</div>
+              <div className="ct-btn-row">
+                <button
+                  type="button"
+                  className="ct-btn ct-btn--secondary"
+                  onClick={() => {
+                    void handleCopyVerify()
+                  }}
+                >
+                  {copiedVerify ? <CheckIcon size={18} /> : <CopyIcon size={18} />}
+                  {copiedVerify ? 'Copied verify link' : 'Copy verify link'}
+                </button>
+                <a className="ct-btn ct-btn--secondary" href={verifyPath}>
+                  Open verifier
+                </a>
+              </div>
+            </div>
+          ) : null}
 
           {qrOpen ? (
             <div
