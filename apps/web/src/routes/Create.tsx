@@ -3,6 +3,15 @@ import { EXPECTED_TOKEN } from '@covertogether/protocol/preflight'
 import type { Address } from '@covertogether/protocol'
 import { InvoiceSheet } from '../components/InvoiceSheet.js'
 import { MoneyField, validateMoneyInput } from '../components/MoneyField.js'
+import {
+  DiscoveryModeBanner,
+  PlanChoiceEditor,
+  PlanChoicePreview,
+  type DiscoveryMode,
+  type FrozenMenu,
+  type PlanDraft,
+  type PlanDraftErrors,
+} from '../components/PlanChoice.js'
 import { QrCode } from '../components/QrCode.js'
 import {
   AlertIcon,
@@ -37,27 +46,44 @@ function parseLocalDatetimeToUnix(value: string): number | null {
 type FieldErrors = {
   recipient?: string
   amount?: string
+  plans?: [PlanDraftErrors | undefined, PlanDraftErrors | undefined, PlanDraftErrors | undefined]
   owners?: (string | undefined)[]
   cutoff?: string
   deadline?: string
   claimExpiry?: string
+  quoteExpiry?: string
 }
 
+type RequestKind = 'single' | 'menu'
 type SettlementMode = 'immediate' | 'timed'
 type Step = 'draft' | 'preview' | 'published'
+
+const DEFAULT_PLANS: [PlanDraft, PlanDraft, PlanDraft] = [
+  { recipient: '', amount: '', reserveAllowed: false },
+  { recipient: '', amount: '', reserveAllowed: false },
+  { recipient: '', amount: '', reserveAllowed: false },
+]
 
 export function Create() {
   const runtime = usePaymentRuntime()
   const wallet = useWalletState()
 
   const [step, setStep] = useState<Step>('draft')
+  const [requestKind, setRequestKind] = useState<RequestKind>('single')
   const [settlementMode, setSettlementMode] = useState<SettlementMode>('immediate')
+  const [discoveryMode, setDiscoveryMode] = useState<DiscoveryMode>('poll')
+  const [plans, setPlans] = useState<[PlanDraft, PlanDraft, PlanDraft]>([
+    { ...DEFAULT_PLANS[0] },
+    { ...DEFAULT_PLANS[1] },
+    { ...DEFAULT_PLANS[2] },
+  ])
   const [recipient, setRecipient] = useState('')
   const [amountInput, setAmountInput] = useState('')
   const [owners, setOwners] = useState<[string, string, string, string]>(['', '', '', ''])
   const [cutoffInput, setCutoffInput] = useState(() => defaultLocalDatetime(3600))
   const [deadlineInput, setDeadlineInput] = useState(() => defaultLocalDatetime(7200))
   const [claimExpiryInput, setClaimExpiryInput] = useState(() => defaultLocalDatetime(10800))
+  const [quoteExpiryInput, setQuoteExpiryInput] = useState(() => defaultLocalDatetime(10800))
   const [errors, setErrors] = useState<FieldErrors>({})
   const [announcement, setAnnouncement] = useState('')
   const [publishError, setPublishError] = useState<string | null>(null)
@@ -88,14 +114,65 @@ export function Create() {
     }
   }, [qrOpen])
 
+  const isMenu = requestKind === 'menu'
+  const isPollMenu = isMenu && discoveryMode === 'poll'
   const parsedMoney = validateMoneyInput(amountInput, { allowZero: false })
   const previewAmount =
     parsedMoney.amount !== null ? formatTokenAmount(parsedMoney.amount) : amountInput || '0'
   const cutoffUnix = parseLocalDatetimeToUnix(cutoffInput)
   const deadlineUnix = parseLocalDatetimeToUnix(deadlineInput)
   const claimExpiryUnix =
-    settlementMode === 'timed' ? parseLocalDatetimeToUnix(claimExpiryInput) : null
-  const modeLabel = settlementMode === 'timed' ? 'Timed coverage lock' : 'Immediate payment'
+    !isMenu && settlementMode === 'timed' ? parseLocalDatetimeToUnix(claimExpiryInput) : null
+  const quoteExpiryUnix = isPollMenu ? parseLocalDatetimeToUnix(quoteExpiryInput) : 0
+  const modeLabel = isMenu
+    ? isPollMenu
+      ? 'Ranked menu · Poll only'
+      : 'Ranked menu · Funded purchase'
+    : settlementMode === 'timed'
+      ? 'Timed coverage lock'
+      : 'Immediate payment'
+
+  const previewMenu: FrozenMenu = {
+    prices: [
+      validateMoneyInput(plans[0].amount, { allowZero: false }).amount ?? 0n,
+      validateMoneyInput(plans[1].amount, { allowZero: false }).amount ?? 0n,
+      validateMoneyInput(plans[2].amount, { allowZero: false }).amount ?? 0n,
+    ],
+    payees: [plans[0].recipient.trim(), plans[1].recipient.trim(), plans[2].recipient.trim()],
+    reserveAllowed: isPollMenu
+      ? [false, false, false]
+      : [plans[0].reserveAllowed, plans[1].reserveAllowed, plans[2].reserveAllowed],
+    quoteExpiry: isPollMenu ? (quoteExpiryUnix ?? 0) : 0,
+  }
+
+  const updatePlan = (index: 0 | 1 | 2, patch: Partial<PlanDraft>) => {
+    setPlans((prev) => {
+      const next: [PlanDraft, PlanDraft, PlanDraft] = [
+        { ...prev[0] },
+        { ...prev[1] },
+        { ...prev[2] },
+      ]
+      next[index] = { ...next[index], ...patch }
+      return next
+    })
+  }
+
+  const movePlan = (index: 0 | 1 | 2, delta: -1 | 1) => {
+    const target = index + delta
+    if (target < 0 || target > 2) return
+    setPlans((prev) => {
+      const next: [PlanDraft, PlanDraft, PlanDraft] = [
+        { ...prev[0] },
+        { ...prev[1] },
+        { ...prev[2] },
+      ]
+      const current = next[index]
+      next[index] = next[target as 0 | 1 | 2]
+      next[target as 0 | 1 | 2] = current
+      return next
+    })
+    setAnnouncement(`Moved plan ${String(index + 1)} to rank ${String(target + 1)}.`)
+  }
 
   const validateAll = (): {
     valid: boolean
@@ -105,14 +182,67 @@ export function Create() {
     cutoff?: number
     deadline?: number
     claimExpiry?: number
+    frozenMenu?: {
+      prices: [bigint, bigint, bigint]
+      payees: [Address, Address, Address]
+      reserveAllowed: [boolean, boolean, boolean]
+      quoteExpiry: number
+    }
   } => {
     const nextErrors: FieldErrors = {}
-    const recipientAddr = safeValidateAddress(recipient.trim())
-    if (!recipientAddr) {
-      nextErrors.recipient = 'Enter a valid checksummed non-zero wallet address.'
-    }
-    if (parsedMoney.error || parsedMoney.amount === null) {
-      nextErrors.amount = parsedMoney.error ?? 'Enter a positive invoice amount.'
+    let frozenMenu:
+      | {
+          prices: [bigint, bigint, bigint]
+          payees: [Address, Address, Address]
+          reserveAllowed: [boolean, boolean, boolean]
+          quoteExpiry: number
+        }
+      | undefined
+    let recipientAddr: Address | undefined
+
+    if (isMenu) {
+      const planErrors: [
+        PlanDraftErrors | undefined,
+        PlanDraftErrors | undefined,
+        PlanDraftErrors | undefined,
+      ] = [undefined, undefined, undefined]
+      const prices: bigint[] = []
+      const payees: Address[] = []
+      plans.forEach((plan, idx) => {
+        const pe: PlanDraftErrors = {}
+        const money = validateMoneyInput(plan.amount, { allowZero: false })
+        if (money.error || money.amount === null) {
+          pe.amount = money.error ?? 'Enter a positive plan amount.'
+        } else {
+          prices.push(money.amount)
+        }
+        const addr = safeValidateAddress(plan.recipient.trim())
+        if (!addr) {
+          pe.recipient = 'Enter a valid checksummed non-zero wallet address.'
+        } else {
+          payees.push(addr)
+        }
+        if (pe.amount || pe.recipient) planErrors[idx as 0 | 1 | 2] = pe
+      })
+      if (planErrors.some(Boolean)) nextErrors.plans = planErrors
+      else if (prices.length === 3 && payees.length === 3) {
+        frozenMenu = {
+          prices: prices as [bigint, bigint, bigint],
+          payees: payees as [Address, Address, Address],
+          reserveAllowed: isPollMenu
+            ? [false, false, false]
+            : [plans[0].reserveAllowed, plans[1].reserveAllowed, plans[2].reserveAllowed],
+          quoteExpiry: isPollMenu ? (quoteExpiryUnix ?? 0) : 0,
+        }
+      }
+    } else {
+      recipientAddr = safeValidateAddress(recipient.trim()) ?? undefined
+      if (!recipientAddr) {
+        nextErrors.recipient = 'Enter a valid checksummed non-zero wallet address.'
+      }
+      if (parsedMoney.error || parsedMoney.amount === null) {
+        nextErrors.amount = parsedMoney.error ?? 'Enter a positive invoice amount.'
+      }
     }
 
     const ownerErrors: (string | undefined)[] = [undefined, undefined, undefined, undefined]
@@ -149,13 +279,24 @@ export function Create() {
     if (deadlineUnix === null || (cutoffUnix !== null && deadlineUnix <= cutoffUnix)) {
       nextErrors.deadline = 'Decision deadline must be after the funding cutoff.'
     }
-    if (settlementMode === 'timed') {
+    if (!isMenu && settlementMode === 'timed') {
       if (
         claimExpiryUnix === null ||
         (deadlineUnix !== null && claimExpiryUnix <= deadlineUnix) ||
         claimExpiryUnix >= 2 ** 48
       ) {
         nextErrors.claimExpiry = 'Claim expiry must be strictly after the decision deadline.'
+      }
+    }
+    if (isPollMenu) {
+      if (
+        quoteExpiryUnix === null ||
+        quoteExpiryUnix <= 0 ||
+        (deadlineUnix !== null && quoteExpiryUnix <= deadlineUnix) ||
+        quoteExpiryUnix >= 2 ** 48
+      ) {
+        nextErrors.quoteExpiry =
+          'Recommendation expiry must be strictly after the decision deadline.'
       }
     }
 
@@ -166,6 +307,8 @@ export function Create() {
       Boolean(nextErrors.cutoff) ||
       Boolean(nextErrors.deadline) ||
       Boolean(nextErrors.claimExpiry) ||
+      Boolean(nextErrors.quoteExpiry) ||
+      Boolean(nextErrors.plans?.some(Boolean)) ||
       Boolean(nextErrors.owners?.some(Boolean))
 
     if (hasErrors) {
@@ -179,10 +322,11 @@ export function Create() {
       valid: true,
       ...(recipientAddr ? { recipientAddr } : {}),
       ...(parsedMoney.amount !== null ? { amount: parsedMoney.amount } : {}),
+      ...(frozenMenu ? { frozenMenu } : {}),
       ownerAddrs: ownerAddrs as [Address, Address, Address, Address],
       ...(cutoffUnix !== null ? { cutoff: cutoffUnix } : {}),
       ...(deadlineUnix !== null ? { deadline: deadlineUnix } : {}),
-      ...(settlementMode === 'timed' && claimExpiryUnix !== null
+      ...(!isMenu && settlementMode === 'timed' && claimExpiryUnix !== null
         ? { claimExpiry: claimExpiryUnix }
         : {}),
     }
@@ -212,13 +356,17 @@ export function Create() {
   }
 
   const handleCancelDraft = () => {
+    setRequestKind('single')
     setSettlementMode('immediate')
+    setDiscoveryMode('poll')
+    setPlans([{ ...DEFAULT_PLANS[0] }, { ...DEFAULT_PLANS[1] }, { ...DEFAULT_PLANS[2] }])
     setRecipient('')
     setAmountInput('')
     setOwners(['', '', '', ''])
     setCutoffInput(defaultLocalDatetime(3600))
     setDeadlineInput(defaultLocalDatetime(7200))
     setClaimExpiryInput(defaultLocalDatetime(10800))
+    setQuoteExpiryInput(defaultLocalDatetime(10800))
     setErrors({})
     setPublishError(null)
     setStep('draft')
@@ -229,14 +377,39 @@ export function Create() {
     const result = validateAll()
     if (
       !result.valid ||
-      !result.recipientAddr ||
-      result.amount === undefined ||
       !result.ownerAddrs ||
       result.cutoff === undefined ||
       result.deadline === undefined
     ) {
       return
     }
+    if (isMenu) {
+      if (!result.frozenMenu) return
+      setPublishError(null)
+      setPublishing(true)
+      try {
+        const res = await (runtime.publishMenu
+          ? runtime.publishMenu(
+              {
+                asset: EXPECTED_TOKEN,
+                owners: result.ownerAddrs,
+                cutoff: result.cutoff,
+                deadline: result.deadline,
+              },
+              result.frozenMenu,
+            )
+          : Promise.reject(new Error('Ranked menu publishing is unavailable in this build.')))
+        setPublished(res)
+        setStep('published')
+        setAnnouncement('')
+      } catch (err) {
+        setPublishError(err instanceof Error ? err.message : 'Could not publish this menu.')
+      } finally {
+        setPublishing(false)
+      }
+      return
+    }
+    if (!result.recipientAddr || result.amount === undefined) return
     if (settlementMode === 'timed' && result.claimExpiry === undefined) return
     setPublishError(null)
     setPublishing(true)
@@ -366,49 +539,170 @@ export function Create() {
             ) : null}
 
             <fieldset className="ct-fieldset">
-              <legend className="ct-legend">1. Set the bill</legend>
+              <legend className="ct-legend">1. Choose request type &amp; bill</legend>
 
-              <div className="ct-field">
-                <label className="ct-label" htmlFor="create-recipient">
-                  Recipient wallet
-                </label>
-                <input
-                  id="create-recipient"
-                  type="text"
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="0x..."
-                  className="ct-input ct-input--mono"
-                  value={recipient}
-                  aria-invalid={errors.recipient ? 'true' : undefined}
-                  aria-describedby={
-                    errors.recipient ? 'create-recipient-error' : 'create-recipient-hint'
-                  }
-                  onChange={(event) => {
-                    setRecipient(event.target.value)
-                  }}
-                />
-                <p className="ct-hint" id="create-recipient-hint">
-                  Checksummed BNB Smart Chain testnet address that receives the full invoice if
-                  covered.
-                </p>
-                {errors.recipient ? (
-                  <p className="ct-error" id="create-recipient-error" role="alert">
-                    {errors.recipient}
-                  </p>
-                ) : null}
+              <div className="ct-mode-choice-group" role="radiogroup" aria-label="Request type">
+                <div
+                  className={`ct-mode-choice${requestKind === 'single' ? ' ct-mode-choice--selected' : ''}`}
+                >
+                  <input
+                    id="request-kind-single"
+                    type="radio"
+                    name="request-kind"
+                    value="single"
+                    checked={requestKind === 'single'}
+                    onChange={() => {
+                      setRequestKind('single')
+                      setErrors({})
+                    }}
+                  />
+                  <label htmlFor="request-kind-single" className="ct-mode-choice-copy">
+                    <strong>One fixed bill</strong>
+                    <span className="ct-hint">
+                      One payee and one total, paid immediately or with a timed claim lock.
+                    </span>
+                  </label>
+                </div>
+
+                <div
+                  className={`ct-mode-choice${requestKind === 'menu' ? ' ct-mode-choice--selected' : ''}`}
+                >
+                  <input
+                    id="request-kind-menu"
+                    type="radio"
+                    name="request-kind"
+                    value="menu"
+                    checked={requestKind === 'menu'}
+                    onChange={() => {
+                      setRequestKind('menu')
+                      setErrors({})
+                    }}
+                  />
+                  <label htmlFor="request-kind-menu" className="ct-mode-choice-copy">
+                    <strong>Ranked three-plan menu (Affordability Discovery)</strong>
+                    <span className="ct-hint">
+                      Freeze three ranked options. Reveal only the first unanimously approved
+                      affordable plan — or no match.
+                    </span>
+                  </label>
+                </div>
               </div>
 
-              <MoneyField
-                id="create-amount"
-                label="Invoice amount"
-                value={amountInput}
-                onChange={setAmountInput}
-                unit={TOKEN_SYMBOL}
-                placeholder="1200"
-                hint="Exact six-decimal test token amount. Paid in full or zero."
-                error={errors.amount ?? null}
-              />
+              {isMenu ? (
+                <div className="ct-stack--sm">
+                  <div
+                    className="ct-mode-choice-group"
+                    role="radiogroup"
+                    aria-label="Discovery mode"
+                  >
+                    <div
+                      className={`ct-mode-choice${discoveryMode === 'poll' ? ' ct-mode-choice--selected' : ''}`}
+                    >
+                      <input
+                        id="discovery-mode-poll"
+                        type="radio"
+                        name="discovery-mode"
+                        value="poll"
+                        checked={discoveryMode === 'poll'}
+                        onChange={() => {
+                          setDiscoveryMode('poll')
+                          setPlans((prev) => [
+                            { ...prev[0], reserveAllowed: false },
+                            { ...prev[1], reserveAllowed: false },
+                            { ...prev[2], reserveAllowed: false },
+                          ])
+                        }}
+                      />
+                      <label htmlFor="discovery-mode-poll" className="ct-mode-choice-copy">
+                        <strong>Poll · Recommendation only</strong>
+                        <span className="ct-hint">
+                          This only recommends a plan. No funds will be locked. Ordinary limits
+                          only.
+                        </span>
+                      </label>
+                    </div>
+
+                    <div
+                      className={`ct-mode-choice${discoveryMode === 'purchase' ? ' ct-mode-choice--selected' : ''}`}
+                    >
+                      <input
+                        id="discovery-mode-purchase"
+                        type="radio"
+                        name="discovery-mode"
+                        value="purchase"
+                        checked={discoveryMode === 'purchase'}
+                        onChange={() => {
+                          setDiscoveryMode('purchase')
+                          setErrors((prev) => {
+                            const rest = { ...prev }
+                            delete rest.quoteExpiry
+                            return rest
+                          })
+                        }}
+                      />
+                      <label htmlFor="discovery-mode-purchase" className="ct-mode-choice-copy">
+                        <strong>Funded purchase · Locks test funds</strong>
+                        <span className="ct-hint">
+                          The first qualifying plan will be paid under these terms. Requires token
+                          approval and purchase authority.
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <PlanChoiceEditor
+                    mode={discoveryMode}
+                    plans={plans}
+                    {...(errors.plans ? { errors: errors.plans } : {})}
+                    onChange={updatePlan}
+                    onMove={movePlan}
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="ct-field">
+                    <label className="ct-label" htmlFor="create-recipient">
+                      Recipient wallet
+                    </label>
+                    <input
+                      id="create-recipient"
+                      type="text"
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="0x..."
+                      className="ct-input ct-input--mono"
+                      value={recipient}
+                      aria-invalid={errors.recipient ? 'true' : undefined}
+                      aria-describedby={
+                        errors.recipient ? 'create-recipient-error' : 'create-recipient-hint'
+                      }
+                      onChange={(event) => {
+                        setRecipient(event.target.value)
+                      }}
+                    />
+                    <p className="ct-hint" id="create-recipient-hint">
+                      Checksummed BNB Smart Chain testnet address that receives the full invoice if
+                      covered.
+                    </p>
+                    {errors.recipient ? (
+                      <p className="ct-error" id="create-recipient-error" role="alert">
+                        {errors.recipient}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <MoneyField
+                    id="create-amount"
+                    label="Invoice amount"
+                    value={amountInput}
+                    onChange={setAmountInput}
+                    unit={TOKEN_SYMBOL}
+                    placeholder="1200"
+                    hint="Exact six-decimal test token amount. Paid in full or zero."
+                    error={errors.amount ?? null}
+                  />
+                </>
+              )}
             </fieldset>
 
             <fieldset className="ct-fieldset">
@@ -486,66 +780,73 @@ export function Create() {
             <fieldset className="ct-fieldset">
               <legend className="ct-legend">3. Rules and deadlines</legend>
 
-              <div className="ct-mode-choice-group" role="radiogroup" aria-label="Settlement mode">
+              {!isMenu ? (
                 <div
-                  className={`ct-mode-choice${settlementMode === 'immediate' ? ' ct-mode-choice--selected' : ''}`}
+                  className="ct-mode-choice-group"
+                  role="radiogroup"
+                  aria-label="Settlement mode"
                 >
-                  <input
-                    id="settlement-mode-immediate"
-                    type="radio"
-                    name="settlement-mode"
-                    value="immediate"
-                    checked={settlementMode === 'immediate'}
-                    onChange={() => {
-                      setSettlementMode('immediate')
-                      setErrors((prev) => {
-                        const rest = { ...prev }
-                        delete rest.claimExpiry
-                        return rest
-                      })
-                    }}
-                  />
-                  <label htmlFor="settlement-mode-immediate" className="ct-mode-choice-copy">
-                    <strong>Immediate payment</strong>
-                    <span className="ct-hint">
-                      Pays the recipient automatically once verified. Unused surplus returns in the
-                      same round.
-                    </span>
-                  </label>
-                </div>
+                  <div
+                    className={`ct-mode-choice${settlementMode === 'immediate' ? ' ct-mode-choice--selected' : ''}`}
+                  >
+                    <input
+                      id="settlement-mode-immediate"
+                      type="radio"
+                      name="settlement-mode"
+                      value="immediate"
+                      checked={settlementMode === 'immediate'}
+                      onChange={() => {
+                        setSettlementMode('immediate')
+                        setErrors((prev) => {
+                          const rest = { ...prev }
+                          delete rest.claimExpiry
+                          return rest
+                        })
+                      }}
+                    />
+                    <label htmlFor="settlement-mode-immediate" className="ct-mode-choice-copy">
+                      <strong>Immediate payment</strong>
+                      <span className="ct-hint">
+                        Pays the recipient automatically once verified. Unused surplus returns in
+                        the same round.
+                      </span>
+                    </label>
+                  </div>
 
-                <div
-                  className={`ct-mode-choice${settlementMode === 'timed' ? ' ct-mode-choice--selected' : ''}`}
-                >
-                  <input
-                    id="settlement-mode-timed"
-                    type="radio"
-                    name="settlement-mode"
-                    value="timed"
-                    checked={settlementMode === 'timed'}
-                    onChange={() => {
-                      setSettlementMode('timed')
-                    }}
-                  />
-                  <label htmlFor="settlement-mode-timed" className="ct-mode-choice-copy">
-                    <strong>Timed coverage lock (v3)</strong>
-                    <span className="ct-hint">
-                      Reserves the full invoice exclusively for the recipient to claim before a set
-                      expiry. Unclaimed funds return after expiry.
-                    </span>
-                  </label>
+                  <div
+                    className={`ct-mode-choice${settlementMode === 'timed' ? ' ct-mode-choice--selected' : ''}`}
+                  >
+                    <input
+                      id="settlement-mode-timed"
+                      type="radio"
+                      name="settlement-mode"
+                      value="timed"
+                      checked={settlementMode === 'timed'}
+                      onChange={() => {
+                        setSettlementMode('timed')
+                      }}
+                    />
+                    <label htmlFor="settlement-mode-timed" className="ct-mode-choice-copy">
+                      <strong>Timed coverage lock (v3)</strong>
+                      <span className="ct-hint">
+                        Reserves the full invoice exclusively for the recipient to claim before a
+                        set expiry. Unclaimed funds return after expiry.
+                      </span>
+                    </label>
+                  </div>
                 </div>
-              </div>
+              ) : null}
 
               <p className="ct-muted">
                 Participation counts remain hidden by default. Public records contain only the
-                invoice, asset, ordered wallets, deadlines, and final outcome.
+                {isMenu ? ' ranked menu, ' : ' invoice, '}
+                asset, ordered wallets, deadlines, and final outcome.
               </p>
 
               <div className="ct-form-grid">
                 <div className="ct-field">
                   <label className="ct-label" htmlFor="create-cutoff">
-                    Funding cutoff (local time)
+                    {isPollMenu ? 'Voting cutoff (local time)' : 'Funding cutoff (local time)'}
                   </label>
                   <input
                     id="create-cutoff"
@@ -588,7 +889,7 @@ export function Create() {
                 </div>
               </div>
 
-              {settlementMode === 'timed' ? (
+              {!isMenu && settlementMode === 'timed' ? (
                 <div className="ct-field">
                   <label className="ct-label" htmlFor="create-claim-expiry">
                     Claim expiry (local time)
@@ -618,6 +919,36 @@ export function Create() {
                   ) : null}
                 </div>
               ) : null}
+
+              {isPollMenu ? (
+                <div className="ct-field">
+                  <label className="ct-label" htmlFor="create-quote-expiry">
+                    Recommendation expiry (local time)
+                  </label>
+                  <input
+                    id="create-quote-expiry"
+                    type="datetime-local"
+                    className="ct-input"
+                    value={quoteExpiryInput}
+                    aria-invalid={errors.quoteExpiry ? 'true' : undefined}
+                    aria-describedby={
+                      errors.quoteExpiry ? 'create-quote-expiry-error' : 'create-quote-expiry-hint'
+                    }
+                    onChange={(event) => {
+                      setQuoteExpiryInput(event.target.value)
+                    }}
+                  />
+                  <p className="ct-hint" id="create-quote-expiry-hint">
+                    After this deadline, the poll recommendation expires automatically. Missing
+                    votes also expire the poll with no recommendation and no funds locked.
+                  </p>
+                  {errors.quoteExpiry ? (
+                    <p className="ct-error" id="create-quote-expiry-error" role="alert">
+                      {errors.quoteExpiry}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </fieldset>
 
             <div className="ct-btn-row">
@@ -631,27 +962,39 @@ export function Create() {
           </form>
 
           <aside className="ct-stack--sm" aria-label="Live draft preview">
-            <InvoiceSheet
-              kicker={`Draft preview · ${modeLabel}`}
-              amount={previewAmount}
-              unit={TOKEN_SYMBOL}
-              summary={
-                settlementMode === 'timed'
-                  ? 'Policy v2 paired deposits with a fixed claim deadline. Changes stay in this tab until published.'
-                  : 'Changes stay in this browser tab until you publish.'
-              }
-              statusLabel="Draft · Not published"
-              statusTone="neutral"
-              {...(recipient.trim() ? { recipient: recipient.trim() } : {})}
-              {...(wallet.account ? { organizer: wallet.account } : {})}
-              assetAddress={EXPECTED_TOKEN}
-              owners={filledOwners}
-              {...(cutoffUnix !== null ? { cutoff: cutoffUnix } : {})}
-              {...(deadlineUnix !== null ? { deadline: deadlineUnix } : {})}
-              {...(claimExpiryUnix !== null
-                ? { claimExpiry: claimExpiryUnix, claimBeforeEmphasis: true }
-                : {})}
-            />
+            {isMenu ? (
+              <div className="ct-panel ct-stack--sm">
+                <DiscoveryModeBanner mode={discoveryMode} compact />
+                <PlanChoicePreview menu={previewMenu} compact />
+                <p className="ct-hint">
+                  {isPollMenu
+                    ? 'Poll draft stays in this tab until published. Zero funds are locked.'
+                    : 'Funded purchase draft stays in this tab until published.'}
+                </p>
+              </div>
+            ) : (
+              <InvoiceSheet
+                kicker={`Draft preview · ${modeLabel}`}
+                amount={previewAmount}
+                unit={TOKEN_SYMBOL}
+                summary={
+                  settlementMode === 'timed'
+                    ? 'Policy v2 paired deposits with a fixed claim deadline. Changes stay in this tab until published.'
+                    : 'Changes stay in this browser tab until you publish.'
+                }
+                statusLabel="Draft · Not published"
+                statusTone="neutral"
+                {...(recipient.trim() ? { recipient: recipient.trim() } : {})}
+                {...(wallet.account ? { organizer: wallet.account } : {})}
+                assetAddress={EXPECTED_TOKEN}
+                owners={filledOwners}
+                {...(cutoffUnix !== null ? { cutoff: cutoffUnix } : {})}
+                {...(deadlineUnix !== null ? { deadline: deadlineUnix } : {})}
+                {...(claimExpiryUnix !== null
+                  ? { claimExpiry: claimExpiryUnix, claimBeforeEmphasis: true }
+                  : {})}
+              />
+            )}
           </aside>
         </div>
       ) : null}
@@ -661,27 +1004,79 @@ export function Create() {
           <div className="ct-panel ct-stack--sm">
             <h2 className="ct-section-title">Review before publishing</h2>
             <p className="ct-muted">
-              Publishing freezes the recipient, amount, ordered wallets, and deadlines on BNB Smart
-              Chain testnet. To change anything later, you must create a new request.
+              Publishing freezes the{' '}
+              {isMenu
+                ? 'ranked plans, recipients, funding rules, ordered wallets, and deadlines'
+                : 'recipient, amount, ordered wallets, and deadlines'}{' '}
+              on BNB Smart Chain testnet. To change anything later, you must create a new request.
             </p>
           </div>
 
-          <InvoiceSheet
-            kicker={`Frozen request preview · ${modeLabel}`}
-            amount={previewAmount}
-            unit={TOKEN_SYMBOL}
-            statusLabel="Ready to freeze"
-            statusTone="warning"
-            recipient={recipient.trim()}
-            {...(wallet.account ? { organizer: wallet.account } : {})}
-            assetAddress={EXPECTED_TOKEN}
-            owners={owners.map((o) => o.trim())}
-            {...(cutoffUnix !== null ? { cutoff: cutoffUnix } : {})}
-            {...(deadlineUnix !== null ? { deadline: deadlineUnix } : {})}
-            {...(claimExpiryUnix !== null
-              ? { claimExpiry: claimExpiryUnix, claimBeforeEmphasis: true }
-              : {})}
-          />
+          {isMenu ? (
+            <div className="ct-stack--sm">
+              <DiscoveryModeBanner mode={discoveryMode} />
+              <div className="ct-panel ct-stack--sm">
+                <PlanChoicePreview menu={previewMenu} />
+                <div className="ct-ledger-divider" />
+                <dl className="ct-ledger">
+                  <div className="ct-ledger-row">
+                    <dt>Asset &amp; network</dt>
+                    <dd>BNB Smart Chain testnet · {TOKEN_SYMBOL}</dd>
+                  </div>
+                  <div className="ct-ledger-row">
+                    <dt>Invited wallets (rounding order)</dt>
+                    <dd>
+                      <ol className="ct-roster-list">
+                        {owners.map((owner, idx) => (
+                          <li className="ct-roster-item" key={`${String(idx)}-${owner}`}>
+                            <span className="ct-roster-index" aria-hidden="true">
+                              {idx + 1}
+                            </span>
+                            <span className="ct-mono">{owner.trim()}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    </dd>
+                  </div>
+                  {cutoffUnix !== null ? (
+                    <div className="ct-ledger-row">
+                      <dt>{isPollMenu ? 'Voting cutoff' : 'Funding cutoff'}</dt>
+                      <dd>{new Date(cutoffUnix * 1000).toLocaleString()}</dd>
+                    </div>
+                  ) : null}
+                  {deadlineUnix !== null ? (
+                    <div className="ct-ledger-row">
+                      <dt>Decision deadline</dt>
+                      <dd>{new Date(deadlineUnix * 1000).toLocaleString()}</dd>
+                    </div>
+                  ) : null}
+                  {isPollMenu && quoteExpiryUnix ? (
+                    <div className="ct-ledger-row">
+                      <dt>Recommendation expiry</dt>
+                      <dd>{new Date(quoteExpiryUnix * 1000).toLocaleString()}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </div>
+            </div>
+          ) : (
+            <InvoiceSheet
+              kicker={`Frozen request preview · ${modeLabel}`}
+              amount={previewAmount}
+              unit={TOKEN_SYMBOL}
+              statusLabel="Ready to freeze"
+              statusTone="warning"
+              recipient={recipient.trim()}
+              {...(wallet.account ? { organizer: wallet.account } : {})}
+              assetAddress={EXPECTED_TOKEN}
+              owners={owners.map((o) => o.trim())}
+              {...(cutoffUnix !== null ? { cutoff: cutoffUnix } : {})}
+              {...(deadlineUnix !== null ? { deadline: deadlineUnix } : {})}
+              {...(claimExpiryUnix !== null
+                ? { claimExpiry: claimExpiryUnix, claimBeforeEmphasis: true }
+                : {})}
+            />
+          )}
 
           {publishError ? (
             <div className="ct-notice ct-notice--danger" role="alert">
@@ -738,23 +1133,43 @@ export function Create() {
             </div>
           </div>
 
-          <InvoiceSheet
-            kicker={`Published request · ${modeLabel}`}
-            amount={previewAmount}
-            unit={TOKEN_SYMBOL}
-            statusLabel="Collecting"
-            statusTone="positive"
-            recipient={recipient.trim()}
-            {...(wallet.account ? { organizer: wallet.account } : {})}
-            assetAddress={EXPECTED_TOKEN}
-            owners={owners.map((o) => o.trim())}
-            {...(cutoffUnix !== null ? { cutoff: cutoffUnix } : {})}
-            {...(deadlineUnix !== null ? { deadline: deadlineUnix } : {})}
-            {...(claimExpiryUnix !== null
-              ? { claimExpiry: claimExpiryUnix, claimBeforeEmphasis: true }
-              : {})}
-            explorerBaseUrl={runtime.explorerBaseUrl}
-          />
+          {isMenu ? (
+            <div className="ct-stack--sm">
+              <DiscoveryModeBanner mode={discoveryMode} />
+              <div className="ct-panel ct-stack--sm">
+                <PlanChoicePreview menu={previewMenu} explorerBaseUrl={runtime.explorerBaseUrl} />
+                <div className="ct-ledger-divider" />
+                <dl className="ct-ledger">
+                  <div className="ct-ledger-row">
+                    <dt>Round contract</dt>
+                    <dd className="ct-mono">{published.round}</dd>
+                  </div>
+                  <div className="ct-ledger-row">
+                    <dt>Asset &amp; network</dt>
+                    <dd>BNB Smart Chain testnet · {TOKEN_SYMBOL}</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+          ) : (
+            <InvoiceSheet
+              kicker={`Published request · ${modeLabel}`}
+              amount={previewAmount}
+              unit={TOKEN_SYMBOL}
+              statusLabel="Collecting"
+              statusTone="positive"
+              recipient={recipient.trim()}
+              {...(wallet.account ? { organizer: wallet.account } : {})}
+              assetAddress={EXPECTED_TOKEN}
+              owners={owners.map((o) => o.trim())}
+              {...(cutoffUnix !== null ? { cutoff: cutoffUnix } : {})}
+              {...(deadlineUnix !== null ? { deadline: deadlineUnix } : {})}
+              {...(claimExpiryUnix !== null
+                ? { claimExpiry: claimExpiryUnix, claimBeforeEmphasis: true }
+                : {})}
+              explorerBaseUrl={runtime.explorerBaseUrl}
+            />
+          )}
 
           <div className="ct-panel ct-stack--sm">
             <p className="ct-label">Public invite link</p>

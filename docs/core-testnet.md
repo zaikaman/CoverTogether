@@ -29,6 +29,16 @@ For public verification, leave `CORE_DIR` unset. For [private checks](#repeat-th
 
 All Phase 6 funded scenarios have already run. Check the ledger's `tx` and `rounds` entries against the chain before resuming an interrupted payment. Use a distinct manifest and ledger for a new release. The [v2 instructions](#safety-net-v2-rehearsal) cover the protected preview and public audit.
 
+## Discovery v4
+
+Use the [v4 manifest](../deployments/97/discovery-v4.json) and [transaction evidence](../evidence/discovery.json). The four cases use separate escrows. A rank is a one-based index into the frozen menu. The compatibility fields in `terms()` describe the first option. Use `menu()` and the verified decision for the selected invoice. A zero rank during collection or computation does not mean no match. A poll never grants an operator or authorizes a later purchase.
+
+From the root, run `npm run abi` then `node tests/integration/discovery-evidence.mjs` to replay receipts and meter the three candidate transactions per case. No signer is needed. The report preserves the private rehearsal verdicts. The replay checks the on-chain decision even after a recommendation expires.
+
+For a checked build set `VITE_RELEASE=discovery-v4`, `VITE_CHAIN_ID=97` and `VITE_FACTORY_ADDRESS` from the manifest. Use the testnet build command in `apps/web/vercel.json`. Public funding stays paused.
+
+The private runner uses the same six-wallet stdin pipe with `DISCOVERY=1` and its own `discovery-v4.json` ledger. The gas top-up uses `discovery-gas.json`. Do not repeat funded modes to refresh evidence. For an interruption reconcile the saved hashes, current version, outstanding proof and operator expiries before resuming. Do not replace a ballot or start a new request to retrieve a decision.
+
 ## Core v1 preview
 
 The [protected preview](https://covertogether-4txkor004-zaikamans-projects.vercel.app) loads the [chain 97 factory](../deployments/97/core.json). Production holds a placeholder. The preview exposes unsigned requests through its rehearsal module. Playwright opens the real preview and checks the resulting status. The local runner compares calldata to an independent encoding, signs locally and checks confirmed transactions. Wallet extension signing through the public controls remains disabled.

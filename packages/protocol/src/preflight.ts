@@ -75,6 +75,13 @@ const safetySchema = coreSchema.extend({
   release: z.literal('safety-net-v2'),
 })
 const coverageSchema = safetySchema.extend({ release: z.literal('coverage-v3') })
+const discoverySchema = coreSchema.extend({
+  policyVersion: z.literal(3),
+  release: z.literal('discovery-v4'),
+})
+export function validateDiscoveryManifest(input: unknown) {
+  return discoverySchema.parse(input)
+}
 export function validateCoverageManifest(input: unknown) {
   return coverageSchema.parse(input)
 }
@@ -92,7 +99,9 @@ const livePolicy = schema.omit({ limits: true, release: true }).extend({
   bytecodeBytes: limit,
 })
 export function validateManifest(value: unknown): DeploymentManifest {
-  const result = z.union([schema, coreSchema, safetySchema, coverageSchema]).safeParse(value)
+  const result = z
+    .union([schema, coreSchema, safetySchema, coverageSchema, discoverySchema])
+    .safeParse(value)
   if (!result.success) throw new NetworkError('invalid_identifier', 'Invalid deployment manifest.')
   return result.data
 }

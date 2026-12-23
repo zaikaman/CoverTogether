@@ -187,16 +187,18 @@
 
 ### Tests first
 
-- [ ] T073 [P] [US5] Test rank over price, missing and negative votes, no match, explicit reserve consent per plan, frozen inputs, single decision and interrupted evaluation in `chain/test/Discovery.t.sol`.
-- [ ] T074 [P] [US5] Exercise poll expiry, no approval or debit for polls, fresh purchase consent and hidden rejected alternatives in `tests/e2e/discovery.spec.ts`.
+- [X] T073 [P] [US5] Test rank over price, missing and negative votes, no match, explicit reserve consent per plan, frozen inputs, single decision and interrupted evaluation in `chain/test/Discovery.t.sol`.
+- [X] T074 [P] [US5] Exercise poll expiry, no approval or debit for polls, fresh purchase consent and hidden rejected alternatives in `tests/e2e/discovery.spec.ts`.
 
 ### Implementation
 
-- [ ] T075 [US5] Freeze exactly three ranked prices, payees, eligible support layers, mode and common deadlines in `chain/src/PaymentTypes.sol` and `chain/src/Factory.sol`. Add signed private poll votes and funded approvals in `chain/src/Round.sol`.
-- [ ] T076 [US5] Implement uniform encrypted evaluation against T052 in `chain/src/Discovery.sol`. In `chain/src/Round.sol` bind only the selected terms to settlement, return all on failure and isolate expiring recommendations from purchases.
-- [ ] T077 [US5] Regenerate bindings and integrate private approvals, per-plan reserve consent, quote expiry and same-decision resume in `packages/protocol/src/discovery.ts` and `apps/web/src/wallet/actions.ts`.
-- [ ] T078 [US5] Build `apps/web/src/components/PlanChoice.tsx` and integrate ranking, poll or purchase review and result-only display in `apps/web/src/routes/Create.tsx`, `apps/web/src/routes/Invite.tsx` and `apps/web/src/routes/Status.tsx`.
-- [ ] T079 [US5] Run T073–T074, measure all three candidate stages and record selected, veto, no-match and poll cases with transaction and privacy evidence in `evidence/discovery.json`.
+- [X] T075 [US5] Freeze exactly three ranked prices, payees, eligible support layers, mode and common deadlines in `chain/src/PaymentTypes.sol` and `chain/src/Factory.sol`. Add signed private poll votes and funded approvals in `chain/src/Round.sol`.
+- [X] T076 [US5] Implement uniform encrypted evaluation against T052 in `chain/src/Discovery.sol`. In `chain/src/Round.sol` bind only the selected terms to settlement, return all on failure and isolate expiring recommendations from purchases.
+- [X] T077 [US5] Regenerate bindings and integrate private approvals, per-plan reserve consent, quote expiry and same-decision resume in `packages/protocol/src/discovery.ts` and `apps/web/src/wallet/actions.ts`.
+- [X] T078 [US5] Build `apps/web/src/components/PlanChoice.tsx` and integrate ranking, poll or purchase review and result-only display in `apps/web/src/routes/Create.tsx`, `apps/web/src/routes/Invite.tsx` and `apps/web/src/routes/Status.tsx`.
+- [X] T079 [US5] Run T073–T074, measure all three candidate stages and record selected, veto, no-match and poll cases with transaction and privacy evidence in `evidence/discovery.json`.
+
+**Phase 8 verification** — T073–T079 are complete. T078 adds `PlanChoice.tsx` (`DiscoveryModeBanner`, `PlanChoiceEditor`, `PlanChoicePreview`, `PlanChoiceRespond`, `PlanChoiceResult`) and integrates ranked menu creation in `Create.tsx`, separate poll voting vs. funded purchase consent (with per-plan optional extra defaulting to ordinary funds and mandatory purchase authority) in `Invite.tsx`, and result-only display in `Status.tsx` wired to `@covertogether/protocol/discovery` and `apps/web/src/wallet/actions.ts`. Full `format:check`, `typecheck`, `lint`, `build`, and Playwright E2E (`74 passed, 2 skipped`, desktop & 320px mobile with 0 axe violations and 0 overflow) pass, verified visually across desktop and 320px captures. Public funding stays disabled (`LIVE_FUNDING_ENABLED = false`).
 
 ## Phase 9 — US7 · Sponsor a shortfall privately (P3 stretch)
 

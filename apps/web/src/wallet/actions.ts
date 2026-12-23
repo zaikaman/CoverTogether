@@ -8,7 +8,13 @@ import {
   type Hex,
 } from 'viem'
 import { bscTestnet } from 'viem/chains'
-import { CoreRoundAbi, RoundAbi, IConfidentialTokenAbi } from '@covertogether/protocol/abi'
+import { discoveryInputs, responseCall, type Response } from '@covertogether/protocol/discovery'
+import {
+  DiscoveryRoundAbi,
+  CoreRoundAbi,
+  RoundAbi,
+  IConfidentialTokenAbi,
+} from '@covertogether/protocol/abi'
 import { commit, getStatus, type Call } from '@covertogether/protocol/round'
 import { expire, reconcile, recover, retry } from '@covertogether/protocol/recovery'
 import type { SnapshotReader } from '@covertogether/protocol/network'
@@ -19,7 +25,7 @@ import {
   runPrivate,
   type PrivateSession,
 } from './session.js'
-import { encryptAmount, loadZamaTransport } from './zama.js'
+import { encryptValues, encryptAmount, loadZamaTransport } from './zama.js'
 
 type Check = () => Promise<PreflightResult>
 type ProtocolStatus = Awaited<ReturnType<typeof getStatus>>
@@ -136,6 +142,7 @@ async function eligible(session: PrivateSession, context: FundingContext) {
 }
 export async function approval(session: PrivateSession, context: FundingContext, until: number) {
   const status = await eligible(session, context)
+  if (status.menu?.[0].quoteExpiry) throw Error('Polls cannot authorize transfers.')
   if (
     !Number.isSafeInteger(until) ||
     until <= Number(status.chainTime) ||
@@ -152,6 +159,7 @@ export async function encryptedSubmission(
   reserve = 0n,
 ) {
   const status = await eligible(session, context)
+  if (status.menu) throw Error('Review all three choices.')
   const paired = status.terms.policyVersion === 2
   if (!paired && reserve !== 0n) throw Error('This round does not support a reserve.')
   const { encryptedValues, inputProof } = await encryptAmount(
@@ -174,6 +182,28 @@ export async function encryptedSubmission(
       nonce,
     ),
   )
+}
+export async function encryptedResponse(
+  session: PrivateSession,
+  context: FundingContext,
+  response: Response,
+  nonce: bigint,
+) {
+  const status = await eligible(session, context)
+  if (!status.menu) throw Error('Menu unavailable.')
+  const [menu] = status.menu
+  const poll = menu.quoteExpiry !== 0
+  if (
+    response.mode === 'purchase' &&
+    response.reserveConsent.some((yes, i) => yes && !menu.reserveAllowed[i])
+  )
+    throw Error('Reserve unavailable for that choice.')
+  const { encryptedValues, inputProof } = await encryptValues(
+    session,
+    discoveryInputs(poll, response),
+  )
+  await eligible(session, context)
+  return responseCall(status.round, poll, encryptedValues, inputProof, nonce, context.digest)
 }
 async function checkWallet(session: PrivateSession, wallet: WalletClient) {
   const [chain, accounts] = await runPrivate(session, () =>
@@ -203,10 +233,15 @@ export async function submit(
   } else if (to.toLowerCase() === session.identity.round) {
     const status = await eligible(session, context)
     const decoded = decodeFunctionData({
-      abi: status.terms.policyVersion === 2 ? RoundAbi : CoreRoundAbi,
+      abi: status.menu
+        ? DiscoveryRoundAbi
+        : status.terms.policyVersion === 2
+          ? RoundAbi
+          : CoreRoundAbi,
       data,
     })
-    if (decoded.functionName !== 'commit' || decoded.args[3] !== context.digest)
+    const expected = status.menu ? (status.menu[0].quoteExpiry ? 'vote' : 'commitMenu') : 'commit'
+    if (decoded.functionName !== expected || decoded.args[3] !== context.digest)
       throw Error('Review the invitation again.')
   } else throw Error('Unexpected destination.')
   await checkWallet(session, wallet)
@@ -233,7 +268,11 @@ export async function authorizeReceipt(
     if (slot < 0) throw Error('No owner receipt.')
     const handles = await reader.client.readContract({
       address: round,
-      abi: status.terms.policyVersion === 2 ? RoundAbi : CoreRoundAbi,
+      abi: status.menu
+        ? DiscoveryRoundAbi
+        : status.terms.policyVersion === 2
+          ? RoundAbi
+          : CoreRoundAbi,
       functionName: 'receiptHandles',
       args: [slot],
       account: session.identity.account,

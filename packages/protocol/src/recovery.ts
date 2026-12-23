@@ -92,6 +92,7 @@ export async function recover(
 export async function retry(reader: SnapshotReader, reviewed: Status, account: Address, salt: Hex) {
   const s = await reconcile(reader, reviewed.round, reviewed)
   if (
+    s.menu ||
     s.organizer.toLowerCase() !== account.toLowerCase() ||
     s.phase !== 'unsuccessful' ||
     s.chainTime >= BigInt(s.terms.cutoff) ||

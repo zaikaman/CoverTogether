@@ -1,0 +1,560 @@
+{
+  "chainId": 97,
+  "factory": "0xff16328F4896729c0c0A325dA017c22cA5F2113D",
+  "outsiderReceiptDenied": true,
+  "cases": {
+    "poll": {
+      "round": "0x1a7CCaD87497B78C9c9f2E43DeE210F84716b605",
+      "rank": 2,
+      "balancesVerified": true,
+      "transactions": [
+        {
+          "action": "publish",
+          "hash": "0x3a44d38022a5bd5fd3cab0f7e90d4f2dc3133bbd8c54cb4ed0b5213e9c18eba2",
+          "block": "150151692",
+          "gas": "4206993"
+        },
+        {
+          "action": "response0",
+          "hash": "0xb5206e2968f7724aec1e64e84e57459d394e9fdb8351de8d2930279236d9abc9",
+          "block": "150151728",
+          "gas": "865044"
+        },
+        {
+          "action": "response1",
+          "hash": "0x9091db5315a5a29b8c0bd31a0b5bf3eac027a3fe46b1dbf46ab8532d0caaf16a",
+          "block": "150151743",
+          "gas": "833160"
+        },
+        {
+          "action": "response2",
+          "hash": "0x85335bfb828d24c5c6fa151926148e8ab6b52e4fa39856bdd1570a22ad141f00",
+          "block": "150151757",
+          "gas": "835424"
+        },
+        {
+          "action": "response3",
+          "hash": "0x96639949940d749b17b19fee060e490ede8b873b293dc230f45ba60baf4a6e84",
+          "block": "150151773",
+          "gas": "837905"
+        },
+        {
+          "action": "candidate1",
+          "hash": "0x53e07d90f582c5e870f2b38a6faaf7d5227631fdd1d1bb15e880dcbbfb1fe4ce",
+          "block": "150151779",
+          "gas": "429952",
+          "hcu": 1024128,
+          "dependencyDepth": 869032,
+          "secondsSincePreviousBlockInRun": 3
+        },
+        {
+          "action": "candidate2",
+          "hash": "0xce03876df604c88880464736f93e690cedecc4bfb3ec126e7761d8e7902f51e9",
+          "block": "150151786",
+          "gas": "405037",
+          "hcu": 1024096,
+          "dependencyDepth": 869032,
+          "secondsSincePreviousBlockInRun": 3
+        },
+        {
+          "action": "candidate3",
+          "hash": "0x13ca331751427c9e5ddd0e586e04317587c9c1c32147d8e808097e8cb1cbdd8d",
+          "block": "150151794",
+          "gas": "463807",
+          "hcu": 1024096,
+          "dependencyDepth": 869032,
+          "secondsSincePreviousBlockInRun": 3
+        },
+        {
+          "action": "proof2",
+          "hash": "0xffba960f6709ec274606c6c36a14b12aa09d72eb05fdd31922cb78b53e2f543d",
+          "block": "150151811",
+          "gas": "406091"
+        }
+      ],
+      "elapsedBlockSeconds": 53,
+      "decisionProofs": 1
+    },
+    "selected": {
+      "round": "0x9aB94946730DE3Ca4BCE41378339d823469C0f41",
+      "rank": 2,
+      "balancesVerified": true,
+      "transactions": [
+        {
+          "action": "publish",
+          "hash": "0x576ff309c5d2d218eac2f5f0c61311c8994efa3aff9affc527fdb5cb2255991e",
+          "block": "150151820",
+          "gas": "4205997"
+        },
+        {
+          "action": "grant0",
+          "hash": "0x190f62a6c641a310cb2b3d40b5b01136c0745392b6146d547579389124eedcdf",
+          "block": "150151840",
+          "gas": "51210"
+        },
+        {
+          "action": "response0",
+          "hash": "0xa048f8e87be73b23f943de4d0343e1a748089385e683def3060df032716b2313",
+          "block": "150151846",
+          "gas": "3311196"
+        },
+        {
+          "action": "revoke0",
+          "hash": "0x00e3a4654f4d2fc24fc589d187cdccd3e75f1ac3a94c2624e5fb0243cce966d8",
+          "block": "150151852",
+          "gas": "29262"
+        },
+        {
+          "action": "grant1",
+          "hash": "0x17ef4c2450bb4cb109314fe4bda45c2b2fd5aeff5b64c69a9d7ef67420270ce8",
+          "block": "150151871",
+          "gas": "51210"
+        },
+        {
+          "action": "response1",
+          "hash": "0x67a63a5a4d7b5043b8343c1e9d95fabb8633c51fdcff3753187b002670101bb1",
+          "block": "150151878",
+          "gas": "3253935"
+        },
+        {
+          "action": "revoke1",
+          "hash": "0x2541b7249f5ca4607697b69e51ede6462746a8c9e967f7c0f590b51e5e32e88b",
+          "block": "150151884",
+          "gas": "29262"
+        },
+        {
+          "action": "grant2",
+          "hash": "0xe333b1c2acf3df6f6ce5244b655e3d7a6fe1e779a571fc4bda3935d5010741e7",
+          "block": "150151901",
+          "gas": "51210"
+        },
+        {
+          "action": "response2",
+          "hash": "0x370970c15ccf430fe47ebd58a9fcdd562b4993fc1d21df2ae2d53e1603212969",
+          "block": "150151907",
+          "gas": "3256275"
+        },
+        {
+          "action": "revoke2",
+          "hash": "0x7f76df0c07c9c464b06ededeb499be8ca568beec5d56a4d24461fbf95c91510e",
+          "block": "150151914",
+          "gas": "29262"
+        },
+        {
+          "action": "grant3",
+          "hash": "0xc1a8f50f968645c0269bd68b803a5f9a48a9e27844e8643eedc726b167fdf3b7",
+          "block": "150151929",
+          "gas": "51210"
+        },
+        {
+          "action": "response3",
+          "hash": "0x6f5103e596cfab5725590a65d9d97073ff4515b0e46bde73e253c8cf3fd0b5f5",
+          "block": "150151935",
+          "gas": "3258567"
+        },
+        {
+          "action": "revoke3",
+          "hash": "0xdaf3494621a4f2a8b0ee316c90258caed3e03595ccdfb97532f9c5155b1b0d48",
+          "block": "150151942",
+          "gas": "29262"
+        },
+        {
+          "action": "advance4",
+          "hash": "0xa63329dc739abe7cc8e55d2e85428baae810d1ad660fb255f5f9a898876b1462",
+          "block": "150151948",
+          "gas": "236511"
+        },
+        {
+          "action": "proof1",
+          "hash": "0x5ff5e91f96e67de4e5581e22ba8921de59d31a4105d216d157f0405185517f79",
+          "block": "150151965",
+          "gas": "381111"
+        },
+        {
+          "action": "candidate1",
+          "hash": "0xe3b7166bea3f37be2370bf287cdf780253160483ee96723de785169e6c5fb0d1",
+          "block": "150151971",
+          "gas": "718974",
+          "hcu": 1980256,
+          "dependencyDepth": 1517032,
+          "secondsSincePreviousBlockInRun": 3
+        },
+        {
+          "action": "candidate2",
+          "hash": "0x896789003b9cd3a0b1e7656b1385c452124950bb3ee260fe99c4a7fc5005186f",
+          "block": "150151978",
+          "gas": "694290",
+          "hcu": 1980224,
+          "dependencyDepth": 1517032,
+          "secondsSincePreviousBlockInRun": 3
+        },
+        {
+          "action": "candidate3",
+          "hash": "0x200c1f6d06418d4b14ea67ce240249223e87597ebd57e93a90ffcb1c8c1733b7",
+          "block": "150151985",
+          "gas": "753061",
+          "hcu": 1980224,
+          "dependencyDepth": 1517032,
+          "secondsSincePreviousBlockInRun": 3
+        },
+        {
+          "action": "proof2",
+          "hash": "0x84c0852fb62b423cfd62e9697a73f11fd3e34b19cbbe296a79f895bd6c8c74e0",
+          "block": "150152002",
+          "gas": "405667"
+        },
+        {
+          "action": "advance10",
+          "hash": "0xf92b43e93ab8ef6974ea251efbb1fbb57899590575850080c37b2ea7a8653675",
+          "block": "150152008",
+          "gas": "690341"
+        },
+        {
+          "action": "advance11",
+          "hash": "0x52f7e36ae3a040df2937cfb6110b1833a63df73897da7a2e321fefa7a631a0f7",
+          "block": "150152016",
+          "gas": "1083106"
+        },
+        {
+          "action": "advance12",
+          "hash": "0x07bce465bb716c1cbad3d1d9edc5b6d80ca243aede0f989d99ecb05264430d0b",
+          "block": "150152022",
+          "gas": "849621"
+        },
+        {
+          "action": "advance13",
+          "hash": "0xeae1c90d9280554a98029fe3d44af6082bdaf160bc1a8bce5cbe2ef27e7f9317",
+          "block": "150152030",
+          "gas": "1743824"
+        },
+        {
+          "action": "proof3",
+          "hash": "0x0636c51ace9dfe2bbbd97bcd252a81ec9f9cfc5da6fe884e8fa3f21a7350a9d6",
+          "block": "150152064",
+          "gas": "5563447"
+        },
+        {
+          "action": "proof4",
+          "hash": "0x984552ebf37bc51ab847507294e0890e5eeded418098d1bd03ad117f192ec422",
+          "block": "150152106",
+          "gas": "379221"
+        }
+      ],
+      "elapsedBlockSeconds": 129,
+      "decisionProofs": 1
+    },
+    "veto": {
+      "round": "0x193519831E4d5a474f3438e09f923DE5AEB9BAA5",
+      "rank": 3,
+      "balancesVerified": true,
+      "transactions": [
+        {
+          "action": "publish",
+          "hash": "0x0e26787b289a845065126a3fd4947564e5eb4fd4c4d47bb5a907a464f9ef8ccf",
+          "block": "150152140",
+          "gas": "4206009"
+        },
+        {
+          "action": "grant0",
+          "hash": "0xfab3b821ed458f351f649756cc2420936ffa89d332cb59762e426224d4d1fa40",
+          "block": "150152155",
+          "gas": "51210"
+        },
+        {
+          "action": "response0",
+          "hash": "0x5289ba730c62932c4f12c9df5e17bc2f123f98a3ec9e96c33c0735fa70001133",
+          "block": "150152162",
+          "gas": "3311240"
+        },
+        {
+          "action": "revoke0",
+          "hash": "0x02d3b1d6c647cc45635020234c7ca623f90f81e925ec7afa8b8cde43ae446856",
+          "block": "150152169",
+          "gas": "29262"
+        },
+        {
+          "action": "grant1",
+          "hash": "0x73273d5559c64f75b8891bf96933d4171276ef5eee0a8c391f7fd08637e435ce",
+          "block": "150152184",
+          "gas": "51210"
+        },
+        {
+          "action": "response1",
+          "hash": "0x1030211c06c8fbd1748c71cc1d052ad7c90a1d537725bef6e9749372f6f4c5f6",
+          "block": "150152190",
+          "gas": "3253955"
+        },
+        {
+          "action": "revoke1",
+          "hash": "0x04d6893260b367a6edc8dab7bacea23f9fd3a078dfc46e84eaf24c348b81c5d4",
+          "block": "150152197",
+          "gas": "29262"
+        },
+        {
+          "action": "grant2",
+          "hash": "0x051d31430d28b8eaedadb158d13a66fadaa949e7a4aff0e0454fc7aa82383a73",
+          "block": "150152217",
+          "gas": "51210"
+        },
+        {
+          "action": "response2",
+          "hash": "0xee8d69b1f1f319c0bb330d75c7d2a23e04ec9ec6b01628e015eb0d387a0b50b4",
+          "block": "150152222",
+          "gas": "3256287"
+        },
+        {
+          "action": "revoke2",
+          "hash": "0x357fdf59204147739e8a4eaef1ff07bd4685e381e893b417be4d965303e19d27",
+          "block": "150152228",
+          "gas": "29262"
+        },
+        {
+          "action": "grant3",
+          "hash": "0xbfda824540229198a10082f1a6e4b5ab9c3d927a9009e6025094232db6e87712",
+          "block": "150152246",
+          "gas": "51210"
+        },
+        {
+          "action": "response3",
+          "hash": "0x1094eccd7fef21c959d2c3fbec730f6bcd9a98a53b6db6362bba2d9b23fd9f28",
+          "block": "150152252",
+          "gas": "3258603"
+        },
+        {
+          "action": "revoke3",
+          "hash": "0xbe4bc279418ee34b6cd11e0d595923b13d05e5c3f9701277b0020ee5b2324882",
+          "block": "150152258",
+          "gas": "29262"
+        },
+        {
+          "action": "advance4",
+          "hash": "0x8aff4e226eba31bfbe718e5fa545b65b67303962e98852e8fbe0ff956fbc8a08",
+          "block": "150152264",
+          "gas": "236511"
+        },
+        {
+          "action": "proof1",
+          "hash": "0xcfa451dd15a71031d1b3ba91cd96cc2cee1945debf4ce333e6583fb9d75489cb",
+          "block": "150152281",
+          "gas": "381075"
+        },
+        {
+          "action": "candidate1",
+          "hash": "0x45b6081368c0d1fd5cf8eaf38c81e328c820569f4bdaae1df66d84ca2e2fa1f3",
+          "block": "150152287",
+          "gas": "718974",
+          "hcu": 1980256,
+          "dependencyDepth": 1517032,
+          "secondsSincePreviousBlockInRun": 3
+        },
+        {
+          "action": "candidate2",
+          "hash": "0xf414b11bb154899c082d79bce5fee25452408065e763d1966ba117c50f6b7e2c",
+          "block": "150152295",
+          "gas": "694290",
+          "hcu": 1980224,
+          "dependencyDepth": 1517032,
+          "secondsSincePreviousBlockInRun": 3
+        },
+        {
+          "action": "candidate3",
+          "hash": "0xf974d7673287ba416afe00d95466de9854bd24bb8795d897a7a4d665717f082c",
+          "block": "150152302",
+          "gas": "753061",
+          "hcu": 1980224,
+          "dependencyDepth": 1517032,
+          "secondsSincePreviousBlockInRun": 4
+        },
+        {
+          "action": "proof2",
+          "hash": "0x66e17aaf25f4b3c1315f92f6cca29651dd3e833a4673d2ab05c10b5d27ee95ac",
+          "block": "150152322",
+          "gas": "405667"
+        },
+        {
+          "action": "advance10",
+          "hash": "0x039c2f0d0bc586a2bd1bc679adcefeed447eec994123d69ea41282e8dbcc39f5",
+          "block": "150152328",
+          "gas": "690341"
+        },
+        {
+          "action": "advance11",
+          "hash": "0x9913cc1f97283ccc89b96c3795e193822c2c34897856ff90e8531aecf5e30588",
+          "block": "150152335",
+          "gas": "1083106"
+        },
+        {
+          "action": "advance12",
+          "hash": "0x412f06d440d1b3c2d47ed958e6c9bce42197b0f3949576d832ff917b4fd77c6d",
+          "block": "150152343",
+          "gas": "849621"
+        },
+        {
+          "action": "advance13",
+          "hash": "0xf5ad223a1261e36878fef81f78b3bc6a6523fe21a434f0c473f080bfe3753484",
+          "block": "150152350",
+          "gas": "1743824"
+        },
+        {
+          "action": "proof3",
+          "hash": "0xe92524fcb06f997896a1786a311794493f8356ba0a23a345b9eb6eddb49e6238",
+          "block": "150152385",
+          "gas": "5563459"
+        },
+        {
+          "action": "proof4",
+          "hash": "0x81808cfd3fcad6b76b9032be65d1be2d7c9de2b85883f934f7733b34d2b32797",
+          "block": "150152427",
+          "gas": "379221"
+        }
+      ],
+      "elapsedBlockSeconds": 129,
+      "decisionProofs": 1
+    },
+    "noMatch": {
+      "round": "0x2491950Ad16f4502f177080B334B6ac5ffF38267",
+      "rank": 0,
+      "balancesVerified": true,
+      "transactions": [
+        {
+          "action": "publish",
+          "hash": "0x3a346b1264e7458b7966eb5212cf998748b77cb17997925287829ef979d7a679",
+          "block": "150152447",
+          "gas": "4206009"
+        },
+        {
+          "action": "grant0",
+          "hash": "0xf736360b1fbce52954876aa889cd0bfca4079f1d2566d87ebb897ffdd3bcd0a2",
+          "block": "150152465",
+          "gas": "51210"
+        },
+        {
+          "action": "response0",
+          "hash": "0x740cd6fcd6f33f65f23879d083e9e29d35aad6268a6ee9ef691adc0d6c28d680",
+          "block": "150152471",
+          "gas": "3311184"
+        },
+        {
+          "action": "revoke0",
+          "hash": "0x2337edfcfda29bde194e876cca3c72ba2e854f87694b0db19d622a3091790afa",
+          "block": "150152477",
+          "gas": "29262"
+        },
+        {
+          "action": "grant1",
+          "hash": "0x8db3ba04e1499a4d6b4434d7b31bb042eba8587cefc01ad3424cc62a17fa8d1c",
+          "block": "150152494",
+          "gas": "51210"
+        },
+        {
+          "action": "response1",
+          "hash": "0x91e139fdb0396315227e44ea7f31b217c9c6c30930463f230de581a65eb76617",
+          "block": "150152501",
+          "gas": "3253959"
+        },
+        {
+          "action": "revoke1",
+          "hash": "0xd739a31b73056b6abfd4ecc11d5103c617d18913af02cbdec0b8dfa4280f7fba",
+          "block": "150152507",
+          "gas": "29262"
+        },
+        {
+          "action": "grant2",
+          "hash": "0x113b36aba6c9a0477fb4e26434156ac4b921a074d74cc014613f408588765c56",
+          "block": "150152523",
+          "gas": "51210"
+        },
+        {
+          "action": "response2",
+          "hash": "0xc809b25350093112fa8fba8c73bb8ff742d6b6a585128d41acdcc84a4a817bc9",
+          "block": "150152528",
+          "gas": "3256239"
+        },
+        {
+          "action": "revoke2",
+          "hash": "0x1f4ede5bdea8800e4067677475389949ae70806f661f8a9ac96591c46a428fff",
+          "block": "150152534",
+          "gas": "29262"
+        },
+        {
+          "action": "grant3",
+          "hash": "0xed2583d85990ec7d59bf14750e3bd36ffa75b1cba0259c04a1156280b478e89e",
+          "block": "150152552",
+          "gas": "51210"
+        },
+        {
+          "action": "response3",
+          "hash": "0x918ba4d73985e51ee02042db27e639f8ec7d2c272b9370349184c0ace496522d",
+          "block": "150152558",
+          "gas": "3258567"
+        },
+        {
+          "action": "revoke3",
+          "hash": "0xe6a7db84dfba7f902e6155c053c8b21f77712e0529ac7851f2aa43d740591273",
+          "block": "150152564",
+          "gas": "29262"
+        },
+        {
+          "action": "advance4",
+          "hash": "0x36d9859c8c9f1ca5d9653d15b4d7d017ed564cfe9f61bef81790b762be91c898",
+          "block": "150152571",
+          "gas": "236511"
+        },
+        {
+          "action": "proof1",
+          "hash": "0x47896c394247e93cc3d52e5ed8fe8e49d7b9d756d135da2a892f399f9351b1d8",
+          "block": "150152587",
+          "gas": "381087"
+        },
+        {
+          "action": "candidate1",
+          "hash": "0xd096bea75845d615ea340ebc18cd3e6dd09e1b8dc17643a56e7664f9914f5993",
+          "block": "150152594",
+          "gas": "718974",
+          "hcu": 1980256,
+          "dependencyDepth": 1517032,
+          "secondsSincePreviousBlockInRun": 3
+        },
+        {
+          "action": "candidate2",
+          "hash": "0xff7e9e6740663a01b6854d46c6c197d4edd4d3c119b69441b2c7d8def0195a5d",
+          "block": "150152601",
+          "gas": "694290",
+          "hcu": 1980224,
+          "dependencyDepth": 1517032,
+          "secondsSincePreviousBlockInRun": 3
+        },
+        {
+          "action": "candidate3",
+          "hash": "0x6a0fd56447ee8352edfae9aa1936d669037bf0beb9ccc0882ff4a8bd3bd052ee",
+          "block": "150152609",
+          "gas": "753061",
+          "hcu": 1980224,
+          "dependencyDepth": 1517032,
+          "secondsSincePreviousBlockInRun": 4
+        },
+        {
+          "action": "proof2",
+          "hash": "0xa067dd542ff5e55be0e307a846210401d36bea68332ed6fb7781034dfdba035b",
+          "block": "150152630",
+          "gas": "5608692"
+        },
+        {
+          "action": "proof4",
+          "hash": "0x2ee7d717ae647ed717acc7ea67d7b225fc49aeb8da3296a7424dd2fe61ba7f1e",
+          "block": "150152672",
+          "gas": "379221"
+        }
+      ],
+      "elapsedBlockSeconds": 101,
+      "decisionProofs": 1
+    }
+  },
+  "release": "discovery-v4",
+  "deploymentTransaction": "0x45d19c28c3d8aa93ad594cb4bba0f3dc353b55996f5dbd58dcfb2952b45cce5f",
+  "publicFundingEnabled": false,
+  "measurements": "Gas from BSC testnet receipts. Candidate HCU and peak dependency depth from replaying executor events against the checked chain 97 HCU policy. Block time differences include client and relayer waits.",
+  "privacy": "One public rank or no match per menu. No intermediate candidate proof. The poll had no token logs or operator calls and unchanged balance handles. Funded owner receipts and provider balance changes were checked privately. An unrelated wallet was denied access to a charged amount.",
+  "limitations": "Participation, terms, timings, transaction costs, final result and payment state are public. Public replay cannot independently verify the private balance and access checks.",
+  "replay": "node tests/integration/discovery-evidence.mjs"
+}

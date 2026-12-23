@@ -24,16 +24,31 @@ import { node } from '@zama-fhe/sdk/node'
 import { ZamaSDK, MemoryStorage } from '@zama-fhe/sdk'
 import {
   FactoryAbi as LegacyFactoryAbi,
+  DiscoveryFactoryAbi,
+  DiscoveryRoundAbi,
   TimedFactoryAbi,
   TimedRoundAbi,
   CoreRoundAbi,
   RoundAbi as SafetyRoundAbi,
 } from '../../packages/protocol/src/generated/abi.ts'
+const discovery = process.env.DISCOVERY === '1'
 const timed = process.env.TIMED_COVERAGE === '1'
-const FactoryAbi = timed ? TimedFactoryAbi : LegacyFactoryAbi
-const safety = timed || process.env.SAFETY_NET === '1'
-const RoundAbi = timed ? TimedRoundAbi : safety ? SafetyRoundAbi : CoreRoundAbi
-const release = timed ? 'coverage-v3' : safety ? 'safety-net-v2' : 'core-v1'
+const FactoryAbi = discovery ? DiscoveryFactoryAbi : timed ? TimedFactoryAbi : LegacyFactoryAbi
+const safety = discovery || timed || process.env.SAFETY_NET === '1'
+const RoundAbi = discovery
+  ? DiscoveryRoundAbi
+  : timed
+    ? TimedRoundAbi
+    : safety
+      ? SafetyRoundAbi
+      : CoreRoundAbi
+const release = discovery
+  ? 'discovery-v4'
+  : timed
+    ? 'coverage-v3'
+    : safety
+      ? 'safety-net-v2'
+      : 'core-v1'
 const rpc = 'https://data-seed-prebsc-1-s1.bnbchain.org:8545'
 const transport = http(rpc, { retryCount: 0, timeout: 20000 })
 const client = createPublicClient({ chain, transport, cacheTime: 0, pollingInterval: 750 })
@@ -54,7 +69,10 @@ const abi = parseAbi([
   'function underlying() view returns(address)',
 ])
 const json = (p) => JSON.parse(readFileSync(p, 'utf8'))
-const file = join(process.env.CORE_DIR, release + '.json')
+const file = join(
+  process.env.CORE_DIR,
+  discovery && process.argv[2] === 'gas' ? 'discovery-gas.json' : release + '.json',
+)
 const log = existsSync(file) ? json(file) : { tx: {}, rounds: {} }
 const save = () => {
   const tmp = file + '.tmp'
@@ -234,7 +252,7 @@ async function deploy() {
     release,
     deploymentTransaction: receipt.transactionHash,
     creationBlock: String(receipt.blockNumber),
-    policyVersion: safety ? 2 : 1,
+    policyVersion: discovery ? 3 : safety ? 2 : 1,
     abiHash: keccak256(toBytes(JSON.stringify([FactoryAbi, RoundAbi]))),
     factoryCodeHash: keccak256(code),
   }
@@ -257,7 +275,13 @@ async function main() {
       await sdk(i).permits.grantPermit([token])
       check(
         (await balance(i)) >=
-          (i === 4 ? 0n : timed ? [200n, 400n, 1050n, 1350n][i] * 1000000n : 3000000000n),
+          (i === 4
+            ? 0n
+            : discovery
+              ? 875000000n
+              : timed
+                ? [200n, 400n, 1050n, 1350n][i] * 1000000n
+                : 3000000000n),
         'funding',
       )
     }
@@ -265,6 +289,16 @@ async function main() {
     return
   }
   if (mode === 'deploy') return deploy()
+  if (discovery && mode === 'gas') {
+    check(
+      json(manifest).factoryCodeHash ===
+        keccak256(await client.getCode({ address: json(manifest).factory })),
+      'missing deployment',
+    )
+    if ((await client.getBalance({ address: addresses[2] })) < 500000000000000n)
+      await send('gas2', 0, addresses[2], '0x', 500000000000000n)
+    return
+  }
   await rehearse()
 }
 try {
@@ -290,6 +324,23 @@ async function rehearse() {
     keccak256(await client.getCode({ address: core.factory })) === core.factoryCodeHash,
     'factory',
   )
+  if (discovery) {
+    const { runDiscovery } = await import('./discovery-live.mjs')
+    return runDiscovery({
+      core,
+      client,
+      mode,
+      log,
+      save,
+      call,
+      read,
+      addresses,
+      token,
+      sdk,
+      check,
+      balance,
+    })
+  }
   if (timed) {
     const { runCoverage } = await import('./coverage-live.mjs')
     return runCoverage({
@@ -410,7 +461,7 @@ async function rounds(core) {
       price: 1200n * U,
       cutoff: r.cutoff,
       deadline: r.cutoff + 900,
-      policyVersion: safety ? 2 : 1,
+      policyVersion: discovery ? 3 : safety ? 2 : 1,
     }
     async function request(action, args, expected) {
       const result = await page.evaluate(

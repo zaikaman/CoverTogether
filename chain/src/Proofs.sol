@@ -22,7 +22,7 @@ abstract contract Proofs is Funding {
         record(Purpose.Payout, euint8.unwrap(FHE.makePubliclyDecryptable(code)));
     }
 
-    function record(Purpose purpose, bytes32 h) private {
+    function record(Purpose purpose, bytes32 h) internal {
         require(pending == Purpose.None);
         pending = purpose;
         handle = h;
@@ -37,7 +37,7 @@ abstract contract Proofs is Funding {
         );
         if (p == Purpose.Decision || p == Purpose.Readiness) require(block.timestamp < bill.deadline);
         code = abi.decode(result, (uint256));
-        require(code <= (p == Purpose.Payout ? 2 : 1));
+        require(code <= (p == Purpose.Payout ? 2 : p == Purpose.Decision && bill.policyVersion == 3 ? 3 : 1));
         bytes32[] memory ordered = new bytes32[](1);
         ordered[0] = handle;
         FHE.checkSignatures(ordered, result, proof);

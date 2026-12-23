@@ -30,6 +30,9 @@ export {
 
 export async function encryptAmount(session: PrivateSession, value: bigint, reserve?: bigint) {
   const amounts = reserve === undefined ? [value] : [value, reserve]
+  return encryptValues(session, amounts)
+}
+export async function encryptValues(session: PrivateSession, amounts: readonly bigint[]) {
   if (amounts.some((amount) => amount < 0n || amount > ((1n << 64n) - 1n) / 9n))
     throw new RangeError('Invalid limit')
   return runPrivate(session, async () => {

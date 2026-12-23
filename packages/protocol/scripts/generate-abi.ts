@@ -10,6 +10,20 @@ for (const name of ['Factory', 'Round', 'IConfidentialToken']) {
   }
   if (!Array.isArray(artifact.abi)) throw Error('Missing ABI for ' + name)
   if (name === 'Round' || name === 'Factory') {
+    source +=
+      'export const Discovery' + name + 'Abi = ' + JSON.stringify(artifact.abi) + ' as const\n'
+    artifact.abi = artifact.abi
+      .filter(
+        (item) =>
+          !['publishMenu', 'vote', 'commitMenu', 'menu', 'recommendation'].includes(
+            item.name ?? '',
+          ),
+      )
+      .map((item) =>
+        name === 'Round' && item.type === 'constructor'
+          ? { ...item, inputs: item.inputs?.slice(0, 4) ?? [] }
+          : item,
+      )
     source += 'export const Timed' + name + 'Abi = ' + JSON.stringify(artifact.abi) + ' as const\n'
     // Reproduce the deployed v2 interface, including its original constructor.
     artifact.abi = artifact.abi

@@ -16,6 +16,11 @@ import {
   verifyCoverage as protocolVerifyCoverage,
   type CoverageTerms,
 } from '@covertogether/protocol/coverage'
+import {
+  discoveryResult as protocolDiscoveryResult,
+  publishMenu as protocolPublishMenu,
+  type Response as DiscoveryResponse,
+} from '@covertogether/protocol/discovery'
 import { advance, getStatus, type Terms } from '@covertogether/protocol/round'
 import { reconcile } from '@covertogether/protocol/recovery'
 import { formatEther, getAddress, type WalletClient } from 'viem'
@@ -34,6 +39,13 @@ export const isLiveFundingEnabled = (): boolean => LIVE_FUNDING_ENABLED
 export const TOKEN_SYMBOL = 'cUSDCMock'
 export const BSC_TESTNET_EXPLORER = 'https://testnet.bscscan.com'
 
+export type DiscoveryMenu = {
+  prices: readonly [bigint, bigint, bigint]
+  payees: readonly [Address, Address, Address]
+  reserveAllowed: readonly [boolean, boolean, boolean]
+  quoteExpiry: number
+}
+
 export type RoundStatusData = {
   factory: Address
   round: Address
@@ -42,6 +54,7 @@ export type RoundStatusData = {
   policyVersion: number
   organizer: Address
   terms: Terms
+  menu?: readonly [DiscoveryMenu, number]
   state: number
   outcome: number
   version: bigint
@@ -113,6 +126,10 @@ export type PaymentRuntime = {
   reconcileStatus: (round: Address, reviewed?: RoundStatusData) => Promise<RoundStatusData>
   publish: (terms: Terms) => Promise<PublishResult>
   publishTimed?: (terms: Terms, claimExpiry: number) => Promise<PublishResult>
+  publishMenu?: (
+    terms: Omit<Terms, 'price' | 'recipient' | 'policyVersion'>,
+    menu: DiscoveryMenu,
+  ) => Promise<PublishResult>
   verifyCoverage: (round: Address, expected: CoverageTerms) => Promise<CoverageVerification>
   claimCoverage: (round: Address, expected: CoverageTerms, account: Address) => Promise<Hash>
   feePreview: (round: Address, amount: bigint) => Promise<FeeEstimate>
@@ -128,6 +145,12 @@ export type PaymentRuntime = {
     amount: bigint,
     nonce: bigint,
     reserve?: bigint,
+  ) => Promise<Hash>
+  submitDiscoveryResponse?: (
+    session: PrivateSession,
+    status: RoundStatusData,
+    response: DiscoveryResponse,
+    nonce: bigint,
   ) => Promise<Hash>
   advanceRound: (round: Address, version: bigint) => Promise<Hash>
   expireRound: (reviewed: RoundStatusData) => Promise<Hash>
@@ -390,6 +413,17 @@ function createLiveRuntime(): PaymentRuntime {
       await protocolPublishTimed(reader, terms, salt, claimExpiry)
       throw new Error('Timed publishing requires an enabled funding release.')
     },
+    publishMenu: async (terms, menu) => {
+      if (!isLiveFundingEnabled()) {
+        throw new Error('Public browser funding is paused on this build.')
+      }
+      const reader = getReader()
+      const bytes = new Uint8Array(32)
+      crypto.getRandomValues(bytes)
+      const salt: Hash = `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
+      await protocolPublishMenu(reader, terms, menu, salt)
+      throw new Error('Ranked menu publishing requires an enabled funding release.')
+    },
     verifyCoverage: async (round, expected) => {
       const reader = getReader()
       const result = await protocolVerifyCoverage(reader, round, expected)
@@ -446,6 +480,30 @@ function createLiveRuntime(): PaymentRuntime {
       Promise.reject(
         new Error('Live testnet funding is paused until Phase 4 recovery checks pass.'),
       ),
+    submitDiscoveryResponse: async (session, status, response, nonce) => {
+      if (response.mode === 'purchase' && !isLiveFundingEnabled()) {
+        throw new Error('Live testnet funding is paused until Phase 4 recovery checks pass.')
+      }
+      const config = await getConfig()
+      const { getWalletClient } = await import('wagmi/actions')
+      const { encryptedResponse, submit } = await import('../wallet/actions.js')
+      await watchWallet(session, config)
+      const client = (await getWalletClient(config)) as unknown as WalletClient
+      const reader = getReader()
+      const context = {
+        reader,
+        version: status.version,
+        digest: status.termsDigest,
+        check: () =>
+          Promise.resolve({
+            fundingReady: response.mode === 'poll' || isLiveFundingEnabled(),
+            recoveryAvailable: true as const,
+            reasons: [],
+          }),
+      }
+      const call = await encryptedResponse(session, context, response, nonce)
+      return submit(session, client, call, context)
+    },
     advanceRound: async (round, version) => {
       const reader = getReader()
       const status = await reconcile(reader, round)
@@ -563,6 +621,8 @@ type TestBridge = Omit<
   | 'verifyCoverage'
   | 'claimCoverage'
   | 'publishTimed'
+  | 'publishMenu'
+  | 'submitDiscoveryResponse'
 > & {
   label: string
   reconcileStatus?: PaymentRuntime['reconcileStatus']
@@ -570,6 +630,8 @@ type TestBridge = Omit<
   recoverCredit?: PaymentRuntime['recoverCredit']
   retryRound?: PaymentRuntime['retryRound']
   publishTimed?: PaymentRuntime['publishTimed']
+  publishMenu?: PaymentRuntime['publishMenu']
+  submitDiscoveryResponse?: PaymentRuntime['submitDiscoveryResponse']
   verifyCoverage?: PaymentRuntime['verifyCoverage']
   claimCoverage?: PaymentRuntime['claimCoverage']
 }
@@ -610,6 +672,18 @@ export function resolvePaymentRuntime(): PaymentRuntime {
       candidate.publishTimed
         ? candidate.publishTimed(terms, claimExpiry)
         : Promise.reject(new Error('Timed publish is not configured in this fixture.')),
+    publishMenu: (terms, menu) =>
+      candidate.publishMenu
+        ? candidate.publishMenu(terms, menu)
+        : Promise.reject(new Error('Ranked menu publish is not configured in this fixture.')),
+    submitDiscoveryResponse: (session, status, response, nonce) =>
+      runPrivate(session, () =>
+        candidate.submitDiscoveryResponse
+          ? candidate.submitDiscoveryResponse(session, status, response, nonce)
+          : Promise.reject(
+              new Error('Discovery response submission is not configured in this fixture.'),
+            ),
+      ),
     verifyCoverage: (round, expected) =>
       candidate.verifyCoverage
         ? candidate.verifyCoverage(round, expected)
@@ -645,7 +719,24 @@ export function resolvePaymentRuntime(): PaymentRuntime {
   }
 }
 
-export type { CoverageTerms }
+export function classifyDiscoveryResult(
+  status: RoundStatusData,
+):
+  | { kind: 'pending' }
+  | { kind: 'recommended'; rank: number }
+  | { kind: 'selected'; rank: number }
+  | { kind: 'no-match' }
+  | { kind: 'expired' } {
+  if (!status.menu) return { kind: 'pending' }
+  const [menu, rank] = status.menu
+  if (status.phase === 'expired') return { kind: 'expired' }
+  if (rank > 0 || status.outcome === 2 || status.outcome === 5) {
+    return protocolDiscoveryResult(rank, menu.quoteExpiry, status.chainTime)
+  }
+  return { kind: 'pending' }
+}
+
+export type { CoverageTerms, DiscoveryResponse }
 export { EXPECTED_TOKEN, openPrivateSession, closePrivateSession, invalidateWalletSession }
 
 const RuntimeContext = createContext<PaymentRuntime | null>(null)

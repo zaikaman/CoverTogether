@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CommitmentSummary } from '../components/CommitmentSummary.js'
+import { Deadline } from '../components/Deadline.js'
 import { InvoiceSheet, type InvoiceStatusTone } from '../components/InvoiceSheet.js'
 import { MoneyField, validateMoneyInput } from '../components/MoneyField.js'
+import {
+  DiscoveryModeBanner,
+  PlanChoicePreview,
+  PlanChoiceRespond,
+  PlanChoiceResult,
+  type DiscoveryFlags,
+} from '../components/PlanChoice.js'
 import {
   AlertIcon,
   CheckIcon,
@@ -12,6 +20,7 @@ import {
 } from '../components/Icons.js'
 import {
   TOKEN_SYMBOL,
+  classifyDiscoveryResult,
   closePrivateSession,
   formatFee,
   formatTokenAmount,
@@ -84,6 +93,9 @@ export function Invite({ roundParam }: { roundParam: string }) {
   const [reserveRaw, setReserveRaw] = useState('')
   const [confirmZero, setConfirmZero] = useState(false)
   const [combinedConfirmed, setCombinedConfirmed] = useState(false)
+  const [approvals, setApprovals] = useState<DiscoveryFlags>([false, false, false])
+  const [reserveConsent, setReserveConsent] = useState<DiscoveryFlags>([false, false, false])
+  const [purchaseAuthorized, setPurchaseAuthorized] = useState(false)
   const [step, setStep] = useState<Step>('entry')
   const [fee, setFee] = useState<FeeEstimate | null>(null)
   const [busy, setBusy] = useState(false)
@@ -173,6 +185,9 @@ export function Invite({ roundParam }: { roundParam: string }) {
         setReserveRaw('')
         setConfirmZero(false)
         setCombinedConfirmed(false)
+        setApprovals([false, false, false])
+        setReserveConsent([false, false, false])
+        setPurchaseAuthorized(false)
         setStep('entry')
         setFee(null)
         setTxHash(null)
@@ -196,7 +211,12 @@ export function Invite({ roundParam }: { roundParam: string }) {
     }
   }, [])
 
-  const supportsReserve = status?.terms.policyVersion === 2
+  const discoveryMenu = status?.menu?.[0]
+  const isMenuRound = Boolean(discoveryMenu)
+  const isPollRound = Boolean(discoveryMenu && discoveryMenu.quoteExpiry !== 0)
+  const isPurchaseMenuRound = Boolean(discoveryMenu && discoveryMenu.quoteExpiry === 0)
+  const hasMenuReserve = Boolean(isPurchaseMenuRound && discoveryMenu?.reserveAllowed.some(Boolean))
+  const supportsReserve = status?.terms.policyVersion === 2 || hasMenuReserve
   const isTimed = Boolean(status?.claimExpiry && status.claimExpiry > 0)
   const parsedLimit =
     limitRaw.trim() === ''
@@ -213,12 +233,13 @@ export function Invite({ roundParam }: { roundParam: string }) {
       : null
   const isZero = parsedLimit.amount === 0n
   const hasHeldMismatch =
-    privateCheck !== null && !privateCheck.accepted && privateCheck.outstanding > 0n
+    !isPollRound && privateCheck !== null && !privateCheck.accepted && privateCheck.outstanding > 0n
   const validLimit =
     parsedLimit.amount !== null &&
     parsedReserve.amount !== null &&
     (!isZero || confirmZero) &&
     !hasHeldMismatch
+  const validPurchaseEntry = validLimit && (!isPurchaseMenuRound || purchaseAuthorized)
   const wrongNetwork = wallet.connected && wallet.chainId !== 97
   const cutoffPassed = status ? status.chainTime >= BigInt(status.terms.cutoff) : false
   const claimExpiryPassed =
@@ -438,8 +459,82 @@ export function Invite({ roundParam }: { roundParam: string }) {
     }
   }
 
+  const toggleApproval = (index: 0 | 1 | 2, checked: boolean) => {
+    setApprovals((prev) => {
+      const next: DiscoveryFlags = [...prev]
+      next[index] = checked
+      return next
+    })
+    if (!checked) {
+      setReserveConsent((prev) => {
+        const next: DiscoveryFlags = [...prev]
+        next[index] = false
+        return next
+      })
+    }
+  }
+
+  const toggleReserveConsent = (index: 0 | 1 | 2, checked: boolean) => {
+    setReserveConsent((prev) => {
+      const next: DiscoveryFlags = [...prev]
+      next[index] = checked && Boolean(discoveryMenu?.reserveAllowed[index])
+      return next
+    })
+  }
+
+  const handleSubmitVote = async () => {
+    if (!status || !isPollRound || !validLimit || parsedLimit.amount === null) return
+    const session = ensureSession()
+    if (!session) return
+    setNotice(null)
+    setBusy(true)
+    try {
+      const randomBytes = new Uint32Array(2)
+      crypto.getRandomValues(randomBytes)
+      const nonce = (BigInt(randomBytes[0] ?? 1) << 32n) | BigInt(randomBytes[1] ?? 1)
+      const submitFn = runtime.submitDiscoveryResponse
+      if (!submitFn) throw new Error('Poll voting is unavailable in this build.')
+      const hash = await submitFn(
+        session,
+        status,
+        {
+          mode: 'poll',
+          limit: parsedLimit.amount,
+          approvals: [...approvals] as DiscoveryFlags,
+        },
+        nonce,
+      )
+      setTxHash(hash)
+      setStep('submitted')
+      setAnnouncement('Private poll vote submitted. No funds were locked.')
+    } catch (err) {
+      if (isAbortError(err)) return
+      if (isUserRejection(err)) {
+        setNotice({
+          tone: 'warning',
+          text: 'Vote signature was cancelled. No vote was submitted.',
+        })
+        window.setTimeout(() => {
+          commitBtnRef.current?.focus()
+        }, 0)
+      } else {
+        setNotice({
+          tone: 'danger',
+          text: err instanceof Error ? err.message : 'Could not submit private vote.',
+        })
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const handleReview = async () => {
-    if (!validLimit || parsedLimit.amount === null || parsedReserve.amount === null || !status)
+    if (
+      !validPurchaseEntry ||
+      parsedLimit.amount === null ||
+      parsedReserve.amount === null ||
+      !status
+    )
       return
     setNotice(null)
     setCombinedConfirmed(false)
@@ -459,8 +554,9 @@ export function Invite({ roundParam }: { roundParam: string }) {
   }
 
   const handleApprove = async () => {
-    if (!status || !runtime.fundingEnabled) return
+    if (!status || !runtime.fundingEnabled || isPollRound) return
     if (supportsReserve && !combinedConfirmed) return
+    if (isPurchaseMenuRound && !purchaseAuthorized) return
     const session = ensureSession()
     if (!session) return
     setNotice(null)
@@ -533,13 +629,38 @@ export function Invite({ roundParam }: { roundParam: string }) {
       const randomBytes = new Uint32Array(2)
       crypto.getRandomValues(randomBytes)
       const nonce = (BigInt(randomBytes[0] ?? 1) << 32n) | BigInt(randomBytes[1] ?? 1)
-      const hash = await runtime.commitLimit(
-        session,
-        status,
-        parsedLimit.amount,
-        nonce,
-        supportsReserve ? parsedReserve.amount : undefined,
-      )
+      let hash: string
+      if (isPurchaseMenuRound && discoveryMenu) {
+        const submitFn = runtime.submitDiscoveryResponse
+        if (!submitFn) throw new Error('Menu purchase submission is unavailable in this build.')
+        hash = await submitFn(
+          session,
+          status,
+          {
+            mode: 'purchase',
+            limit: parsedLimit.amount,
+            approvals: [...approvals] as DiscoveryFlags,
+            authorizePurchase: purchaseAuthorized,
+            reserve: hasMenuReserve ? parsedReserve.amount : 0n,
+            reserveConsent: hasMenuReserve
+              ? ([
+                  discoveryMenu.reserveAllowed[0] && reserveConsent[0],
+                  discoveryMenu.reserveAllowed[1] && reserveConsent[1],
+                  discoveryMenu.reserveAllowed[2] && reserveConsent[2],
+                ] as DiscoveryFlags)
+              : [false, false, false],
+          },
+          nonce,
+        )
+      } else {
+        hash = await runtime.commitLimit(
+          session,
+          status,
+          parsedLimit.amount,
+          nonce,
+          supportsReserve ? parsedReserve.amount : undefined,
+        )
+      }
       setTxHash(hash)
       setStep('submitted')
       setAnnouncement('')
@@ -614,17 +735,30 @@ export function Invite({ roundParam }: { roundParam: string }) {
   const invoiceAmount = formatTokenAmount(status.terms.price)
   const badge = inviteBadge(status, cutoffPassed)
   const showCommitmentForm = status.phase === 'collecting' && !cutoffPassed
+  const menuResult = isMenuRound ? classifyDiscoveryResult(status) : null
 
   return (
     <div className="ct-stack">
       <header className="ct-page-head">
-        <h1 className="ct-page-title">Payment invitation</h1>
+        <h1 className="ct-page-title">
+          {isPollRound
+            ? 'Plan poll invitation'
+            : isPurchaseMenuRound
+              ? 'Ranked plan purchase'
+              : 'Payment invitation'}
+        </h1>
         <p className="ct-lead">
-          Review the fixed bill and rules first. Your limit stays encrypted so nobody else sees it.
+          {isPollRound
+            ? 'Review all three ranked plans and submit a private recommendation. No funds are approved, locked, or transferred.'
+            : isPurchaseMenuRound
+              ? 'Review all three ranked plans and set your private limit. Only the first unanimously approved affordable plan will be paid.'
+              : 'Review the fixed bill and rules first. Your limit stays encrypted so nobody else sees it.'}
         </p>
       </header>
 
-      {!runtime.fundingEnabled ? (
+      {isMenuRound ? <DiscoveryModeBanner mode={isPollRound ? 'poll' : 'purchase'} /> : null}
+
+      {!runtime.fundingEnabled && !isPollRound ? (
         <div className="ct-notice ct-notice--warning" role="status">
           <AlertIcon />
           <div>
@@ -641,30 +775,84 @@ export function Invite({ roundParam }: { roundParam: string }) {
 
       <div className="ct-split ct-split--invite">
         <div className="ct-stack">
-          <InvoiceSheet
-            kicker={
-              isTimed ? 'Frozen invoice · Timed coverage lock' : 'Frozen invoice · Smart Split'
-            }
-            amount={invoiceAmount}
-            unit={TOKEN_SYMBOL}
-            statusLabel={badge.label}
-            statusTone={badge.tone}
-            paid={status.phase === 'paid'}
-            recipient={status.terms.recipient}
-            organizer={status.organizer}
-            assetAddress={status.terms.asset}
-            owners={status.terms.owners}
-            cutoff={status.terms.cutoff}
-            deadline={status.terms.deadline}
-            {...(isTimed && status.claimExpiry
-              ? {
-                  claimExpiry: status.claimExpiry,
-                  claimBeforeEmphasis: true,
-                  claimExpired: claimExpiryPassed,
-                }
-              : {})}
-            explorerBaseUrl={runtime.explorerBaseUrl}
-          />
+          {isMenuRound && discoveryMenu ? (
+            <div className="ct-panel ct-stack--sm">
+              {showCommitmentForm ? (
+                <PlanChoicePreview menu={discoveryMenu} explorerBaseUrl={runtime.explorerBaseUrl} />
+              ) : (
+                <PlanChoiceResult
+                  menu={discoveryMenu}
+                  result={menuResult ?? { kind: 'pending' }}
+                  paid={status.phase === 'paid'}
+                  explorerBaseUrl={runtime.explorerBaseUrl}
+                />
+              )}
+
+              <div className="ct-ledger-divider" />
+              <dl className="ct-ledger">
+                <div className="ct-ledger-row">
+                  <dt>Organizer</dt>
+                  <dd className="ct-mono">{status.organizer}</dd>
+                </div>
+                <div className="ct-ledger-row">
+                  <dt>Asset &amp; network</dt>
+                  <dd>BNB Smart Chain testnet · {TOKEN_SYMBOL}</dd>
+                </div>
+                <div className="ct-ledger-row">
+                  <dt>Invited wallets (rounding order)</dt>
+                  <dd>
+                    <ol className="ct-roster-list">
+                      {status.terms.owners.map((owner, index) => (
+                        <li className="ct-roster-item" key={`${String(index)}-${owner}`}>
+                          <span className="ct-roster-index" aria-hidden="true">
+                            {index + 1}
+                          </span>
+                          <span className="ct-mono">{owner}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </dd>
+                </div>
+                <div className="ct-ledger-row">
+                  <dt>{isPollRound ? 'Voting cutoff' : 'Funding cutoff'}</dt>
+                  <dd>
+                    <Deadline unixSeconds={status.terms.cutoff} />
+                  </dd>
+                </div>
+                <div className="ct-ledger-row">
+                  <dt>Decision deadline</dt>
+                  <dd>
+                    <Deadline unixSeconds={status.terms.deadline} />
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          ) : (
+            <InvoiceSheet
+              kicker={
+                isTimed ? 'Frozen invoice · Timed coverage lock' : 'Frozen invoice · Smart Split'
+              }
+              amount={invoiceAmount}
+              unit={TOKEN_SYMBOL}
+              statusLabel={badge.label}
+              statusTone={badge.tone}
+              paid={status.phase === 'paid'}
+              recipient={status.terms.recipient}
+              organizer={status.organizer}
+              assetAddress={status.terms.asset}
+              owners={status.terms.owners}
+              cutoff={status.terms.cutoff}
+              deadline={status.terms.deadline}
+              {...(isTimed && status.claimExpiry
+                ? {
+                    claimExpiry: status.claimExpiry,
+                    claimBeforeEmphasis: true,
+                    claimExpired: claimExpiryPassed,
+                  }
+                : {})}
+              explorerBaseUrl={runtime.explorerBaseUrl}
+            />
+          )}
 
           <div className="ct-btn-row">
             {isTimed ? (
@@ -673,11 +861,13 @@ export function Invite({ roundParam }: { roundParam: string }) {
               </a>
             ) : null}
             <a className="ct-btn ct-btn--secondary" href={`/r/${status.round}/status`}>
-              Check payment status
+              {isPollRound ? 'Check poll result' : 'Check payment status'}
             </a>
-            <a className="ct-btn ct-btn--quiet" href={`/r/${status.round}/receipt`}>
-              Open private receipt
-            </a>
+            {!isPollRound ? (
+              <a className="ct-btn ct-btn--quiet" href={`/r/${status.round}/receipt`}>
+                Open private receipt
+              </a>
+            ) : null}
           </div>
         </div>
 
@@ -686,38 +876,58 @@ export function Invite({ roundParam }: { roundParam: string }) {
             <div className="ct-stack--sm">
               <div>
                 <h2 className="ct-section-title" id="commit-heading">
-                  {status.phase === 'paid'
-                    ? 'The provider received the full amount.'
-                    : status.phase === 'covered'
-                      ? 'Funds locked for this invoice.'
-                      : status.phase === 'unsuccessful'
-                        ? "The group couldn't cover this bill."
-                        : status.phase === 'expired'
-                          ? 'The deadline passed.'
-                          : status.phase === 'paying'
-                            ? 'Payment submitted. Waiting for confirmation.'
-                            : status.phase === 'unknown'
-                              ? "We can't confirm the transfer yet."
-                              : canExpire
-                                ? 'Funding cutoff passed.'
-                                : 'Collection closed.'}
+                  {status.phase === 'recommended'
+                    ? 'Recommendation ready.'
+                    : status.phase === 'paid'
+                      ? 'The provider received the full amount.'
+                      : status.phase === 'covered'
+                        ? 'Funds locked for this invoice.'
+                        : status.phase === 'unsuccessful'
+                          ? isMenuRound
+                            ? 'No plan matched.'
+                            : "The group couldn't cover this bill."
+                          : status.phase === 'expired'
+                            ? isPollRound
+                              ? 'Recommendation expired.'
+                              : 'The deadline passed.'
+                            : status.phase === 'paying'
+                              ? 'Payment submitted. Waiting for confirmation.'
+                              : status.phase === 'unknown'
+                                ? "We can't confirm the transfer yet."
+                                : canExpire
+                                  ? isPollRound
+                                    ? 'Voting cutoff passed.'
+                                    : 'Funding cutoff passed.'
+                                  : isPollRound
+                                    ? 'Voting closed.'
+                                    : 'Collection closed.'}
                 </h2>
                 <p className="ct-muted">
-                  {status.phase === 'paid'
-                    ? status.returns === 'outstanding'
-                      ? 'Paid status is final. Unused surplus returns remain available in your private receipt without the organizer.'
-                      : 'Check your own charge and return inside your private receipt.'
-                    : status.phase === 'covered'
-                      ? 'The full invoice is reserved exclusively for the designated recipient until the claim deadline. Withdrawal is blocked while locked.'
-                      : status.phase === 'unsuccessful'
-                        ? 'The recipient received zero and every deposit is owed back to its original wallet. No gap or individual amount is disclosed. Recover your funds without the organizer.'
-                        : status.phase === 'expired'
-                          ? 'Original depositors can recover unspent funds independently from their private receipt.'
-                          : status.phase === 'paying' || status.phase === 'unknown'
-                            ? 'Duplicate payments and competing refunds stay blocked until the transfer confirms on chain.'
-                            : canExpire
-                              ? 'Anyone can mark this round expired — no organizer required. Caller pays network gas.'
-                              : 'Check payment status for the current step.'}
+                  {status.phase === 'recommended'
+                    ? 'This poll only recommends a plan. No funds were locked, approved, or paid. Check the status page for the recommendation and expiry.'
+                    : status.phase === 'paid'
+                      ? status.returns === 'outstanding'
+                        ? 'Paid status is final. Unused surplus returns remain available in your private receipt without the organizer.'
+                        : 'Check your own charge and return inside your private receipt.'
+                      : status.phase === 'covered'
+                        ? 'The full invoice is reserved exclusively for the designated recipient until the claim deadline. Withdrawal is blocked while locked.'
+                        : status.phase === 'unsuccessful'
+                          ? isPollRound
+                            ? 'No option reached unanimous approval and affordability. No funds were locked, and no vote counts or blocking reasons are disclosed.'
+                            : 'The recipient received zero and every deposit is owed back to its original wallet. No gap, vote counts, or individual amounts are disclosed. Recover your funds without the organizer.'
+                          : status.phase === 'expired'
+                            ? isPollRound
+                              ? 'The poll recommendation expired. No funds were ever locked.'
+                              : 'Original depositors can recover unspent funds independently from their private receipt.'
+                            : status.phase === 'paying' || status.phase === 'unknown'
+                              ? 'Duplicate payments and competing refunds stay blocked until the transfer confirms on chain.'
+                              : canExpire
+                                ? isPollRound
+                                  ? 'Anyone can mark this poll expired — no organizer required. No funds were locked.'
+                                  : 'Anyone can mark this round expired — no organizer required. Caller pays network gas.'
+                                : isPollRound
+                                  ? 'Check the poll status for the current step.'
+                                  : 'Check payment status for the current step.'}
                 </p>
               </div>
 
@@ -777,11 +987,16 @@ export function Invite({ roundParam }: { roundParam: string }) {
               ) : null}
 
               <div className="ct-btn-row">
-                <a className="ct-btn ct-btn--primary" href={`/r/${status.round}/receipt`}>
-                  Open private receipt
-                </a>
-                <a className="ct-btn ct-btn--secondary" href={`/r/${status.round}/status`}>
-                  View payment status
+                {!isPollRound ? (
+                  <a className="ct-btn ct-btn--primary" href={`/r/${status.round}/receipt`}>
+                    Open private receipt
+                  </a>
+                ) : null}
+                <a
+                  className={`ct-btn ${isPollRound ? 'ct-btn--primary' : 'ct-btn--secondary'}`}
+                  href={`/r/${status.round}/status`}
+                >
+                  {isPollRound ? 'View poll result' : 'View payment status'}
                 </a>
                 <button
                   type="button"
@@ -799,11 +1014,18 @@ export function Invite({ roundParam }: { roundParam: string }) {
             <>
               <div>
                 <h2 className="ct-section-title" id="commit-heading">
-                  What&apos;s the most you&apos;re comfortable paying?
+                  {isPollRound
+                    ? 'Which plans do you privately approve?'
+                    : isPurchaseMenuRound
+                      ? 'Approve plans & set your private limit'
+                      : "What's the most you're comfortable paying?"}
                 </h2>
                 <p className="ct-muted">
-                  Only you can see this number. If the group covers the bill, anything unused is
-                  returned to your wallet.
+                  {isPollRound
+                    ? 'Your vote and stated ordinary limit stay encrypted. This only recommends a plan — no funds are locked or approved.'
+                    : isPurchaseMenuRound
+                      ? 'Your approvals and limit stay encrypted. Only the first unanimously approved affordable plan will be paid under these terms.'
+                      : 'Only you can see this number. If the group covers the bill, anything unused is returned to your wallet.'}
                 </p>
               </div>
 
@@ -814,7 +1036,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
                 </div>
               ) : null}
 
-              {isInvitedOwner && !wrongNetwork ? (
+              {isInvitedOwner && !wrongNetwork && !isPollRound ? (
                 <div className="ct-recovery-box">
                   <div className="ct-stack--xs">
                     <p className="ct-recovery-title">
@@ -930,9 +1152,26 @@ export function Invite({ roundParam }: { roundParam: string }) {
 
               {step === 'entry' ? (
                 <div className="ct-stack--sm">
+                  {isMenuRound && discoveryMenu ? (
+                    <PlanChoiceRespond
+                      menu={discoveryMenu}
+                      approvals={approvals}
+                      reserveConsent={reserveConsent}
+                      onToggleApproval={toggleApproval}
+                      onToggleReserveConsent={toggleReserveConsent}
+                      disabled={busy}
+                    />
+                  ) : null}
+
                   <MoneyField
                     id="invite-limit"
-                    label={supportsReserve ? 'Usual limit' : 'Your private limit'}
+                    label={
+                      isPollRound
+                        ? 'Your stated ordinary limit'
+                        : supportsReserve
+                          ? 'Usual limit'
+                          : 'Your private limit'
+                    }
                     value={limitRaw}
                     onChange={(next) => {
                       setLimitRaw(next)
@@ -940,8 +1179,12 @@ export function Invite({ roundParam }: { roundParam: string }) {
                       setCombinedConfirmed(false)
                     }}
                     unit={TOKEN_SYMBOL}
-                    placeholder="300"
-                    hint="Typed exactly with up to six decimals. Never rounded or clamped."
+                    placeholder={isPollRound ? '350' : '300'}
+                    hint={
+                      isPollRound
+                        ? 'Used only to check affordability privately. Nothing is locked or moved.'
+                        : 'Typed exactly with up to six decimals. Never rounded or clamped.'
+                    }
                     error={parsedLimit.error}
                   />
 
@@ -979,28 +1222,61 @@ export function Invite({ roundParam }: { roundParam: string }) {
                         }}
                       />
                       <span>
-                        {supportsReserve
-                          ? `I confirm my usual limit is 0 ${TOKEN_SYMBOL} for this round. My amounts stay private.`
-                          : `I confirm my limit is 0 ${TOKEN_SYMBOL} for this round. My zero stays private.`}
+                        {isPollRound
+                          ? `I confirm my stated ordinary limit is 0 ${TOKEN_SYMBOL} for this poll.`
+                          : supportsReserve
+                            ? `I confirm my usual limit is 0 ${TOKEN_SYMBOL} for this round. My amounts stay private.`
+                            : `I confirm my limit is 0 ${TOKEN_SYMBOL} for this round. My zero stays private.`}
                       </span>
                     </label>
                   ) : null}
 
-                  <CommitmentSummary
-                    mode="entry"
-                    supportsReserve={supportsReserve}
-                    timedMode={isTimed}
-                    ordinaryAmount={parsedLimit.amount}
-                    reserveAmount={parsedReserve.amount}
-                    tokenSymbol={TOKEN_SYMBOL}
-                  />
+                  {isPollRound ? (
+                    <div className="ct-discovery-banner ct-discovery-banner--poll ct-discovery-banner--compact">
+                      <div className="ct-discovery-banner-body">
+                        <p className="ct-discovery-banner-title">No token approval or deposit</p>
+                        <p className="ct-discovery-banner-copy">
+                          Submitting sends only your encrypted vote and stated ordinary limit. Zero
+                          funds will be locked.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {isPurchaseMenuRound ? (
+                        <label className="ct-consent-box" htmlFor="invite-purchase-authority">
+                          <input
+                            id="invite-purchase-authority"
+                            type="checkbox"
+                            checked={purchaseAuthorized}
+                            onChange={(event) => {
+                              setPurchaseAuthorized(event.target.checked)
+                            }}
+                          />
+                          <span>
+                            I authorize buying the first unanimously approved qualifying plan from
+                            this menu under these frozen terms.
+                          </span>
+                        </label>
+                      ) : null}
+
+                      <CommitmentSummary
+                        mode="entry"
+                        supportsReserve={supportsReserve}
+                        timedMode={isTimed}
+                        ordinaryAmount={parsedLimit.amount}
+                        reserveAmount={parsedReserve.amount}
+                        tokenSymbol={TOKEN_SYMBOL}
+                      />
+                    </>
+                  )}
 
                   {!wallet.connected ? (
                     <button
                       ref={connectBtnRef}
                       type="button"
                       className="ct-btn ct-btn--primary"
-                      disabled={busy || !runtime.fundingEnabled}
+                      disabled={busy || (!isPollRound && !runtime.fundingEnabled)}
                       onClick={() => {
                         void handleConnect()
                       }}
@@ -1028,22 +1304,34 @@ export function Invite({ roundParam }: { roundParam: string }) {
                         {busy ? 'Switching...' : 'Switch to BNB testnet'}
                       </button>
                     </div>
+                  ) : isPollRound ? (
+                    <button
+                      ref={commitBtnRef}
+                      type="button"
+                      className="ct-btn ct-btn--primary"
+                      disabled={busy || !validLimit || cutoffPassed}
+                      onClick={() => {
+                        void handleSubmitVote()
+                      }}
+                    >
+                      {busy ? 'Encrypting & voting...' : 'Submit private vote'}
+                    </button>
                   ) : (
                     <button
                       type="button"
                       className="ct-btn ct-btn--primary"
-                      disabled={!validLimit || cutoffPassed || !runtime.fundingEnabled}
+                      disabled={!validPurchaseEntry || cutoffPassed || !runtime.fundingEnabled}
                       onClick={() => {
                         void handleReview()
                       }}
                     >
-                      Review commitment
+                      {isPurchaseMenuRound ? 'Review purchase commitment' : 'Review commitment'}
                     </button>
                   )}
                 </div>
               ) : null}
 
-              {step === 'review' || step === 'approved' ? (
+              {!isPollRound && (step === 'review' || step === 'approved') ? (
                 <div className="ct-stack--sm">
                   <CommitmentSummary
                     mode={step}
@@ -1112,7 +1400,11 @@ export function Invite({ roundParam }: { roundParam: string }) {
                             void handleCommit()
                           }}
                         >
-                          {busy ? 'Encrypting & submitting...' : 'Confirm commitment'}
+                          {busy
+                            ? 'Encrypting & submitting...'
+                            : isPurchaseMenuRound
+                              ? 'Confirm purchase commitment'
+                              : 'Confirm commitment'}
                         </button>
                         <button
                           type="button"
@@ -1135,9 +1427,13 @@ export function Invite({ roundParam }: { roundParam: string }) {
                   <div className="ct-notice ct-notice--success" role="status">
                     <CheckIcon />
                     <div>
-                      <strong>Commitment submitted.</strong>
+                      <strong>
+                        {isPollRound ? 'Private vote submitted.' : 'Commitment submitted.'}
+                      </strong>
                       <p style={{ margin: '0.25rem 0 0' }}>
-                        Your encrypted deposit is awaiting confirmation on the round status page.
+                        {isPollRound
+                          ? 'No token approval was requested and no funds were locked. Check the status page for the final recommendation once everyone votes.'
+                          : 'Your encrypted deposit is awaiting confirmation on the round status page.'}
                       </p>
                     </div>
                   </div>
@@ -1148,11 +1444,13 @@ export function Invite({ roundParam }: { roundParam: string }) {
                   ) : null}
                   <div className="ct-btn-row">
                     <a className="ct-btn ct-btn--primary" href={`/r/${status.round}/status`}>
-                      View payment status
+                      {isPollRound ? 'View poll result' : 'View payment status'}
                     </a>
-                    <a className="ct-btn ct-btn--secondary" href={`/r/${status.round}/receipt`}>
-                      Open private receipt
-                    </a>
+                    {!isPollRound ? (
+                      <a className="ct-btn ct-btn--secondary" href={`/r/${status.round}/receipt`}>
+                        Open private receipt
+                      </a>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -1179,6 +1477,13 @@ export function Invite({ roundParam }: { roundParam: string }) {
                   exclusively for the recipient until the claim expiry. Contributors cannot withdraw
                   while locked. If the recipient does not claim before expiry, the lock invalidates
                   and all deposits return.
+                </p>
+              ) : null}
+              {isMenuRound ? (
+                <p>
+                  Affordability Discovery: only the first unanimously approved affordable plan (or
+                  no match) is disclosed. Vote counts, rejected alternatives, blocking reasons, and
+                  individual limits or extra consents are never published.
                 </p>
               ) : null}
               {supportsReserve ? (

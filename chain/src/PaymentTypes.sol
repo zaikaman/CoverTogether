@@ -27,7 +27,15 @@ enum Outcome {
     Paid,
     Unsuccessful,
     Anomaly,
-    Expired
+    Expired,
+    Recommended
+}
+
+struct Menu {
+    uint64[3] prices;
+    address[3] payees;
+    bool[3] reserveAllowed;
+    uint48 quoteExpiry;
 }
 
 struct Terms {
@@ -64,6 +72,10 @@ struct Slot {
 
 abstract contract PaymentTypes {
     Terms internal bill;
+    Menu internal choices;
+    uint8 internal selected;
+    ebool[3][4] internal approvals;
+    ebool[3][4] internal consents;
     // Zero selects immediate settlement. Timed rounds bind this exclusive cutoff to consent.
     uint48 public immutable claimExpiry;
     address public immutable organizer;
@@ -93,6 +105,10 @@ abstract contract PaymentTypes {
         _;
         emit Transition(version, phase, stage, outcome);
         entered = false;
+    }
+
+    function price() internal view returns (uint64) {
+        return selected == 0 ? bill.price : choices.prices[selected - 1];
     }
 
     function paid() public view returns (bool) {

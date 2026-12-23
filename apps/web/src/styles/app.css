@@ -2382,7 +2382,270 @@ textarea {
   .ct-claim-before,
   .ct-mode-choice,
   .ct-verify-outcome,
-  .ct-verify-unverified {
+  .ct-verify-unverified,
+  .ct-discovery-banner,
+  .ct-discovery-item,
+  .ct-discovery-result {
     border: 1px solid CanvasText;
   }
+}
+
+/* Phase 8 — Affordability Discovery (poll vs funded purchase, ranked plans, result-only) */
+.ct-discovery-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-3);
+  padding: clamp(14px, 3vw, 20px);
+  border-radius: var(--ct-radius-sheet);
+  border: 1.5px solid var(--ct-rule);
+  background: var(--ct-paper);
+  color: var(--ct-ink);
+  min-width: 0;
+}
+
+.ct-discovery-banner--compact {
+  padding: var(--ct-space-3) var(--ct-space-4);
+  border-radius: var(--ct-radius-input);
+}
+
+.ct-discovery-banner--poll {
+  background: #edf6fb;
+  border-color: #7eb0c9;
+  color: #163b4d;
+}
+
+.ct-discovery-banner--purchase {
+  background: var(--ct-mint-soft);
+  border-color: var(--ct-evergreen);
+  color: var(--ct-evergreen);
+}
+
+.ct-discovery-banner-icon {
+  flex: none;
+  margin-top: 0.1rem;
+}
+
+.ct-discovery-banner-body {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.ct-discovery-banner-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.ct-discovery-banner-copy {
+  margin: 0;
+  font-size: 0.96875rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.ct-discovery-banner-meta {
+  margin: 0.15rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  opacity: 0.92;
+}
+
+.ct-discovery-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--ct-space-3);
+}
+
+.ct-discovery-item {
+  display: grid;
+  gap: var(--ct-space-3);
+  padding: clamp(14px, 3vw, 18px);
+  border-radius: var(--ct-radius-input);
+  border: 1.5px solid var(--ct-rule);
+  background: var(--ct-canvas);
+  min-width: 0;
+  transition:
+    border-color 140ms ease-out,
+    background-color 140ms ease-out;
+}
+
+.ct-discovery-item--readonly {
+  background: var(--ct-paper);
+}
+
+.ct-discovery-item--checked {
+  border-color: var(--ct-evergreen);
+  background: var(--ct-mint-soft);
+}
+
+.ct-discovery-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--ct-space-2) var(--ct-space-3);
+  min-width: 0;
+}
+
+.ct-discovery-rank-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ct-space-2);
+  min-width: 0;
+}
+
+.ct-discovery-rank {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--ct-radius-pill);
+  background: var(--ct-evergreen);
+  color: #faf9f5;
+  font-size: 0.875rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ct-discovery-rank-label {
+  font-size: 0.96875rem;
+  font-weight: 650;
+  color: var(--ct-evergreen);
+}
+
+.ct-discovery-price {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ct-evergreen);
+  overflow-wrap: anywhere;
+}
+
+.ct-discovery-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ct-space-2);
+}
+
+.ct-discovery-rule {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ct-muted);
+}
+
+.ct-discovery-plan-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ct-space-3);
+}
+
+.ct-discovery-payee {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.ct-discovery-subcheck {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(8px, 2.5vw, 12px);
+  padding: 0.65rem 0.85rem;
+  margin-left: clamp(0px, 2vw, 16px);
+  border-radius: var(--ct-radius-input);
+  border: 1px solid var(--ct-rule);
+  background: var(--ct-paper);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--ct-ink);
+  cursor: pointer;
+  min-height: 2.75rem;
+}
+
+.ct-discovery-subcheck input[type='checkbox'] {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.15rem;
+  accent-color: var(--ct-action);
+}
+
+.ct-discovery-subcheck:has(input:disabled) {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.ct-discovery-expiry {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-2);
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--ct-radius-input);
+  background: #edf6fb;
+  border: 1px solid #9ec5d8;
+  color: #163b4d;
+  font-size: 0.9rem;
+}
+
+.ct-discovery-expiry > svg {
+  flex: none;
+  margin-top: 0.15rem;
+}
+
+.ct-discovery-result {
+  display: grid;
+  gap: var(--ct-space-3);
+  padding: clamp(16px, 3vw, 24px);
+  border-radius: var(--ct-radius-sheet);
+  border: 1.5px solid var(--ct-rule);
+  background: var(--ct-canvas);
+  min-width: 0;
+}
+
+.ct-discovery-result--poll {
+  background: #edf6fb;
+  border-color: #7eb0c9;
+  color: #163b4d;
+}
+
+.ct-discovery-result--positive {
+  background: var(--ct-mint-soft);
+  border-color: #8cc2a6;
+  color: var(--ct-evergreen);
+}
+
+.ct-discovery-result--warning {
+  background: var(--ct-warning-bg);
+  border-color: #e6c68f;
+  color: var(--ct-warning);
+}
+
+.ct-discovery-result--neutral {
+  background: var(--ct-canvas);
+  border-color: var(--ct-rule);
+  color: var(--ct-ink);
+}
+
+.ct-discovery-result-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-2);
+}
+
+.ct-discovery-result-head > svg {
+  flex: none;
+  margin-top: 0.15rem;
+}
+
+.ct-discovery-result-amount {
+  margin: 0;
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: inherit;
 }

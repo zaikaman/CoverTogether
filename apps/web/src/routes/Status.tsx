@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RoundPhase } from '@covertogether/protocol'
 import { InvoiceSheet, type InvoiceStatusTone } from '../components/InvoiceSheet.js'
+import { DiscoveryModeBanner, PlanChoiceResult } from '../components/PlanChoice.js'
 import { NeutralGroupMotif } from '../components/GroupArt.js'
 import { Deadline } from '../components/Deadline.js'
 import { AlertIcon, CheckIcon, ExternalLinkIcon, RefreshIcon } from '../components/Icons.js'
 import {
   TOKEN_SYMBOL,
+  classifyDiscoveryResult,
   formatTokenAmount,
   isConflictError,
   isUserRejection,
@@ -75,6 +77,15 @@ function describePhase(phase: RoundPhase): {
         message: 'The provider received the full amount.',
         detail:
           'Individual charges and any unused returns remain private inside each owner receipt.',
+        pending: false,
+      }
+    case 'recommended':
+      return {
+        label: 'Recommended',
+        tone: 'neutral',
+        message: 'A plan was recommended.',
+        detail:
+          'This poll only recommends a plan. No funds were locked, approved, or paid. Vote counts and non-selected alternatives are never disclosed.',
         pending: false,
       }
     case 'unsuccessful':
@@ -410,6 +421,10 @@ export function Status({ roundParam }: { roundParam: string }) {
   }
 
   const info = describePhase(status.phase)
+  const discoveryMenu = status.menu?.[0]
+  const isMenuRound = Boolean(discoveryMenu)
+  const isPollRound = Boolean(discoveryMenu && discoveryMenu.quoteExpiry !== 0)
+  const menuResult = isMenuRound ? classifyDiscoveryResult(status) : null
   const isTimed = Boolean(status.claimExpiry && status.claimExpiry > 0)
   const isClosureRecheck = status.state === 5 && status.stage === 1
   const payoutUnconfirmed = status.state === 4 || status.state === 6
@@ -428,25 +443,40 @@ export function Status({ roundParam }: { roundParam: string }) {
     wallet.account.toLowerCase() === status.organizer.toLowerCase()
   const cutoffPassed = status.chainTime >= BigInt(status.terms.cutoff)
   const canRetry =
-    isOrganizer && status.phase === 'unsuccessful' && !cutoffPassed && !payoutUnconfirmed
+    !isMenuRound &&
+    isOrganizer &&
+    status.phase === 'unsuccessful' &&
+    !cutoffPassed &&
+    !payoutUnconfirmed
   const showChangedDatesNote =
+    !isMenuRound &&
     (status.phase === 'unsuccessful' || status.phase === 'expired') &&
     cutoffPassed &&
     !payoutUnconfirmed
 
-  const invoiceOutcomeLabel =
-    status.phase === 'paid'
+  const invoiceOutcomeLabel = isPollRound
+    ? status.phase === 'recommended'
+      ? 'Recommended (poll only)'
+      : status.phase === 'expired'
+        ? 'Expired (no funds locked)'
+        : status.phase === 'unsuccessful'
+          ? 'No plan matched'
+          : info.label
+    : status.phase === 'paid'
       ? 'Paid'
       : status.phase === 'unsuccessful'
-        ? 'Unsuccessful'
+        ? isMenuRound
+          ? 'No plan matched'
+          : 'Unsuccessful'
         : status.phase === 'expired'
           ? 'Expired'
           : status.phase === 'unknown'
             ? 'Unconfirmed'
             : info.label
 
-  const returnSummary =
-    status.returns === 'closed'
+  const returnSummary = isPollRound
+    ? 'No funds collected or owed (poll only)'
+    : status.returns === 'closed'
       ? 'Returns confirmed and round closed'
       : status.returns === 'outstanding'
         ? status.phase === 'paid'
@@ -463,45 +493,63 @@ export function Status({ roundParam }: { roundParam: string }) {
   const activeDeadline =
     status.phase === 'collecting'
       ? status.terms.cutoff
-      : status.phase === 'covered' && status.claimExpiry
-        ? status.claimExpiry
-        : status.terms.deadline
+      : isPollRound && status.phase === 'recommended' && discoveryMenu
+        ? discoveryMenu.quoteExpiry
+        : status.phase === 'covered' && status.claimExpiry
+          ? status.claimExpiry
+          : status.terms.deadline
 
   return (
     <div className="ct-narrow">
       <header>
-        <h1 className="ct-page-title">Payment status</h1>
+        <h1 className="ct-page-title">
+          {isPollRound ? 'Plan poll result' : isMenuRound ? 'Ranked plan status' : 'Payment status'}
+        </h1>
         <p className="ct-lead">
-          Authoritative public state for this round. Individual limits, running totals, and gaps are
-          never published.
+          {isPollRound
+            ? 'Result-only recommendation for this poll. Vote counts, rejected alternatives, and individual limits are never published.'
+            : isMenuRound
+              ? 'Result-only public state for this ranked purchase. Vote counts, non-selected alternatives, and individual limits are never published.'
+              : 'Authoritative public state for this round. Individual limits, running totals, and gaps are never published.'}
         </p>
       </header>
+
+      {isMenuRound ? <DiscoveryModeBanner mode={isPollRound ? 'poll' : 'purchase'} /> : null}
 
       <div className="sr-only" role="status" aria-live="polite">
         {announcement}
       </div>
 
-      <InvoiceSheet
-        kicker={isTimed ? 'Round invoice · Timed coverage lock' : 'Round invoice · Smart Split'}
-        amount={formatTokenAmount(status.terms.price)}
-        unit={TOKEN_SYMBOL}
-        statusLabel={info.label}
-        statusTone={info.tone}
-        paid={status.phase === 'paid'}
-        recipient={status.terms.recipient}
-        assetAddress={status.terms.asset}
-        cutoff={status.terms.cutoff}
-        deadline={status.terms.deadline}
-        {...(isTimed && status.claimExpiry
-          ? {
-              claimExpiry: status.claimExpiry,
-              claimBeforeEmphasis: status.phase !== 'paid',
-              claimExpired:
-                status.phase === 'expired' || status.chainTime >= BigInt(status.claimExpiry),
-            }
-          : {})}
-        explorerBaseUrl={runtime.explorerBaseUrl}
-      />
+      {isMenuRound && discoveryMenu ? (
+        <PlanChoiceResult
+          menu={discoveryMenu}
+          result={menuResult ?? { kind: 'pending' }}
+          paid={status.phase === 'paid'}
+          explorerBaseUrl={runtime.explorerBaseUrl}
+        />
+      ) : (
+        <InvoiceSheet
+          kicker={isTimed ? 'Round invoice · Timed coverage lock' : 'Round invoice · Smart Split'}
+          amount={formatTokenAmount(status.terms.price)}
+          unit={TOKEN_SYMBOL}
+          statusLabel={info.label}
+          statusTone={info.tone}
+          paid={status.phase === 'paid'}
+          recipient={status.terms.recipient}
+          assetAddress={status.terms.asset}
+          cutoff={status.terms.cutoff}
+          deadline={status.terms.deadline}
+          {...(isTimed && status.claimExpiry
+            ? {
+                claimExpiry: status.claimExpiry,
+                claimBeforeEmphasis: status.phase !== 'paid',
+                claimExpired:
+                  status.phase === 'expired' || status.chainTime >= BigInt(status.claimExpiry),
+              }
+            : {})}
+          explorerBaseUrl={runtime.explorerBaseUrl}
+        />
+      )}
 
       <section className="ct-panel ct-stack--sm" aria-live="polite">
         <div className="ct-status-art">
@@ -532,7 +580,7 @@ export function Status({ roundParam }: { roundParam: string }) {
               <p className="ct-status-cell-value">{invoiceOutcomeLabel}</p>
             </div>
             <div
-              className={`ct-status-cell${status.returns === 'outstanding' ? ' ct-status-cell--attention' : status.returns === 'closed' ? ' ct-status-cell--positive' : ''}`}
+              className={`ct-status-cell${!isPollRound && status.returns === 'outstanding' ? ' ct-status-cell--attention' : !isPollRound && status.returns === 'closed' ? ' ct-status-cell--positive' : ''}`}
             >
               <p className="ct-status-cell-label">Return status</p>
               <p className="ct-status-cell-value">{returnSummary}</p>
@@ -725,15 +773,17 @@ export function Status({ roundParam }: { roundParam: string }) {
               Verify coverage
             </a>
           ) : null}
-          <a
-            className={`ct-btn ${isTimed ? 'ct-btn--secondary' : 'ct-btn--primary'}`}
-            href={`/r/${status.round}/receipt`}
-          >
-            Open private receipt
-          </a>
+          {!isPollRound ? (
+            <a
+              className={`ct-btn ${isTimed ? 'ct-btn--secondary' : 'ct-btn--primary'}`}
+              href={`/r/${status.round}/receipt`}
+            >
+              Open private receipt
+            </a>
+          ) : null}
           <button
             type="button"
-            className="ct-btn ct-btn--secondary"
+            className={`ct-btn ${isPollRound ? 'ct-btn--primary' : 'ct-btn--secondary'}`}
             onClick={() => {
               void load()
             }}

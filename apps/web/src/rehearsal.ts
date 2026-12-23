@@ -2,6 +2,7 @@
 import { createNetwork } from '@covertogether/protocol/network'
 import type { Address } from '@covertogether/protocol'
 import { getStatus } from '@covertogether/protocol/round'
+export { publishMenu, resumeDiscovery, responseCall } from '@covertogether/protocol/discovery'
 export { publishTimed, verifyCoverage, claim } from '@covertogether/protocol/coverage'
 export { publish, commit, advance, submitProof } from '@covertogether/protocol/round'
 export { expire, retry, recover } from '@covertogether/protocol/recovery'

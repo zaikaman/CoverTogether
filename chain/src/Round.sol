@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import {PaymentTypes, Terms, Phase, Purpose, Receipt, Outcome} from "./PaymentTypes.sol";
-import {SafetyNet} from "./SafetyNet.sol";
+import {Menu, PaymentTypes, Terms, Phase, Purpose, Receipt, Outcome} from "./PaymentTypes.sol";
+import {Discovery} from "./Discovery.sol";
 import {ZamaBscConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {FHE, ebool} from "@fhevm/solidity/lib/FHE.sol";
 
-contract Round is SafetyNet, ZamaBscConfig {
-    constructor(Terms memory t, address creator, bytes32 id, uint48 expiry) PaymentTypes(t, creator, id, expiry) {}
+contract Round is Discovery, ZamaBscConfig {
+    constructor(Terms memory t, address creator, bytes32 id, uint48 expiry, Menu memory m)
+        PaymentTypes(t, creator, id, expiry)
+    {
+        choices = m;
+    }
 
     function terms() external view returns (Terms memory) {
         return bill;
@@ -29,7 +33,7 @@ contract Round is SafetyNet, ZamaBscConfig {
     }
 
     function recover(uint8 i, uint64 revision) external transition {
-        require(i < 4);
+        require(i < 4 && choices.quoteExpiry == 0);
         recoverCredit(i, revision);
     }
 
@@ -53,6 +57,7 @@ contract Round is SafetyNet, ZamaBscConfig {
                 || (phase == Phase.Collecting && block.timestamp >= bill.cutoff && !canAdvance())
         );
         clearProof();
+        if (choices.quoteExpiry != 0) return finishPoll(Outcome.Expired);
         settle(Outcome.Expired);
     }
 
@@ -68,7 +73,16 @@ contract Round is SafetyNet, ZamaBscConfig {
             stage = 0;
             closure();
         } else {
-            ebool covered = computeLayer();
+            if (bill.policyVersion == 3) {
+                if (stage < 3) return candidate();
+                computeLayer(stage - 3);
+                if (++stage == 7) {
+                    stage = 0;
+                    pay();
+                }
+                return;
+            }
+            ebool covered = computeLayer(stage);
             if (++stage == 4) {
                 stage = 0;
                 phase = Phase.Verifying;
@@ -84,6 +98,16 @@ contract Round is SafetyNet, ZamaBscConfig {
             else if (block.timestamp >= bill.cutoff) settle(Outcome.Expired);
             else phase = Phase.Collecting;
         } else if (p == Purpose.Decision) {
+            if (bill.policyVersion == 3) {
+                selected = uint8(code);
+                if (choices.quoteExpiry != 0) {
+                    return finishPoll(code == 0 ? Outcome.Unsuccessful : Outcome.Recommended);
+                }
+                if (code != 0) {
+                    phase = Phase.Computing;
+                    return;
+                }
+            }
             if (code == 0) settle(Outcome.Unsuccessful);
             else if (claimExpiry == 0) pay();
             else phase = Phase.Covered;

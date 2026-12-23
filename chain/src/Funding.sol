@@ -17,23 +17,34 @@ abstract contract Funding is Receipts {
         external
         transition
     {
+        require(bill.policyVersion == 2);
+        uint8 i = authorize(proof, nonce, digest);
+        for (uint256 j; j < 2; j++) {
+            mark(inputs[j]);
+        }
+        accept(i, FHE.fromExternal(inputs[0], proof), FHE.fromExternal(inputs[1], proof));
+    }
+
+    function mark(externalEuint64 input) internal {
+        bytes32 h = externalEuint64.unwrap(input);
+        require(h != 0 && !used[h]);
+        used[h] = true;
+    }
+
+    function authorize(bytes calldata proof, uint256 nonce, bytes32 digest) internal returns (uint8 i) {
         require(phase == Phase.Collecting && block.timestamp < bill.cutoff && digest == termsHash);
-        uint8 i = 0;
+
         while (i < 4 && bill.owners[i] != msg.sender) i++;
         require(i < 4 && !nonces[msg.sender][nonce]);
         require(proof.length != 0);
-        for (uint256 j; j < 2; j++) {
-            bytes32 h = externalEuint64.unwrap(inputs[j]);
-            require(h != 0 && !used[h]);
-            used[h] = true;
-        }
+        if (choices.quoteExpiry != 0) require(submitted & uint8(1 << i) == 0);
         nonces[msg.sender][nonce] = true;
-        accept(i, FHE.fromExternal(inputs[0], proof), FHE.fromExternal(inputs[1], proof));
+
         submitted |= uint8(1 << i);
         changed = true;
     }
 
-    function accept(uint8 i, euint64 value, euint64 reserve) private {
+    function accept(uint8 i, euint64 value, euint64 reserve) internal returns (ebool exact) {
         Slot storage s = slots[i];
         euint64 zero = FHE.asEuint64(0);
         ebool eligible = FHE.and(FHE.not(s.accepted), FHE.eq(s.credit, 0));
@@ -44,7 +55,7 @@ abstract contract Funding is Receipts {
         FHE.allowTransient(pull, bill.asset);
         euint64 received = IConfidentialToken(bill.asset).confidentialTransferFrom(msg.sender, address(this), pull);
         require(FHE.isInitialized(received));
-        ebool exact = FHE.and(eligible, FHE.eq(received, pull));
+        exact = FHE.and(eligible, FHE.eq(received, pull));
         s.ordinary = FHE.select(exact, value, s.ordinary);
         s.reserve = FHE.select(exact, reserve, s.reserve);
         FHE.allowThis(s.ordinary);

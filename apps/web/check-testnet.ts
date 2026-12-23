@@ -6,10 +6,13 @@ import {
   FactoryAbi,
   CoreRoundAbi,
   RoundAbi,
+  DiscoveryFactoryAbi,
+  DiscoveryRoundAbi,
   TimedFactoryAbi,
   TimedRoundAbi,
 } from '../../packages/protocol/src/generated/abi.js'
 import {
+  validateDiscoveryManifest,
   validateCoreManifest,
   validateCoverageManifest,
   validateSafetyManifest,
@@ -41,15 +44,20 @@ export async function checkTestnet(config: ResolvedConfig) {
   if (env.VITE_FACTORY_ADDRESS) {
     const safety = env.VITE_RELEASE === 'safety-net-v2'
     const timed = env.VITE_RELEASE === 'coverage-v3'
-    const manifest = timed
-      ? validateCoverageManifest(
-          JSON.parse(readFileSync('../../deployments/97/coverage-v3.json', 'utf8')),
+    const discovery = env.VITE_RELEASE === 'discovery-v4'
+    const manifest = discovery
+      ? validateDiscoveryManifest(
+          JSON.parse(readFileSync('../../deployments/97/discovery-v4.json', 'utf8')),
         )
-      : safety
-        ? validateSafetyManifest(
-            JSON.parse(readFileSync('../../deployments/97/safety-net-v2.json', 'utf8')),
+      : timed
+        ? validateCoverageManifest(
+            JSON.parse(readFileSync('../../deployments/97/coverage-v3.json', 'utf8')),
           )
-        : validateCoreManifest(JSON.parse(readFileSync('../../deployments/97/core.json', 'utf8')))
+        : safety
+          ? validateSafetyManifest(
+              JSON.parse(readFileSync('../../deployments/97/safety-net-v2.json', 'utf8')),
+            )
+          : validateCoreManifest(JSON.parse(readFileSync('../../deployments/97/core.json', 'utf8')))
     const factory = getAddress(env.VITE_FACTORY_ADDRESS)
     if (
       factory !== getAddress(manifest.factory) ||
@@ -57,9 +65,11 @@ export async function checkTestnet(config: ResolvedConfig) {
         keccak256(
           toBytes(
             JSON.stringify(
-              timed
-                ? [TimedFactoryAbi, TimedRoundAbi]
-                : [FactoryAbi, safety ? RoundAbi : CoreRoundAbi],
+              discovery
+                ? [DiscoveryFactoryAbi, DiscoveryRoundAbi]
+                : timed
+                  ? [TimedFactoryAbi, TimedRoundAbi]
+                  : [FactoryAbi, safety ? RoundAbi : CoreRoundAbi],
             ),
           ),
         ) ||

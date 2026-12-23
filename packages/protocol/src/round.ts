@@ -1,5 +1,11 @@
 import { encodeFunctionData, type ContractFunctionReturnType, type Hex, zeroHash } from 'viem'
-import { FactoryAbi, CoreRoundAbi, RoundAbi, TimedRoundAbi } from './generated/abi.js'
+import {
+  DiscoveryRoundAbi,
+  FactoryAbi,
+  CoreRoundAbi,
+  RoundAbi,
+  TimedRoundAbi,
+} from './generated/abi.js'
 import { readSnapshot, validateAddress, type SnapshotReader } from './network.js'
 import { EXPECTED_TOKEN } from './preflight.js'
 import { NetworkError, type Address, type RoundPhase } from './types.js'
@@ -10,7 +16,10 @@ function conflict(): never {
   throw new NetworkError('conflict', 'Refresh the round before continuing.')
 }
 function valid(t: Terms) {
-  if ((t.policyVersion !== 1 && t.policyVersion !== 2) || t.asset.toLowerCase() !== EXPECTED_TOKEN)
+  if (
+    (t.policyVersion !== 1 && t.policyVersion !== 2 && t.policyVersion !== 3) ||
+    t.asset.toLowerCase() !== EXPECTED_TOKEN
+  )
     throw new NetworkError('policy_changed', 'Unsupported terms.')
   validateAddress(t.recipient)
   t.owners.forEach(validateAddress)
@@ -64,16 +73,31 @@ async function readAt(reader: SnapshotReader, round: Address, blockNumber: bigin
     'unknown',
     block.timestamp >= BigInt(claimExpiry) ? 'expired' : 'covered',
   ]
+  const menu =
+    terms.policyVersion === 3
+      ? await client.readContract({ ...base, abi: DiscoveryRoundAbi, functionName: 'menu' })
+      : undefined
   const phase =
-    outcome === 1
-      ? 'paid'
-      : outcome === 2
-        ? 'unsuccessful'
-        : outcome === 4
-          ? 'expired'
-          : phases[state]
-  if (!phase || proofVersion !== version || outcome > 4 || purpose > 4) conflict()
+    outcome === 5 && menu?.[0].quoteExpiry
+      ? block.timestamp >= BigInt(menu[0].quoteExpiry)
+        ? 'expired'
+        : 'recommended'
+      : outcome === 1
+        ? 'paid'
+        : outcome === 2
+          ? 'unsuccessful'
+          : outcome === 4
+            ? 'expired'
+            : phases[state]
+  if (
+    !phase ||
+    proofVersion !== version ||
+    (outcome > 4 && !(outcome === 5 && menu?.[0].quoteExpiry && state === 7)) ||
+    purpose > 4
+  )
+    conflict()
   return {
+    ...(menu ? { menu } : {}),
     factory,
     round,
     terms,
@@ -94,6 +118,7 @@ async function readAt(reader: SnapshotReader, round: Address, blockNumber: bigin
     deadlines: [
       BigInt(terms.cutoff),
       BigInt(terms.deadline),
+      ...(menu?.[0].quoteExpiry ? [BigInt(menu[0].quoteExpiry)] : []),
       ...(claimExpiry ? [BigInt(claimExpiry)] : []),
     ],
   }
@@ -111,27 +136,32 @@ export async function getStatus(reader: SnapshotReader, round: Address, timed = 
     },
     round,
     undefined,
-    timed
-      ? async (blockNumber, headTime) => {
-          const [id, digest, state, outcome, version] = await reader.client.readContract({
-            address: round,
-            abi: RoundAbi,
-            functionName: 'snapshot',
-            blockNumber,
-          })
-          if (
-            !details ||
-            id !== details.requestId ||
-            digest !== details.termsDigest ||
-            state !== details.state ||
-            outcome !== details.outcome ||
-            version !== details.version
-          )
-            conflict()
-          if (details.state === 8 && details.claimExpiry && headTime >= BigInt(details.claimExpiry))
-            details.phase = 'expired'
-        }
-      : undefined,
+    async (blockNumber, headTime) => {
+      if (!timed && !details?.menu) return
+      const [id, digest, state, outcome, version] = await reader.client.readContract({
+        address: round,
+        abi: RoundAbi,
+        functionName: 'snapshot',
+        blockNumber,
+      })
+      if (
+        !details ||
+        id !== details.requestId ||
+        digest !== details.termsDigest ||
+        state !== details.state ||
+        outcome !== details.outcome ||
+        version !== details.version
+      )
+        conflict()
+      if (
+        details.menu?.[0].quoteExpiry &&
+        details.outcome === 5 &&
+        headTime >= BigInt(details.menu[0].quoteExpiry)
+      )
+        details.phase = 'expired'
+      if (details.state === 8 && details.claimExpiry && headTime >= BigInt(details.claimExpiry))
+        details.phase = 'expired'
+    },
   )
   if (!details) conflict()
   return { ...details, ...snapshot }
@@ -141,14 +171,20 @@ export async function invite(reader: SnapshotReader, round: Address) {
   return '/r/' + round
 }
 // Return explicit chain-bound requests. Wallet submission is a separate user action.
-export async function publish(reader: SnapshotReader, t: Terms, salt: Hex): Promise<Call> {
+export async function validatePublication(reader: SnapshotReader, t: Terms, salt: Hex) {
   valid(t)
+
   if (
     (await reader.client.getChainId()) !== 97 ||
     salt === zeroHash ||
     (await reader.client.getBlock({ blockTag: 'latest' })).timestamp >= BigInt(t.cutoff)
   )
     conflict()
+}
+
+export async function publish(reader: SnapshotReader, t: Terms, salt: Hex): Promise<Call> {
+  if (t.policyVersion === 3) conflict()
+  await validatePublication(reader, t, salt)
   return {
     chainId: 97,
     to: reader.factory,
@@ -172,6 +208,7 @@ export async function commit(
     status.chainTime >= BigInt(status.terms.cutoff)
   )
     conflict()
+  if (status.menu) conflict()
   if ((status.terms.policyVersion === 1) !== (typeof input === 'string')) conflict()
   const data =
     typeof input === 'string'
