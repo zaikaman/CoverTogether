@@ -1,0 +1,40 @@
+{
+  "scenario": "circle",
+  "environment": "Local Forge FHE harness on chain 31337 with a fault-injecting token and synthetic accounts",
+  "live": false,
+  "cycles": [
+    {
+      "cycle": 1,
+      "outcome": "paid",
+      "departureAfterLock": true,
+      "returnInterrupted": true,
+      "formerMemberReceipt": "allowed",
+      "replacementReceipt": "denied",
+      "replacementDecryptionPermission": false,
+      "recoveryAfterNextRoundOpened": "closed, no remaining escrow balance"
+    },
+    {
+      "cycle": 2,
+      "replacementRequiredOptIn": true,
+      "outcome": "expired after missing confirmation",
+      "freshDepositReturned": true,
+      "additionalRecipientPayment": false,
+      "duplicateOpen": "reverted",
+      "factoryRetry": "reverted"
+    }
+  ],
+  "additionalChecks": {
+    "earlyShortfallRetryBeforeCutoff": "reverted",
+    "skippedCycleReopening": "reverted",
+    "preferenceAccess": "owner allowed, organizer and peer denied",
+    "pausedMember": "opening blocked until resumed",
+    "walletChange": "old credentials cleared and pending private result rejected",
+    "history": "duplicates and orphans discarded, direct lookup worked without logs"
+  },
+  "reproduce": [
+    "forge test --root chain --match-contract ^CircleTest$",
+    "npx vitest run packages/protocol/test/circle.test.ts",
+    "npm run build",
+    "npm run test:e2e -- circle.spec.ts"
+  ]
+}

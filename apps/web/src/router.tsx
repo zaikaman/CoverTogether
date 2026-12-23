@@ -8,6 +8,7 @@ import { Invite } from './routes/Invite.js'
 import { Status } from './routes/Status.js'
 import { Receipt } from './routes/Receipt.js'
 import { Sponsor } from './routes/Sponsor.js'
+import { Circle } from './routes/Circle.js'
 import { Replay } from './routes/Replay.js'
 import { Evidence } from './routes/Evidence.js'
 import { Live } from './routes/Live.js'
@@ -21,6 +22,7 @@ type MatchedRoute =
   | { kind: 'status'; title: string; round: string }
   | { kind: 'receipt'; title: string; round: string }
   | { kind: 'sponsor'; title: string; round: string }
+  | { kind: 'circle'; title: string; circle: string }
   | { kind: 'verify'; title: string; round: string }
   | { kind: 'replay'; title: string; runId?: string }
   | { kind: 'evidence'; title: string; runId?: string }
@@ -94,6 +96,15 @@ function matchRoute(pathname: string): MatchedRoute {
     }
   }
 
+  const circleMatch = /^\/circles\/([^/]+)$/.exec(path)
+  if (circleMatch?.[1]) {
+    return {
+      kind: 'circle',
+      title: 'Recurring Circle',
+      circle: safeDecode(circleMatch[1]),
+    }
+  }
+
   return { kind: 'not-found', title: 'Page not found' }
 }
 
@@ -137,6 +148,9 @@ export function AppRouter() {
       break
     case 'sponsor':
       content = <Sponsor roundParam={route.round} />
+      break
+    case 'circle':
+      content = <Circle circleParam={route.circle} />
       break
     case 'verify':
       content = <Verify roundParam={route.round} />

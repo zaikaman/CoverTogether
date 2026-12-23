@@ -2743,7 +2743,365 @@ textarea {
 @media (forced-colors: active) {
   .ct-sponsor-policy,
   .ct-waterfall-step,
-  .ct-sponsor-create-box {
+  .ct-sponsor-create-box,
+  .ct-circle-dateslip,
+  .ct-circle-calendar-leaf,
+  .ct-circle-rotation-item,
+  .ct-circle-subpanel,
+  .ct-circle-scope {
     border: 1px solid CanvasText;
+  }
+}
+
+/* Phase 10 — Recurring Circles (Fold hierarchy, date slip, rotation, future vs locked) */
+.ct-circle-head {
+  max-width: 48rem;
+}
+
+.ct-circle-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ct-space-2) var(--ct-space-4);
+}
+
+.ct-circle-id-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ct-space-3);
+  margin-top: var(--ct-space-2);
+}
+
+.ct-circle-primary-actions {
+  align-items: center;
+}
+
+.ct-circle-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--ct-space-3) var(--ct-space-6);
+}
+
+.ct-circle-history-head > div {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.ct-circle-outcome-cell {
+  display: grid;
+  justify-items: start;
+  gap: 0.2rem;
+}
+
+.ct-circle-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--ct-space-2) var(--ct-space-3);
+}
+
+.ct-circle-scope {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--ct-radius-pill);
+  border: 1px solid var(--ct-rule);
+  background: var(--ct-canvas);
+  color: var(--ct-muted);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.ct-circle-dateslip {
+  display: grid;
+  gap: var(--ct-space-4);
+  padding: clamp(18px, 3vw, 24px);
+  border-radius: var(--ct-radius-sheet);
+  border: 1px solid var(--ct-rule);
+  background: var(--ct-paper);
+  box-shadow: var(--ct-shadow-sheet);
+  min-width: 0;
+}
+
+.ct-circle-dateslip--empty {
+  box-shadow: none;
+  background: var(--ct-canvas);
+}
+
+.ct-circle-dateslip-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--ct-space-2);
+}
+
+.ct-circle-dateslip-body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-4);
+  min-width: 0;
+}
+
+.ct-circle-calendar-leaf {
+  flex: none;
+  width: 4.5rem;
+  border-radius: var(--ct-radius-input);
+  border: 1px solid var(--ct-rule);
+  overflow: hidden;
+  text-align: center;
+  background: var(--ct-canvas);
+}
+
+.ct-circle-calendar-month {
+  display: block;
+  padding: 0.28rem 0.25rem;
+  background: var(--ct-evergreen);
+  color: #faf9f5;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ct-circle-calendar-day {
+  display: block;
+  padding: 0.45rem 0.25rem 0.55rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ct-evergreen);
+}
+
+.ct-circle-dateslip-meta {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.ct-circle-dateslip-date {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+  color: var(--ct-evergreen);
+}
+
+.ct-circle-dateslip-amount {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--ct-evergreen);
+  overflow-wrap: anywhere;
+}
+
+.ct-circle-dateslip-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-3);
+  color: var(--ct-muted);
+}
+
+.ct-circle-dateslip-empty > svg {
+  flex: none;
+  margin-top: 0.2rem;
+}
+
+.ct-circle-rotation {
+  display: grid;
+  gap: var(--ct-space-3);
+  min-width: 0;
+}
+
+.ct-circle-rotation-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--ct-space-2);
+}
+
+.ct-circle-rotation-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--ct-space-2);
+}
+
+.ct-circle-rotation-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ct-space-3);
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--ct-radius-input);
+  border: 1px solid var(--ct-rule);
+  background: var(--ct-canvas);
+  min-width: 0;
+}
+
+.ct-circle-rotation-item--first {
+  border-color: #9ecfb6;
+  background: var(--ct-mint-soft);
+}
+
+.ct-circle-rotation-item--next {
+  border-style: dashed;
+  border-color: var(--ct-evergreen);
+}
+
+.ct-circle-rotation-owner {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.ct-circle-rotation-note {
+  font-size: 0.8125rem;
+  color: var(--ct-muted);
+}
+
+.ct-circle-you {
+  font-family: var(--ct-font-sans);
+  font-weight: 700;
+  color: var(--ct-evergreen);
+}
+
+.ct-circle-pref-display {
+  display: grid;
+  gap: 0.3rem;
+  padding: var(--ct-space-3) var(--ct-space-4);
+  border-radius: var(--ct-radius-input);
+  border: 1px solid var(--ct-rule);
+  background: var(--ct-canvas);
+}
+
+.ct-circle-pref-value {
+  margin: 0;
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  font-weight: 700;
+  color: var(--ct-evergreen);
+  overflow-wrap: anywhere;
+}
+
+.ct-circle-subpanel {
+  padding: clamp(14px, 3vw, 18px);
+  border-radius: var(--ct-radius-input);
+  border: 1px solid var(--ct-rule);
+  background: var(--ct-canvas);
+}
+
+.ct-circle-privacy-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-3);
+  padding: var(--ct-space-4) clamp(16px, 3vw, 24px);
+}
+
+.ct-circle-privacy-strip > svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--ct-evergreen);
+}
+
+.ct-circle-sub {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--ct-muted);
+  margin-top: 0.15rem;
+}
+
+.ct-circle-sub--warning {
+  color: var(--ct-warning);
+  font-weight: 600;
+}
+
+.ct-circle-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem var(--ct-space-3);
+}
+
+.ct-circle-lookup {
+  display: grid;
+  gap: var(--ct-space-2);
+}
+
+.ct-circle-lookup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ct-space-3);
+}
+
+.ct-circle-lookup-row .ct-input {
+  flex: 1 1 12rem;
+}
+
+@media (max-width: 640px) {
+  .ct-circle-dateslip-body {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .ct-circle-table thead {
+    display: none;
+  }
+
+  .ct-circle-table,
+  .ct-circle-table tbody,
+  .ct-circle-table tr,
+  .ct-circle-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .ct-circle-table tr {
+    padding: var(--ct-space-3) 0;
+    border-bottom: 1px solid var(--ct-rule);
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .ct-circle-table td {
+    border: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+    text-align: left;
+  }
+
+  .ct-circle-table td.num {
+    text-align: left;
+    white-space: normal;
+  }
+
+  .ct-circle-table td::before {
+    content: attr(data-label);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ct-muted);
+  }
+
+  .ct-circle-lookup-row > .ct-btn {
+    width: 100%;
+  }
+
+  .ct-circle-outcome-cell {
+    justify-items: end;
+    text-align: right;
+  }
+}
+
+@media (max-width: 380px) {
+  .ct-circle-dateslip-body {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

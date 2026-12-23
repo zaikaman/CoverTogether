@@ -10,6 +10,7 @@
     ".": "./src/types.ts",
     "./preflight": "./src/preflight.ts",
     "./recovery": "./src/recovery.ts",
+    "./circle": "./src/circle.ts",
     "./coverage": "./src/coverage.ts",
     "./sponsor": "./src/sponsor.ts",
     "./discovery": "./src/discovery.ts",

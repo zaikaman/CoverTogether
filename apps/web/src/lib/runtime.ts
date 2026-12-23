@@ -10,6 +10,8 @@ import { formatAmount } from '@covertogether/reference'
 import type { Address, Hash, RoundPhase } from '@covertogether/protocol'
 import { createNetwork, validateAddress } from '@covertogether/protocol/network'
 import { EXPECTED_TOKEN } from '@covertogether/protocol/preflight'
+import { CircleAbi, CircleFactoryAbi } from '@covertogether/protocol/abi'
+import { circleHistory, lookupCycle } from '@covertogether/protocol/circle'
 import {
   claim as protocolClaim,
   publishTimed as protocolPublishTimed,
@@ -116,6 +118,64 @@ export type SponsorStatusData = RoundStatusData & {
   ready: boolean
 }
 
+export type CircleMembership = 'absent' | 'invited' | 'active' | 'paused'
+
+export function parseCircleMembership(raw: number): CircleMembership {
+  if (raw === 1) return 'invited'
+  if (raw === 2) return 'active'
+  if (raw === 3) return 'paused'
+  return 'absent'
+}
+
+export function rotateCircleOwners(
+  owners: readonly [Address, Address, Address, Address],
+  cycle: bigint,
+): readonly [Address, Address, Address, Address] {
+  const shift = Number((((cycle > 0n ? cycle - 1n : 0n) % 4n) + 4n) % 4n)
+  return [
+    owners[shift % 4] ?? owners[0],
+    owners[(shift + 1) % 4] ?? owners[1],
+    owners[(shift + 2) % 4] ?? owners[2],
+    owners[(shift + 3) % 4] ?? owners[3],
+  ]
+}
+
+export type CircleCycleEntry = {
+  cycle: bigint
+  round: Address
+  phase?: RoundPhase | undefined
+  outcome?: number | undefined
+  price?: bigint | undefined
+  deadline?: number | undefined
+  cutoff?: number | undefined
+  owners?: readonly [Address, Address, Address, Address] | undefined
+  returns?: RoundStatusData['returns'] | undefined
+}
+
+export type CircleSnapshot = {
+  circle: Address
+  organizer: Address
+  template: Terms
+  lastCycle: bigint
+  lastDue: number
+  chainTime: bigint
+  observedBlock: bigint
+  observedBlockHash: Hash
+  memberStates: Readonly<Record<string, CircleMembership>>
+  currentCycle: CircleCycleEntry | null
+  currentRoundStatus: RoundStatusData | null
+}
+
+export type CircleHistoryPage = {
+  entries: CircleCycleEntry[]
+  nextToBlock: bigint | null
+}
+
+export type DecryptedCirclePreference = {
+  limit: bigint | null
+  hasPreference: boolean
+}
+
 export type DecryptedSponsorReceipt = {
   revision: bigint
   accepted: boolean
@@ -181,6 +241,23 @@ export type PaymentRuntime = {
     status: SponsorStatusData,
     revision: bigint,
   ) => Promise<Hash>
+  getCircle?: (circle: Address) => Promise<CircleSnapshot>
+  getCircleHistory?: (circle: Address, toBlock?: bigint) => Promise<CircleHistoryPage>
+  lookupCircleCycle?: (circle: Address, cycle: bigint) => Promise<CircleCycleEntry>
+  getCircleMembership?: (circle: Address, account: Address) => Promise<CircleMembership>
+  authorizeCirclePreference?: (
+    session: PrivateSession,
+    circle: Address,
+  ) => Promise<DecryptedCirclePreference>
+  setCirclePreference?: (session: PrivateSession, circle: Address, limit: bigint) => Promise<Hash>
+  joinCircle?: (circle: Address) => Promise<Hash>
+  pauseCircle?: (circle: Address, paused: boolean) => Promise<Hash>
+  leaveCircle?: (circle: Address) => Promise<Hash>
+  updateCircleFuture?: (circle: Address, next: Terms) => Promise<Hash>
+  openCircleCycle?: (
+    circle: Address,
+    cycle: bigint,
+  ) => Promise<{ cycle: bigint; round?: Address | undefined; txHash: Hash }>
   verifyCoverage: (round: Address, expected: CoverageTerms) => Promise<CoverageVerification>
   claimCoverage: (round: Address, expected: CoverageTerms, account: Address) => Promise<Hash>
   feePreview: (round: Address, amount: bigint) => Promise<FeeEstimate>
@@ -571,6 +648,199 @@ function createLiveRuntime(): PaymentRuntime {
       const client = (await getWalletClient(config)) as unknown as WalletClient
       return submitSponsorRecovery(session, client, call)
     },
+    getCircle: async (circle) => {
+      validateAddress(circle)
+      const reader = getReader()
+      const head = await reader.client.getBlock({ blockTag: 'latest' })
+      const blockNumber = head.number
+      const known = await reader.client.readContract({
+        address: reader.factory,
+        abi: CircleFactoryAbi,
+        functionName: 'isCircle',
+        args: [circle],
+        blockNumber,
+      })
+      if (!known) {
+        throw new Error('Unknown Circle on this deployment.')
+      }
+      const [organizer, rawTemplate, lastCycle, lastDue] = await Promise.all([
+        reader.client.readContract({
+          address: circle,
+          abi: CircleAbi,
+          functionName: 'organizer',
+          blockNumber,
+        }),
+        reader.client.readContract({
+          address: circle,
+          abi: CircleAbi,
+          functionName: 'template',
+          blockNumber,
+        }),
+        reader.client.readContract({
+          address: circle,
+          abi: CircleAbi,
+          functionName: 'lastCycle',
+          blockNumber,
+        }),
+        reader.client.readContract({
+          address: circle,
+          abi: CircleAbi,
+          functionName: 'lastDue',
+          blockNumber,
+        }),
+      ])
+      const owners: readonly [Address, Address, Address, Address] = [
+        rawTemplate.owners[0],
+        rawTemplate.owners[1],
+        rawTemplate.owners[2],
+        rawTemplate.owners[3],
+      ]
+      const states = await Promise.all(
+        owners.map((owner) =>
+          reader.client.readContract({
+            address: circle,
+            abi: CircleAbi,
+            functionName: 'membership',
+            args: [owner],
+            blockNumber,
+          }),
+        ),
+      )
+      const memberStates: Record<string, CircleMembership> = {}
+      owners.forEach((owner, index) => {
+        memberStates[owner.toLowerCase()] = parseCircleMembership(states[index] ?? 0)
+      })
+      let currentCycle: CircleCycleEntry | null = null
+      let currentRoundStatus: RoundStatusData | null = null
+      if (lastCycle > 0n) {
+        try {
+          const found = await lookupCycle(reader, circle, lastCycle)
+          const rawRound = await getStatus(reader, found.round, isTimedRelease())
+          currentRoundStatus = {
+            ...rawRound,
+            returns: normalizeReturns(rawRound.returns),
+          }
+          currentCycle = {
+            cycle: found.cycle,
+            round: found.round,
+            phase: currentRoundStatus.phase,
+            outcome: currentRoundStatus.outcome,
+            price: currentRoundStatus.terms.price,
+            deadline: currentRoundStatus.terms.deadline,
+            cutoff: currentRoundStatus.terms.cutoff,
+            owners: currentRoundStatus.terms.owners,
+            returns: currentRoundStatus.returns,
+          }
+        } catch {
+          currentCycle = null
+          currentRoundStatus = null
+        }
+      }
+      return {
+        circle,
+        organizer,
+        template: {
+          asset: rawTemplate.asset,
+          recipient: rawTemplate.recipient,
+          owners,
+          price: rawTemplate.price,
+          cutoff: rawTemplate.cutoff,
+          deadline: rawTemplate.deadline,
+          policyVersion: rawTemplate.policyVersion,
+        },
+        lastCycle,
+        lastDue,
+        chainTime: head.timestamp,
+        observedBlock: blockNumber,
+        observedBlockHash: head.hash,
+        memberStates,
+        currentCycle,
+        currentRoundStatus,
+      }
+    },
+    getCircleHistory: async (circle, toBlock) => {
+      const reader = getReader()
+      const page = await circleHistory(reader, circle, toBlock)
+      const entries = await Promise.all(
+        page.entries.map(async (entry): Promise<CircleCycleEntry> => {
+          try {
+            const raw = await getStatus(reader, entry.round, isTimedRelease())
+            return {
+              cycle: entry.cycle,
+              round: entry.round,
+              phase: raw.phase,
+              outcome: raw.outcome,
+              price: raw.terms.price,
+              deadline: raw.terms.deadline,
+              cutoff: raw.terms.cutoff,
+              owners: raw.terms.owners,
+              returns: normalizeReturns(raw.returns),
+            }
+          } catch {
+            return { cycle: entry.cycle, round: entry.round }
+          }
+        }),
+      )
+      return { entries, nextToBlock: page.nextToBlock }
+    },
+    lookupCircleCycle: async (circle, cycle) => {
+      const reader = getReader()
+      const found = await lookupCycle(reader, circle, cycle)
+      try {
+        const raw = await getStatus(reader, found.round, isTimedRelease())
+        return {
+          cycle: found.cycle,
+          round: found.round,
+          phase: raw.phase,
+          outcome: raw.outcome,
+          price: raw.terms.price,
+          deadline: raw.terms.deadline,
+          cutoff: raw.terms.cutoff,
+          owners: raw.terms.owners,
+          returns: normalizeReturns(raw.returns),
+        }
+      } catch {
+        return { cycle: found.cycle, round: found.round }
+      }
+    },
+    getCircleMembership: async (circle, account) => {
+      const reader = getReader()
+      const raw = await reader.client.readContract({
+        address: circle,
+        abi: CircleAbi,
+        functionName: 'membership',
+        args: [account],
+      })
+      return parseCircleMembership(raw)
+    },
+    authorizeCirclePreference: () =>
+      Promise.reject(
+        new Error('Live Circle preference reading is paused until a Circle release is deployed.'),
+      ),
+    setCirclePreference: () =>
+      Promise.reject(
+        new Error('Public browser funding and Circle writes are paused on this build.'),
+      ),
+    joinCircle: () =>
+      Promise.reject(
+        new Error('Public browser funding and Circle writes are paused on this build.'),
+      ),
+    pauseCircle: () =>
+      Promise.reject(
+        new Error('Public browser funding and Circle writes are paused on this build.'),
+      ),
+    leaveCircle: () =>
+      Promise.reject(
+        new Error('Public browser funding and Circle writes are paused on this build.'),
+      ),
+    updateCircleFuture: () =>
+      Promise.reject(
+        new Error('Public browser funding and Circle writes are paused on this build.'),
+      ),
+    openCircleCycle: () =>
+      Promise.reject(
+        new Error('Public browser funding and Circle writes are paused on this build.'),
+      ),
     verifyCoverage: async (round, expected) => {
       const reader = getReader()
       const result = await protocolVerifyCoverage(reader, round, expected)
@@ -788,6 +1058,17 @@ type TestBridge = Omit<
   fundSponsor?: PaymentRuntime['fundSponsor']
   authorizeSponsorReceipt?: PaymentRuntime['authorizeSponsorReceipt']
   recoverSponsor?: PaymentRuntime['recoverSponsor']
+  getCircle?: PaymentRuntime['getCircle']
+  getCircleHistory?: PaymentRuntime['getCircleHistory']
+  lookupCircleCycle?: PaymentRuntime['lookupCircleCycle']
+  getCircleMembership?: PaymentRuntime['getCircleMembership']
+  authorizeCirclePreference?: PaymentRuntime['authorizeCirclePreference']
+  setCirclePreference?: PaymentRuntime['setCirclePreference']
+  joinCircle?: PaymentRuntime['joinCircle']
+  pauseCircle?: PaymentRuntime['pauseCircle']
+  leaveCircle?: PaymentRuntime['leaveCircle']
+  updateCircleFuture?: PaymentRuntime['updateCircleFuture']
+  openCircleCycle?: PaymentRuntime['openCircleCycle']
   submitDiscoveryResponse?: PaymentRuntime['submitDiscoveryResponse']
   verifyCoverage?: PaymentRuntime['verifyCoverage']
   claimCoverage?: PaymentRuntime['claimCoverage']
@@ -857,6 +1138,56 @@ export function resolvePaymentRuntime(): PaymentRuntime {
           ? candidate.recoverSponsor(session, status, revision)
           : Promise.reject(new Error('Sponsor recovery is not configured in this fixture.')),
       ),
+    getCircle: (circle) =>
+      candidate.getCircle
+        ? candidate.getCircle(circle)
+        : Promise.reject(new Error('Circle reads are not configured in this fixture.')),
+    getCircleHistory: (circle, toBlock) =>
+      candidate.getCircleHistory
+        ? candidate.getCircleHistory(circle, toBlock)
+        : Promise.resolve({ entries: [], nextToBlock: null }),
+    lookupCircleCycle: (circle, cycle) =>
+      candidate.lookupCircleCycle
+        ? candidate.lookupCircleCycle(circle, cycle)
+        : Promise.reject(new Error('Cycle lookup is not configured in this fixture.')),
+    getCircleMembership: (circle, account) =>
+      candidate.getCircleMembership
+        ? candidate.getCircleMembership(circle, account)
+        : Promise.resolve('absent'),
+    authorizeCirclePreference: (session, circle) =>
+      runPrivate(session, () =>
+        candidate.authorizeCirclePreference
+          ? candidate.authorizeCirclePreference(session, circle)
+          : Promise.reject(new Error('Circle preferences are not configured in this fixture.')),
+      ),
+    setCirclePreference: (session, circle, limit) =>
+      runPrivate(session, () =>
+        candidate.setCirclePreference
+          ? candidate.setCirclePreference(session, circle, limit)
+          : Promise.reject(
+              new Error('Circle preference updates are not configured in this fixture.'),
+            ),
+      ),
+    joinCircle: (circle) =>
+      candidate.joinCircle
+        ? candidate.joinCircle(circle)
+        : Promise.reject(new Error('Joining a Circle is not configured in this fixture.')),
+    pauseCircle: (circle, paused) =>
+      candidate.pauseCircle
+        ? candidate.pauseCircle(circle, paused)
+        : Promise.reject(new Error('Pausing is not configured in this fixture.')),
+    leaveCircle: (circle) =>
+      candidate.leaveCircle
+        ? candidate.leaveCircle(circle)
+        : Promise.reject(new Error('Leaving is not configured in this fixture.')),
+    updateCircleFuture: (circle, next) =>
+      candidate.updateCircleFuture
+        ? candidate.updateCircleFuture(circle, next)
+        : Promise.reject(new Error('Future template edits are not configured in this fixture.')),
+    openCircleCycle: (circle, cycle) =>
+      candidate.openCircleCycle
+        ? candidate.openCircleCycle(circle, cycle)
+        : Promise.reject(new Error('Opening a cycle is not configured in this fixture.')),
     submitDiscoveryResponse: (session, status, response, nonce) =>
       runPrivate(session, () =>
         candidate.submitDiscoveryResponse

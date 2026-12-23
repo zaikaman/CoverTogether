@@ -228,15 +228,17 @@
 
 ### Tests first
 
-- [ ] T086 [P] [US8] Test cycle uniqueness, rotating remainder order, missed consent, roster permissions, late joins and unchanged past rights in `chain/test/Circle.t.sol`.
-- [ ] T087 [P] [US8] Test private future limits, pause, departure, history isolation and recovery across a wallet change in `tests/e2e/circle.spec.ts`.
+- [X] T086 [P] [US8] Test cycle uniqueness, rotating remainder order, missed consent, roster permissions, late joins and unchanged past rights in `chain/test/Circle.t.sol`.
+- [X] T087 [P] [US8] Test private future limits, pause, departure, history isolation and recovery across a wallet change in `tests/e2e/circle.spec.ts`.
 
 ### Implementation
 
-- [ ] T088 [US8] Implement Circle creation, organizer-only future templates, encrypted owner preferences, pause, leave and one independent round per cycle in `chain/src/Circle.sol` and `chain/src/Factory.sol`. Never give preferences spending authority.
-- [ ] T089 [US8] Regenerate bindings and build `packages/protocol/src/circle.ts` with bounded, deduplicated public event reads, orphan handling and direct round lookup when history fails.
-- [ ] T090 [US8] Add the Circle route in `apps/web/src/router.tsx` and `apps/web/src/routes/Circle.tsx` with current invoice, next due date, prior outcomes, personal receipts, editable future settings and explicit fresh confirmation.
-- [ ] T091 [US8] Run T086–T087 and the two-cycle demonstration with missed consent and a roster change. Capture redacted access, retry and recovery results in `evidence/circle.json`.
+- [X] T088 [US8] Implement Circle creation, organizer-only future templates, encrypted owner preferences, pause, leave and one independent round per cycle in `chain/src/Circle.sol` and `chain/src/Factory.sol`. Never give preferences spending authority.
+- [X] T089 [US8] Regenerate bindings and build `packages/protocol/src/circle.ts` with bounded, deduplicated public event reads, orphan handling and direct round lookup when history fails.
+- [X] T090 [US8] Add the Circle route in `apps/web/src/router.tsx` and `apps/web/src/routes/Circle.tsx` with current invoice, next due date, prior outcomes, personal receipts, editable future settings and explicit fresh confirmation.
+- [X] T091 [US8] Run T086–T087 and the two-cycle demonstration with missed consent and a roster change. Capture redacted access, retry and recovery results in `evidence/circle.json`.
+
+**Phase 10 verification** — T086–T091 are complete locally. `CircleLedger.tsx` (`CircleDateSlip`, `CircleRotationStrip`, `CirclePreferenceCard`, `CircleHistoryTable`) and `Circle.tsx` (`/circles/:id`) wire the generated `CircleAbi` / `CircleFactoryAbi` bindings and `@covertogether/protocol/circle` (`lookupCycle`, `circleHistory`) into the existing CoverTogether design language, separating locked current cycle terms from future-cycle preferences, enforcing identity-keyed synchronous masking on wallet/network changes, supporting direct cycle lookup when event logs fail, and requiring explicit confirmation for future preference, template, leave, and cycle-opening actions. See [local two-cycle results](../../evidence/circle.json). Full local checks (`format:check`, `lint`, `typecheck`, `abi:check`, `build`), Taste responsive review across 1440/768/390/320 px (0 overflow), and `tests/e2e/circle.spec.ts` (24/24 passed desktop & 320 px mobile, 0 axe WCAG 2.2 AA violations, including Forge `CircleTest` and 200% text zoom) pass. No Circle deployment or live funding; public funding stays disabled (`LIVE_FUNDING_ENABLED = false`). Use the Circle address as the ID, the template deadline as the due date and the next template only when its deadline exceeds `lastDue`. Cycle numbers start at one.
 
 ## Phase 11 — US9 · Accept group payments at checkout (P3 stretch)
 

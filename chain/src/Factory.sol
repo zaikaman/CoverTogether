@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
+import {Circle} from "./Circle.sol";
 import {Round} from "./Round.sol";
 import {Terms, Menu, MAX_FIELD, Outcome} from "./PaymentTypes.sol";
 import {IConfidentialToken} from "./interfaces/IConfidentialToken.sol";
@@ -39,6 +40,24 @@ contract Factory {
         );
         require(asset.decimals() == 6);
         token = asset;
+    }
+
+    mapping(address => bool) public isCircle;
+    mapping(bytes32 => address) public circleOf;
+    event CircleCreated(address indexed circle, address indexed organizer);
+
+    function createCircle(Terms calldata initial) external returns (Circle circle) {
+        require(initial.asset == address(token));
+        circle = new Circle(msg.sender, initial);
+        isCircle[address(circle)] = true;
+        emit CircleCreated(address(circle), msg.sender);
+    }
+
+    function publishCycle(Terms calldata t, uint64 cycle) external returns (Round round) {
+        require(isCircle[msg.sender]);
+        Menu memory empty;
+        round = create(t, bytes32(uint256(cycle)), 0, empty, address(0), 0);
+        circleOf[round.requestId()] = msg.sender;
     }
 
     function publish(Terms calldata t, bytes32 salt) external returns (Round round) {
@@ -90,6 +109,7 @@ contract Factory {
     }
 
     function retry(bytes32 requestId, bytes32 salt) external returns (Round round) {
+        require(circleOf[requestId] == address(0));
         Round prior = attempts[requestId];
         require(address(prior) != address(0) && prior.organizer() == msg.sender);
         require(address(replacement[requestId]) == address(0));
@@ -116,13 +136,14 @@ contract Factory {
         require(salt != 0 && !salts[msg.sender][salt]);
         salts[msg.sender][salt] = true;
         bytes32 id = keccak256(abi.encode(block.chainid, address(this), msg.sender, salt, t, expiry, m, sponsor, mask));
-        round = deployer.deploy(t, msg.sender, id, expiry, m, sponsor, mask);
+        address creator = isCircle[msg.sender] ? Circle(msg.sender).organizer() : msg.sender;
+        round = deployer.deploy(t, creator, id, expiry, m, sponsor, mask);
         for (uint256 i; i < 3; i++) {
             require(m.payees[i] != address(round));
         }
         require(t.recipient != address(round) && sponsor != address(round));
         isRound[address(round)] = true;
         attempts[id] = round;
-        emit Published(id, address(round), msg.sender, round.termsHash());
+        emit Published(id, address(round), creator, round.termsHash());
     }
 }

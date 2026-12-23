@@ -80,6 +80,32 @@ export async function readSnapshot(
   confirmHead?: (block: bigint, timestamp: bigint) => Promise<void>,
 ): Promise<PublicRound> {
   validateAddress(round)
+  return readAtHead(
+    reader,
+    async (block, timestamp) => {
+      const result = await reader.readRound(round, block)
+      if (
+        result.chainTime !== timestamp ||
+        result.round.toLowerCase() !== round.toLowerCase() ||
+        result.factory.toLowerCase() !== reader.factory.toLowerCase()
+      )
+        throw new NetworkError(
+          'inconsistent_snapshot',
+          'Snapshot identity does not match the configured deployment.',
+        )
+      return result
+    },
+    signal,
+    confirmHead,
+  )
+}
+
+export async function readAtHead<T extends object>(
+  reader: SnapshotReader,
+  read: (block: bigint, timestamp: bigint) => Promise<T>,
+  signal?: AbortSignal,
+  confirmHead?: (block: bigint, timestamp: bigint) => Promise<void>,
+) {
   const budgetMs = Math.min(reader.readBudgetMs, 10000)
   const maxAge = Math.min(reader.maxAgeMs, 30000)
   if (!(budgetMs > 0 && maxAge >= 0))
@@ -115,7 +141,7 @@ export async function readSnapshot(
         )
       const before = await reader.client.getBlock({ blockTag: 'latest' })
       check()
-      const result = await reader.readRound(round, before.number)
+      const result = await read(before.number, before.timestamp)
       check()
       const canonical = await reader.client.getBlock({ blockNumber: before.number })
       check()
@@ -143,21 +169,7 @@ export async function readSnapshot(
           'stale_snapshot',
           'The chain snapshot is stale or no longer canonical.',
         )
-      if (
-        result.chainTime !== before.timestamp ||
-        result.round.toLowerCase() !== round.toLowerCase() ||
-        result.factory.toLowerCase() !== reader.factory.toLowerCase()
-      )
-        throw new NetworkError(
-          'inconsistent_snapshot',
-          'Snapshot identity does not match the configured deployment.',
-        )
-      return {
-        ...result,
-        phase: result.phase,
-        observedBlock: before.number,
-        observedBlockHash: before.hash,
-      }
+      return { ...result, observedBlock: before.number, observedBlockHash: before.hash }
     })()
     return await Promise.race([operation, stop])
   } catch (error) {
