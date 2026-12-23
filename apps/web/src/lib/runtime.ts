@@ -21,9 +21,13 @@ import {
   publishMenu as protocolPublishMenu,
   type Response as DiscoveryResponse,
 } from '@covertogether/protocol/discovery'
+import {
+  publishSponsored as protocolPublishSponsored,
+  sponsorStatus as protocolSponsorStatus,
+} from '@covertogether/protocol/sponsor'
 import { advance, getStatus, type Terms } from '@covertogether/protocol/round'
 import { reconcile } from '@covertogether/protocol/recovery'
-import { formatEther, getAddress, type WalletClient } from 'viem'
+import { formatEther, getAddress, zeroAddress, type WalletClient } from 'viem'
 import {
   closePrivateSession,
   invalidateWalletSession,
@@ -106,6 +110,31 @@ export type DecryptedReceipt = {
   txHash?: Hash
 }
 
+export type SponsorStatusData = RoundStatusData & {
+  sponsor: Address
+  eligiblePlans: number
+  ready: boolean
+}
+
+export type DecryptedSponsorReceipt = {
+  revision: bigint
+  accepted: boolean
+  deposited: bigint
+  used: bigint
+  returned: bigint
+  outstanding: bigint
+  returnState: DecryptedReceipt['returnState']
+  txHash?: Hash
+}
+
+export function sponsorThreshold(price: bigint): bigint {
+  return (7n * price + 9n) / 10n
+}
+
+export function isPlanSponsorEligible(eligiblePlans: number, index: number): boolean {
+  return (eligiblePlans & (1 << index)) !== 0
+}
+
 export type FeeEstimate = { gas: bigint; gasPrice: bigint; fee: bigint }
 
 export type PublishResult = { round: Address; requestId: Hash; txHash: Hash }
@@ -130,6 +159,28 @@ export type PaymentRuntime = {
     terms: Omit<Terms, 'price' | 'recipient' | 'policyVersion'>,
     menu: DiscoveryMenu,
   ) => Promise<PublishResult>
+  publishSponsored?: (
+    terms: Terms,
+    sponsor: Address,
+    eligiblePlans: number,
+    menu?: DiscoveryMenu,
+  ) => Promise<PublishResult>
+  getSponsorStatus?: (round: Address) => Promise<SponsorStatusData | null>
+  fundSponsor?: (
+    session: PrivateSession,
+    status: SponsorStatusData,
+    cap: bigint,
+    nonce: bigint,
+  ) => Promise<Hash>
+  authorizeSponsorReceipt?: (
+    session: PrivateSession,
+    round: Address,
+  ) => Promise<DecryptedSponsorReceipt>
+  recoverSponsor?: (
+    session: PrivateSession,
+    status: SponsorStatusData,
+    revision: bigint,
+  ) => Promise<Hash>
   verifyCoverage: (round: Address, expected: CoverageTerms) => Promise<CoverageVerification>
   claimCoverage: (round: Address, expected: CoverageTerms, account: Address) => Promise<Hash>
   feePreview: (round: Address, amount: bigint) => Promise<FeeEstimate>
@@ -220,6 +271,7 @@ export function isPermissionDenied(error: unknown): boolean {
     msg.includes('unauthorized') ||
     msg.includes('access denied') ||
     msg.includes('no owner receipt') ||
+    msg.includes('no sponsor receipt') ||
     msg.includes('not allowed') ||
     msg.includes('permission')
   )
@@ -310,6 +362,7 @@ function createLiveRuntime(): PaymentRuntime {
   }
 
   const isTimedRelease = () => import.meta.env.VITE_RELEASE === 'coverage-v3'
+  const isSponsorRelease = () => import.meta.env.VITE_RELEASE === 'sponsor-v5'
 
   const normalizeReturns = (value: string): RoundStatusData['returns'] =>
     value === 'closed' ? 'closed' : value === 'outstanding' ? 'outstanding' : 'pending'
@@ -423,6 +476,100 @@ function createLiveRuntime(): PaymentRuntime {
       const salt: Hash = `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
       await protocolPublishMenu(reader, terms, menu, salt)
       throw new Error('Ranked menu publishing requires an enabled funding release.')
+    },
+    publishSponsored: async (terms, sponsor, eligiblePlans, menu) => {
+      if (!isLiveFundingEnabled()) {
+        throw new Error('Public browser funding is paused on this build.')
+      }
+      const reader = getReader()
+      const bytes = new Uint8Array(32)
+      crypto.getRandomValues(bytes)
+      const salt: Hash = `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
+      await protocolPublishSponsored(reader, terms, salt, sponsor, eligiblePlans, menu)
+      throw new Error('Sponsored publishing requires an enabled funding release.')
+    },
+    getSponsorStatus: async (round) => {
+      if (!isSponsorRelease()) return null
+      const reader = getReader()
+      const raw = await protocolSponsorStatus(reader, round)
+      if (raw.sponsor === zeroAddress) return null
+      return {
+        ...raw,
+        returns: normalizeReturns(raw.returns),
+      }
+    },
+    fundSponsor: async (session, status, cap, nonce) => {
+      if (!isLiveFundingEnabled()) {
+        throw new Error('Public browser funding is paused on this build.')
+      }
+      const config = await getConfig()
+      const { getWalletClient } = await import('wagmi/actions')
+      const { encryptedSponsorFunding, submitSponsorCall } = await import('../wallet/actions.js')
+      await watchWallet(session, config)
+      const client = (await getWalletClient(config)) as unknown as WalletClient
+      const reader = getReader()
+      const context = {
+        reader,
+        version: status.version,
+        digest: status.termsDigest,
+        check: () =>
+          Promise.resolve({
+            fundingReady: isLiveFundingEnabled(),
+            recoveryAvailable: true as const,
+            reasons: [],
+          }),
+      }
+      const call = await encryptedSponsorFunding(session, context, cap, nonce)
+      return submitSponsorCall(session, client, call, context)
+    },
+    authorizeSponsorReceipt: async (session, round) => {
+      const config = await getConfig()
+      const { getWalletClient } = await import('wagmi/actions')
+      const { authorizeSponsorReceipt: readSponsorReceipt } = await import('../wallet/actions.js')
+      await watchWallet(session, config)
+      const client = (await getWalletClient(config)) as unknown as WalletClient
+      const reader = getReader()
+      const rawStatus = await protocolSponsorStatus(reader, round)
+      const status: SponsorStatusData = {
+        ...rawStatus,
+        returns: normalizeReturns(rawStatus.returns),
+      }
+      const result = await readSponsorReceipt(session, reader, client)
+      const toBigIntValue = (v: unknown): bigint => {
+        if (typeof v === 'bigint') return v
+        if (typeof v === 'number' || typeof v === 'string') return BigInt(v)
+        throw new Error('Incomplete sponsor receipt field.')
+      }
+      const deposited = toBigIntValue(result.deposited)
+      const used = toBigIntValue(result.used)
+      const returned = toBigIntValue(result.returned)
+      const outstanding = toBigIntValue(result.outstanding)
+      const accepted = Boolean(result.accepted)
+      return {
+        revision: result.revision,
+        deposited,
+        used,
+        returned,
+        outstanding,
+        accepted,
+        returnState: classifyReceiptReturnState(status, {
+          deposited,
+          charged: used,
+          returned,
+          outstanding,
+          accepted,
+        }),
+      }
+    },
+    recoverSponsor: async (session, status, revision) => {
+      const config = await getConfig()
+      const { getWalletClient } = await import('wagmi/actions')
+      const { prepareSponsorRecover, submitSponsorRecovery } = await import('../wallet/actions.js')
+      await watchWallet(session, config)
+      const reader = getReader()
+      const call = await prepareSponsorRecover(session, reader, status, revision)
+      const client = (await getWalletClient(config)) as unknown as WalletClient
+      return submitSponsorRecovery(session, client, call)
     },
     verifyCoverage: async (round, expected) => {
       const reader = getReader()
@@ -622,6 +769,11 @@ type TestBridge = Omit<
   | 'claimCoverage'
   | 'publishTimed'
   | 'publishMenu'
+  | 'publishSponsored'
+  | 'getSponsorStatus'
+  | 'fundSponsor'
+  | 'authorizeSponsorReceipt'
+  | 'recoverSponsor'
   | 'submitDiscoveryResponse'
 > & {
   label: string
@@ -631,6 +783,11 @@ type TestBridge = Omit<
   retryRound?: PaymentRuntime['retryRound']
   publishTimed?: PaymentRuntime['publishTimed']
   publishMenu?: PaymentRuntime['publishMenu']
+  publishSponsored?: PaymentRuntime['publishSponsored']
+  getSponsorStatus?: PaymentRuntime['getSponsorStatus']
+  fundSponsor?: PaymentRuntime['fundSponsor']
+  authorizeSponsorReceipt?: PaymentRuntime['authorizeSponsorReceipt']
+  recoverSponsor?: PaymentRuntime['recoverSponsor']
   submitDiscoveryResponse?: PaymentRuntime['submitDiscoveryResponse']
   verifyCoverage?: PaymentRuntime['verifyCoverage']
   claimCoverage?: PaymentRuntime['claimCoverage']
@@ -676,6 +833,30 @@ export function resolvePaymentRuntime(): PaymentRuntime {
       candidate.publishMenu
         ? candidate.publishMenu(terms, menu)
         : Promise.reject(new Error('Ranked menu publish is not configured in this fixture.')),
+    publishSponsored: (terms, sponsor, eligiblePlans, menu) =>
+      candidate.publishSponsored
+        ? candidate.publishSponsored(terms, sponsor, eligiblePlans, menu)
+        : Promise.reject(new Error('Sponsored publish is not configured in this fixture.')),
+    getSponsorStatus: (round) =>
+      candidate.getSponsorStatus ? candidate.getSponsorStatus(round) : Promise.resolve(null),
+    fundSponsor: (session, status, cap, nonce) =>
+      runPrivate(session, () =>
+        candidate.fundSponsor
+          ? candidate.fundSponsor(session, status, cap, nonce)
+          : Promise.reject(new Error('Sponsor funding is not configured in this fixture.')),
+      ),
+    authorizeSponsorReceipt: (session, round) =>
+      runPrivate(session, () =>
+        candidate.authorizeSponsorReceipt
+          ? candidate.authorizeSponsorReceipt(session, round)
+          : Promise.reject(new Error('Sponsor receipt is not configured in this fixture.')),
+      ),
+    recoverSponsor: (session, status, revision) =>
+      runPrivate(session, () =>
+        candidate.recoverSponsor
+          ? candidate.recoverSponsor(session, status, revision)
+          : Promise.reject(new Error('Sponsor recovery is not configured in this fixture.')),
+      ),
     submitDiscoveryResponse: (session, status, response, nonce) =>
       runPrivate(session, () =>
         candidate.submitDiscoveryResponse

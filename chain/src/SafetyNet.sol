@@ -35,6 +35,11 @@ abstract contract SafetyNet is Settlement {
             }
             if (pass == 1) {
                 gap = FHE.sub(FHE.asEuint64(price()), target);
+                if (sponsor != address(0)) {
+                    provisional[4] = FHE.min(gap, matchCap(price(), target, selected == 0 ? 0 : selected - 1));
+                    FHE.allowThis(provisional[4]);
+                    gap = FHE.sub(gap, provisional[4]);
+                }
                 FHE.allowThis(gap);
             } else {
                 covered = FHE.eq(target, gap);

@@ -13,8 +13,16 @@ import {
   DiscoveryRoundAbi,
   CoreRoundAbi,
   RoundAbi,
+  SponsorRoundAbi,
   IConfidentialTokenAbi,
 } from '@covertogether/protocol/abi'
+import {
+  fundSponsor as protocolFundSponsor,
+  recoverSponsor as protocolRecoverSponsor,
+  sponsorInput,
+  sponsorReceipt as protocolSponsorReceipt,
+  sponsorStatus as protocolSponsorStatus,
+} from '@covertogether/protocol/sponsor'
 import { commit, getStatus, type Call } from '@covertogether/protocol/round'
 import { expire, reconcile, recover, retry } from '@covertogether/protocol/recovery'
 import type { SnapshotReader } from '@covertogether/protocol/network'
@@ -212,7 +220,79 @@ async function checkWallet(session: PrivateSession, wallet: WalletClient) {
   if (chain !== 97 || accounts[0]?.toLowerCase() !== session.identity.account)
     throw Error('Wallet changed.')
 }
-// Explicit confirmation only. No automatic retry after a rejected or uncertain write.
+export async function encryptedSponsorFunding(
+  session: PrivateSession,
+  context: FundingContext,
+  cap: bigint,
+  nonce: bigint,
+) {
+  assertCurrentSession(session)
+  const [validatedCap] = sponsorInput(cap)
+  if (!(await runPrivate(session, context.check)).fundingReady) throw Error('Funding unavailable.')
+  const status = await runPrivate(session, () =>
+    protocolSponsorStatus(context.reader, getAddress(session.identity.round)),
+  )
+  if (
+    status.sponsor.toLowerCase() !== session.identity.account ||
+    status.version !== context.version ||
+    status.termsDigest !== context.digest ||
+    status.phase !== 'collecting' ||
+    status.ready ||
+    status.chainTime >= BigInt(status.terms.cutoff)
+  )
+    throw Error('Refresh the sponsor terms.')
+  const { encryptedValues, inputProof } = await encryptAmount(session, validatedCap)
+  const [encryptedCap] = encryptedValues
+  if (!encryptedCap || encryptedValues.length !== 1) throw Error('Encryption unavailable.')
+  return runPrivate(session, () =>
+    protocolFundSponsor(
+      context.reader,
+      status,
+      getAddress(session.identity.account),
+      encryptedCap,
+      inputProof,
+      nonce,
+    ),
+  )
+}
+
+export async function prepareSponsorRecover(
+  session: PrivateSession,
+  reader: SnapshotReader,
+  reviewed: Awaited<ReturnType<typeof protocolSponsorStatus>>,
+  revision: bigint,
+): Promise<Call> {
+  assertCurrentSession(session)
+  if (reviewed.sponsor.toLowerCase() !== session.identity.account) {
+    throw Error('Connected wallet does not match the designated sponsor.')
+  }
+  return runPrivate(session, () =>
+    protocolRecoverSponsor(reader, reviewed, getAddress(session.identity.account), revision),
+  )
+}
+
+export async function submitSponsorRecovery(
+  session: PrivateSession,
+  wallet: WalletClient,
+  call: Call,
+) {
+  assertCurrentSession(session)
+  if (call.to.toLowerCase() !== session.identity.round) throw Error('Unexpected destination.')
+  const decoded = decodeFunctionData({ abi: SponsorRoundAbi, data: call.data })
+  if (decoded.functionName !== 'recover' || decoded.args[0] !== 4) {
+    throw Error('Unexpected sponsor recovery action.')
+  }
+  await checkWallet(session, wallet)
+  return runPrivate(session, () =>
+    wallet.sendTransaction({
+      account: session.identity.account,
+      chain: bscTestnet,
+      to: call.to,
+      data: call.data,
+    }),
+  )
+}
+
 export async function submit(
   session: PrivateSession,
   wallet: WalletClient,
@@ -253,6 +333,129 @@ export async function submit(
       data,
     }),
   )
+}
+
+export async function submitSponsorCall(
+  session: PrivateSession,
+  wallet: WalletClient,
+  call: Call,
+  context: FundingContext,
+) {
+  assertCurrentSession(session)
+  const { to, data } = call
+  if (to.toLowerCase() === EXPECTED_TOKEN) {
+    const decoded = decodeFunctionData({ abi: IConfidentialTokenAbi, data })
+    if (
+      decoded.functionName !== 'setOperator' ||
+      decoded.args[0].toLowerCase() !== session.identity.round
+    )
+      throw Error('Unexpected operator.')
+    const until = decoded.args[1]
+    if (until !== 0) {
+      if (!(await runPrivate(session, context.check)).fundingReady)
+        throw Error('Funding unavailable.')
+      const status = await runPrivate(session, () =>
+        protocolSponsorStatus(context.reader, getAddress(session.identity.round)),
+      )
+      if (
+        status.sponsor.toLowerCase() !== session.identity.account ||
+        status.version !== context.version ||
+        status.termsDigest !== context.digest ||
+        status.phase !== 'collecting' ||
+        status.ready ||
+        !Number.isSafeInteger(until) ||
+        until <= Number(status.chainTime) ||
+        until > Math.min(status.terms.cutoff, Number(status.chainTime) + 300)
+      )
+        throw Error('Refresh the sponsor terms.')
+    }
+  } else if (to.toLowerCase() === session.identity.round) {
+    const status = await runPrivate(session, () =>
+      protocolSponsorStatus(context.reader, getAddress(session.identity.round)),
+    )
+    const decoded = decodeFunctionData({ abi: SponsorRoundAbi, data })
+    if (
+      status.sponsor.toLowerCase() !== session.identity.account ||
+      status.version !== context.version ||
+      status.termsDigest !== context.digest ||
+      decoded.functionName !== 'fundSponsor' ||
+      decoded.args[3] !== context.digest
+    )
+      throw Error('Refresh the sponsor terms.')
+  } else throw Error('Unexpected destination.')
+  await checkWallet(session, wallet)
+  return runPrivate(session, () =>
+    wallet.sendTransaction({
+      account: session.identity.account,
+      chain: bscTestnet,
+      to,
+      data,
+    }),
+  )
+}
+
+export async function authorizeSponsorReceipt(
+  session: PrivateSession,
+  reader: SnapshotReader,
+  wallet: WalletClient,
+) {
+  return runPrivate(session, async () => {
+    const round = getAddress(session.identity.round)
+    const status = await protocolSponsorStatus(reader, round)
+    if (status.sponsor.toLowerCase() !== session.identity.account) {
+      throw Error('No sponsor receipt.')
+    }
+    const handles = await protocolSponsorReceipt(
+      reader,
+      status,
+      getAddress(session.identity.account),
+    )
+    const [relayer, { ZamaSDK, MemoryStorage }, { createConfig }, { bscTestnet: chain }] =
+      await Promise.all([
+        loadZamaTransport(session),
+        import('@zama-fhe/sdk'),
+        import('@zama-fhe/sdk/viem'),
+        import('@zama-fhe/sdk/chains'),
+      ])
+    await checkWallet(session, wallet)
+    assertCurrentSession(session)
+    const storage = new MemoryStorage()
+    const sdk = new ZamaSDK(
+      createConfig({
+        publicClient: reader.client,
+        walletClient: wallet,
+        chains: [chain],
+        relayers: { 97: relayer },
+        storage,
+        permitStorage: storage,
+      }),
+    )
+    const dispose = () => {
+      sdk.dispose()
+    }
+    session.cleanup.add(dispose)
+    try {
+      await runPrivate(session, () => sdk.permits.grantPermit([round]))
+      const { deposited, used, returned, outstanding, accepted, revision } = handles
+      const fields = [deposited, used, returned, outstanding, accepted]
+      const values = await runPrivate(session, () =>
+        sdk.decryption.decryptValues(
+          fields.map((encryptedValue) => ({ contractAddress: round, encryptedValue })),
+        ),
+      )
+      if (fields.some((h) => values[h] === undefined)) throw Error('Incomplete receipt.')
+      return {
+        revision,
+        deposited: values[deposited],
+        used: values[used],
+        returned: values[returned],
+        outstanding: values[outstanding],
+        accepted: values[accepted],
+      }
+    } finally {
+      if (session.cleanup.delete(dispose)) dispose()
+    }
+  })
 }
 
 // A permit is a read signature scoped to one escrow. This path never sends a transaction.

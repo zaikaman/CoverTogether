@@ -16,6 +16,7 @@ import {
   useWalletState,
   type RetryResult,
   type RoundStatusData,
+  type SponsorStatusData,
 } from '../lib/runtime.js'
 
 function describePhase(phase: RoundPhase): {
@@ -139,6 +140,7 @@ export function Status({ roundParam }: { roundParam: string }) {
   const checksummedRound = tryChecksum(roundParam)
 
   const [status, setStatus] = useState<RoundStatusData | null>(null)
+  const [sponsorInfo, setSponsorInfo] = useState<SponsorStatusData | null>(null)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'invalid' | 'unavailable'>(
     checksummedRound ? 'loading' : 'invalid',
   )
@@ -173,11 +175,16 @@ export function Status({ roundParam }: { roundParam: string }) {
     setError(null)
     try {
       const next = await runtime.reconcileStatus(checksummedRound)
+      const sponsorData = runtime.getSponsorStatus
+        ? await runtime.getSponsorStatus(checksummedRound).catch(() => null)
+        : null
       setStatus(next)
+      setSponsorInfo(sponsorData)
       setLoadState('ready')
     } catch (err) {
       // Never retain stale snapshots that could authorize a write after an RPC outage.
       setStatus(null)
+      setSponsorInfo(null)
       setLoadState('unavailable')
       setError(
         err instanceof Error
@@ -192,14 +199,19 @@ export function Status({ roundParam }: { roundParam: string }) {
     if (!checksummedRound) return
     runtime
       .reconcileStatus(checksummedRound)
-      .then((next) => {
+      .then(async (next) => {
+        const sponsorData = runtime.getSponsorStatus
+          ? await runtime.getSponsorStatus(checksummedRound).catch(() => null)
+          : null
         if (!active) return
         setStatus(next)
+        setSponsorInfo(sponsorData)
         setLoadState('ready')
       })
       .catch((err: unknown) => {
         if (!active) return
         setStatus(null)
+        setSponsorInfo(null)
         setLoadState('unavailable')
         setError(
           err instanceof Error
@@ -767,6 +779,17 @@ export function Status({ roundParam }: { roundParam: string }) {
           </p>
         ) : null}
 
+        {sponsorInfo && status.phase === 'collecting' && !sponsorInfo.ready ? (
+          <div className="ct-notice ct-notice--warning" role="status">
+            <AlertIcon />
+            <span>
+              <strong>Waiting for sponsor backing.</strong> Contributor collection opens once the
+              designated sponsor funds its private cap before the cutoff.{' '}
+              <a href={`/r/${status.round}/sponsor`}>Open sponsor view</a>
+            </span>
+          </div>
+        ) : null}
+
         <div className="ct-btn-row">
           {isTimed ? (
             <a className="ct-btn ct-btn--primary" href={`/verify/${status.round}`}>
@@ -779,6 +802,11 @@ export function Status({ roundParam }: { roundParam: string }) {
               href={`/r/${status.round}/receipt`}
             >
               Open private receipt
+            </a>
+          ) : null}
+          {sponsorInfo ? (
+            <a className="ct-btn ct-btn--secondary" href={`/r/${status.round}/sponsor`}>
+              Sponsor backing &amp; receipt
             </a>
           ) : null}
           <button

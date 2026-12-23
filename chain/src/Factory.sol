@@ -9,12 +9,17 @@ import {IConfidentialToken} from "./interfaces/IConfidentialToken.sol";
 contract RoundDeployer {
     address private immutable factory = msg.sender;
 
-    function deploy(Terms calldata t, address organizer, bytes32 id, uint48 expiry, Menu calldata m)
-        external
-        returns (Round)
-    {
+    function deploy(
+        Terms calldata t,
+        address organizer,
+        bytes32 id,
+        uint48 expiry,
+        Menu calldata m,
+        address sponsor,
+        uint8 mask
+    ) external returns (Round) {
         require(msg.sender == factory);
-        return new Round(t, organizer, id, expiry, m);
+        return new Round(t, organizer, id, expiry, m, sponsor, mask);
     }
 }
 
@@ -38,23 +43,50 @@ contract Factory {
 
     function publish(Terms calldata t, bytes32 salt) external returns (Round round) {
         Menu memory empty;
-        return create(t, salt, 0, empty);
+        return create(t, salt, 0, empty, address(0), 0);
     }
 
     function publishTimed(Terms calldata t, bytes32 salt, uint48 expiry) external returns (Round) {
         require(expiry > t.deadline);
         Menu memory empty;
-        return create(t, salt, expiry, empty);
+        return create(t, salt, expiry, empty, address(0), 0);
     }
 
     function publishMenu(Terms calldata t, bytes32 salt, Menu calldata m) external returns (Round) {
+        validateMenu(t, m);
+        return create(t, salt, 0, m, address(0), 0);
+    }
+
+    function publishSponsored(Terms calldata t, bytes32 salt, Menu calldata m, address sponsor, uint8 mask)
+        external
+        returns (Round)
+    {
+        require(
+            sponsor != address(0) && sponsor != msg.sender && sponsor != t.recipient && mask > 0 && m.quoteExpiry == 0
+        );
+        for (uint256 i; i < 4; i++) {
+            require(t.owners[i] != sponsor);
+        }
+        if (t.policyVersion == 3) {
+            validateMenu(t, m);
+            require(mask <= 7);
+            for (uint256 i; i < 3; i++) {
+                require(m.payees[i] != sponsor);
+            }
+        } else {
+            Menu memory empty;
+            require(mask == 1 && keccak256(abi.encode(m)) == keccak256(abi.encode(empty)));
+        }
+        return create(t, salt, 0, m, sponsor, mask);
+    }
+
+    function validateMenu(Terms calldata t, Menu calldata m) private pure {
         require(t.policyVersion == 3 && t.price == m.prices[0] && t.recipient == m.payees[0]);
         require(m.quoteExpiry == 0 || m.quoteExpiry > t.deadline);
         for (uint256 i; i < 3; i++) {
             require(m.prices[i] > 0 && m.prices[i] <= MAX_FIELD && m.payees[i] != address(0));
             require(m.quoteExpiry == 0 || !m.reserveAllowed[i]);
         }
-        return create(t, salt, 0, m);
     }
 
     function retry(bytes32 requestId, bytes32 salt) external returns (Round round) {
@@ -64,11 +96,14 @@ contract Factory {
         require(prior.outcome() == Outcome.Unsuccessful || prior.outcome() == Outcome.Expired);
         require(prior.terms().policyVersion == 2);
         Menu memory empty;
-        round = create(prior.terms(), salt, prior.claimExpiry(), empty);
+        round = create(prior.terms(), salt, prior.claimExpiry(), empty, prior.sponsor(), prior.eligiblePlans());
         replacement[requestId] = round;
     }
 
-    function create(Terms memory t, bytes32 salt, uint48 expiry, Menu memory m) private returns (Round round) {
+    function create(Terms memory t, bytes32 salt, uint48 expiry, Menu memory m, address sponsor, uint8 mask)
+        private
+        returns (Round round)
+    {
         require(block.chainid == 97 || block.chainid == 31337);
         require(t.asset == address(token) && t.recipient != address(0) && t.policyVersion == (m.prices[0] == 0 ? 2 : 3));
         require(t.price > 0 && t.price <= MAX_FIELD && t.cutoff > block.timestamp && t.deadline > t.cutoff);
@@ -80,12 +115,12 @@ contract Factory {
         }
         require(salt != 0 && !salts[msg.sender][salt]);
         salts[msg.sender][salt] = true;
-        bytes32 id = keccak256(abi.encode(block.chainid, address(this), msg.sender, salt, t, expiry, m));
-        round = deployer.deploy(t, msg.sender, id, expiry, m);
+        bytes32 id = keccak256(abi.encode(block.chainid, address(this), msg.sender, salt, t, expiry, m, sponsor, mask));
+        round = deployer.deploy(t, msg.sender, id, expiry, m, sponsor, mask);
         for (uint256 i; i < 3; i++) {
             require(m.payees[i] != address(round));
         }
-        require(t.recipient != address(round));
+        require(t.recipient != address(round) && sponsor != address(round));
         isRound[address(round)] = true;
         attempts[id] = round;
         emit Published(id, address(round), msg.sender, round.termsHash());

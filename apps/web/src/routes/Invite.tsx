@@ -10,6 +10,7 @@ import {
   PlanChoiceResult,
   type DiscoveryFlags,
 } from '../components/PlanChoice.js'
+import { SponsorPolicySummary } from '../components/SponsorPolicy.js'
 import {
   AlertIcon,
   CheckIcon,
@@ -35,6 +36,7 @@ import {
   type DecryptedReceipt,
   type FeeEstimate,
   type RoundStatusData,
+  type SponsorStatusData,
 } from '../lib/runtime.js'
 import type { PrivateSession } from '../wallet/session.js'
 
@@ -82,6 +84,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
   const checksummedRound = tryChecksum(roundParam)
 
   const [status, setStatus] = useState<RoundStatusData | null>(null)
+  const [sponsorInfo, setSponsorInfo] = useState<SponsorStatusData | null>(null)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'invalid' | 'unavailable'>(
     checksummedRound ? 'loading' : 'invalid',
   )
@@ -134,10 +137,15 @@ export function Invite({ roundParam }: { roundParam: string }) {
     setLoadError(null)
     try {
       const data = await runtime.reconcileStatus(checksummedRound)
+      const sponsorData = runtime.getSponsorStatus
+        ? await runtime.getSponsorStatus(checksummedRound).catch(() => null)
+        : null
       setStatus(data)
+      setSponsorInfo(sponsorData)
       setLoadState('ready')
     } catch (err) {
       setStatus(null)
+      setSponsorInfo(null)
       setLoadState('unavailable')
       setLoadError(
         err instanceof Error
@@ -152,14 +160,19 @@ export function Invite({ roundParam }: { roundParam: string }) {
     if (!checksummedRound) return
     runtime
       .reconcileStatus(checksummedRound)
-      .then((data) => {
+      .then(async (data) => {
+        const sponsorData = runtime.getSponsorStatus
+          ? await runtime.getSponsorStatus(checksummedRound).catch(() => null)
+          : null
         if (!active) return
         setStatus(data)
+        setSponsorInfo(sponsorData)
         setLoadState('ready')
       })
       .catch((err: unknown) => {
         if (!active) return
         setStatus(null)
+        setSponsorInfo(null)
         setLoadState('unavailable')
         setLoadError(
           err instanceof Error
@@ -732,8 +745,12 @@ export function Invite({ roundParam }: { roundParam: string }) {
     )
   }
 
+  const waitingForSponsor = sponsorInfo !== null && !sponsorInfo.ready
   const invoiceAmount = formatTokenAmount(status.terms.price)
-  const badge = inviteBadge(status, cutoffPassed)
+  const badge =
+    waitingForSponsor && status.phase === 'collecting' && !cutoffPassed
+      ? { label: 'Awaiting sponsor backing', tone: 'warning' as const }
+      : inviteBadge(status, cutoffPassed)
   const showCommitmentForm = status.phase === 'collecting' && !cutoffPassed
   const menuResult = isMenuRound ? classifyDiscoveryResult(status) : null
 
@@ -854,10 +871,26 @@ export function Invite({ roundParam }: { roundParam: string }) {
             />
           )}
 
+          {sponsorInfo ? (
+            <SponsorPolicySummary
+              sponsorAddress={sponsorInfo.sponsor}
+              eligiblePlans={sponsorInfo.eligiblePlans}
+              price={sponsorInfo.terms.price}
+              menu={sponsorInfo.menu?.[0]}
+              ready={isMenuRound || status.phase !== 'collecting' ? sponsorInfo.ready : undefined}
+              explorerBaseUrl={runtime.explorerBaseUrl}
+            />
+          ) : null}
+
           <div className="ct-btn-row">
             {isTimed ? (
               <a className="ct-btn ct-btn--secondary" href={`/verify/${status.round}`}>
                 Verify coverage
+              </a>
+            ) : null}
+            {sponsorInfo ? (
+              <a className="ct-btn ct-btn--secondary" href={`/r/${status.round}/sponsor`}>
+                Sponsor backing &amp; receipt
               </a>
             ) : null}
             <a className="ct-btn ct-btn--secondary" href={`/r/${status.round}/status`}>
@@ -935,6 +968,18 @@ export function Invite({ roundParam }: { roundParam: string }) {
                 <div className={`ct-notice ct-notice--${notice.tone}`} role="status">
                   {notice.tone === 'success' ? <CheckIcon /> : <AlertIcon />}
                   <span>{notice.text}</span>
+                </div>
+              ) : null}
+
+              {waitingForSponsor ? (
+                <div className="ct-notice ct-notice--warning" role="status">
+                  <LockIcon />
+                  <div>
+                    <strong>Waiting for sponsor backing before collection opens.</strong> You can
+                    review the terms and sponsor rule now. Commitments unlock once the designated
+                    sponsor funds its private cap before the cutoff.{' '}
+                    <a href={`/r/${status.round}/sponsor`}>Open sponsor view</a>
+                  </div>
                 </div>
               ) : null}
 
@@ -1033,6 +1078,18 @@ export function Invite({ roundParam }: { roundParam: string }) {
                 <div className={`ct-notice ct-notice--${notice.tone}`} role="status">
                   {notice.tone === 'success' ? <CheckIcon /> : <AlertIcon />}
                   <span>{notice.text}</span>
+                </div>
+              ) : null}
+
+              {waitingForSponsor ? (
+                <div className="ct-notice ct-notice--warning" role="status">
+                  <LockIcon />
+                  <div>
+                    <strong>Waiting for sponsor backing before collection opens.</strong> You can
+                    review the terms and sponsor rule now. Commitments unlock once the designated
+                    sponsor funds its private cap before the cutoff.{' '}
+                    <a href={`/r/${status.round}/sponsor`}>Open sponsor view</a>
+                  </div>
                 </div>
               ) : null}
 
@@ -1320,7 +1377,12 @@ export function Invite({ roundParam }: { roundParam: string }) {
                     <button
                       type="button"
                       className="ct-btn ct-btn--primary"
-                      disabled={!validPurchaseEntry || cutoffPassed || !runtime.fundingEnabled}
+                      disabled={
+                        !validPurchaseEntry ||
+                        cutoffPassed ||
+                        waitingForSponsor ||
+                        !runtime.fundingEnabled
+                      }
                       onClick={() => {
                         void handleReview()
                       }}
@@ -1492,6 +1554,16 @@ export function Invite({ roundParam }: { roundParam: string }) {
                   fall short; both are pulled and returned together in one transfer. Your own
                   receipt may let you infer whether extra was needed for the group, though never
                   another person&apos;s amounts.
+                </p>
+              ) : null}
+              {sponsorInfo ? (
+                <p>
+                  Sponsor backing: ordinary funds go first. If ordinary funding reaches 70% of the
+                  eligible bill (rounded up), one prefunded sponsor covers the gap up to its private
+                  limit before authorized reserves. The sponsor sees only its own backing, use, and
+                  return — never family limits or votes — and cannot change terms after funding.
+                  Personal receipts may let you infer whether sponsor or reserve support was used,
+                  without revealing another person&apos;s amounts.
                 </p>
               ) : null}
               <p>

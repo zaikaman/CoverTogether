@@ -29,6 +29,14 @@ For public verification, leave `CORE_DIR` unset. For [private checks](#repeat-th
 
 All Phase 6 funded scenarios have already run. Check the ledger's `tx` and `rounds` entries against the chain before resuming an interrupted payment. Use a distinct manifest and ledger for a new release. The [v2 instructions](#safety-net-v2-rehearsal) cover the protected preview and public audit.
 
+## Sponsor v5
+
+Use the [v5 manifest](../deployments/97/sponsor-v5.json) and [combined fixture](../evidence/sponsor.json). Run `npm run abi` and `node tests/integration/sponsor-evidence.mjs` for public replay. It checks the transaction sequence and costs and runs the local threshold tests. The private balance and access verdicts come from the six-wallet rehearsal. Public funding stays paused.
+
+Signer 5 sponsors this fixture. The other roles stay the same. The private runner selects a separate `sponsor-v5.json` ledger with `SPONSOR=1`. Leave other release flags unset. Do not repeat preparation or funding to refresh evidence. For interrupted work, reconcile transaction hashes, operator expiries and pending proofs before resuming the same round.
+
+Use `@covertogether/protocol/sponsor` for the frozen policy, funding, receipt and recovery. The first eligibility bit corresponds to the first plan. Single bills use mask 1. Collection opens only after the sponsor readiness proof passes. A second readiness proof covers the four contributors. Slot 4 holds the sponsor receipt and its charge is the sponsor usage. It has no vote.
+
 ## Discovery v4
 
 Use the [v4 manifest](../deployments/97/discovery-v4.json) and [transaction evidence](../evidence/discovery.json). The four cases use separate escrows. A rank is a one-based index into the frozen menu. The compatibility fields in `terms()` describe the first option. Use `menu()` and the verified decision for the selected invoice. A zero rank during collection or computation does not mean no match. A poll never grants an operator or authorizes a later purchase.

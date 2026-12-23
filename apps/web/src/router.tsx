@@ -7,6 +7,7 @@ import { Create } from './routes/Create.js'
 import { Invite } from './routes/Invite.js'
 import { Status } from './routes/Status.js'
 import { Receipt } from './routes/Receipt.js'
+import { Sponsor } from './routes/Sponsor.js'
 import { Replay } from './routes/Replay.js'
 import { Evidence } from './routes/Evidence.js'
 import { Live } from './routes/Live.js'
@@ -19,6 +20,7 @@ type MatchedRoute =
   | { kind: 'invite'; title: string; round: string }
   | { kind: 'status'; title: string; round: string }
   | { kind: 'receipt'; title: string; round: string }
+  | { kind: 'sponsor'; title: string; round: string }
   | { kind: 'verify'; title: string; round: string }
   | { kind: 'replay'; title: string; runId?: string }
   | { kind: 'evidence'; title: string; runId?: string }
@@ -58,6 +60,15 @@ function matchRoute(pathname: string): MatchedRoute {
   const receiptMatch = /^\/r\/([^/]+)\/receipt$/.exec(path)
   if (receiptMatch?.[1]) {
     return { kind: 'receipt', title: 'Private receipt', round: safeDecode(receiptMatch[1]) }
+  }
+
+  const sponsorMatch = /^\/r\/([^/]+)\/sponsor$/.exec(path)
+  if (sponsorMatch?.[1]) {
+    return {
+      kind: 'sponsor',
+      title: 'Sponsor backing & receipt',
+      round: safeDecode(sponsorMatch[1]),
+    }
   }
 
   const statusMatch = /^\/r\/([^/]+)\/status$/.exec(path)
@@ -123,6 +134,9 @@ export function AppRouter() {
       break
     case 'receipt':
       content = <Receipt roundParam={route.round} />
+      break
+    case 'sponsor':
+      content = <Sponsor roundParam={route.round} />
       break
     case 'verify':
       content = <Verify roundParam={route.round} />

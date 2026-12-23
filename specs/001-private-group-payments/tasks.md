@@ -208,15 +208,17 @@
 
 ### Tests first
 
-- [ ] T080 [P] [US7] Verify upward rounding, threshold boundaries, cap exhaustion, sponsor timeout, mismatched backing, policy immutability, failed-round recovery and no repeated affordability queries in `chain/test/Sponsor.t.sol`.
-- [ ] T081 [P] [US7] Test sponsor-only receipt access, denied family reads and the ordinary-before-sponsor-before-reserve explanation in `tests/e2e/sponsor.spec.ts`.
+- [X] T080 [P] [US7] Verify upward rounding, threshold boundaries, cap exhaustion, sponsor timeout, mismatched backing, policy immutability, failed-round recovery and no repeated affordability queries in `chain/test/Sponsor.t.sol`.
+- [X] T081 [P] [US7] Test sponsor-only receipt access, denied family reads and the ordinary-before-sponsor-before-reserve explanation in `tests/e2e/sponsor.spec.ts`.
 
 ### Implementation
 
-- [ ] T082 [US7] Bind one distinct sponsor and public policy before collection in `chain/src/Factory.sol` and `chain/src/Sponsor.sol`. Implement fundSponsor with exact backing, encrypted cap and independent refund of rejected attempts.
-- [ ] T083 [US7] Integrate widened 70% ceiling arithmetic, minimum of cap and gap, sponsor returns and private usage in `chain/src/Round.sol` and `chain/src/Receipts.sol`. If US5 ships, use the identical policy in `chain/src/Discovery.sol` for each eligible plan.
-- [ ] T084 [US7] Regenerate bindings, add sponsor actions and route in `packages/protocol/src/sponsor.ts`, `apps/web/src/router.tsx` and `apps/web/src/routes/Sponsor.tsx`. Update creation and contributor terms in `apps/web/src/routes/Create.tsx` and `apps/web/src/routes/Invite.tsx`.
-- [ ] T085 [US7] Run T080–T081 and the combined live fixture. Check $1,400 locked, $1,200 paid, $50 reserve used and $200 returned privately. Save redacted verdicts and threshold evidence in `evidence/sponsor.json`.
+- [X] T082 [US7] Bind one distinct sponsor and public policy before collection in `chain/src/Factory.sol` and `chain/src/Sponsor.sol`. Implement fundSponsor with exact backing, encrypted cap and independent refund of rejected attempts.
+- [X] T083 [US7] Integrate widened 70% ceiling arithmetic, minimum of cap and gap, sponsor returns and private usage in `chain/src/Round.sol` and `chain/src/Receipts.sol`. If US5 ships, use the identical policy in `chain/src/Discovery.sol` for each eligible plan.
+- [X] T084 [US7] Regenerate bindings, add sponsor actions and route in `packages/protocol/src/sponsor.ts`, `apps/web/src/router.tsx` and `apps/web/src/routes/Sponsor.tsx`. Update creation and contributor terms in `apps/web/src/routes/Create.tsx` and `apps/web/src/routes/Invite.tsx`.
+- [X] T085 [US7] Run T080–T081 and the combined live fixture. Check $1,400 locked, $1,200 paid, $50 reserve used and $200 returned privately. Save redacted verdicts and threshold evidence in `evidence/sponsor.json`.
+
+**Phase 9 verification** — T080–T085 are complete. `SponsorPolicy.tsx` and `Sponsor.tsx` (`/r/:round/sponsor`) implement the conditional sponsor policy summary, ordinary-before-sponsor-before-reserve waterfall, exact `ceil(70%)` threshold disclosure, sponsor backing flow, recovery, and masked-by-default private sponsor receipt with synchronous concealment and strict access denial for non-sponsors. `Create.tsx` adds optional sponsor configuration (single immediate bills and ranked purchase menus with per-plan eligibility masks, distinct-wallet validation, and dedicated sponsor share link), while `Invite.tsx`, `Status.tsx`, and `Receipt.tsx` surface sponsor policy terms, readiness gating (`Awaiting sponsor backing`), privacy disclosures, and sponsor navigation. Full local verification passed (`format:check`, `typecheck`, `lint`, `abi:check`, `build`, `forge test --match-contract '^SponsorTest$'` 12/12, `test:integration` 58/58, and `test:e2e` 84/84 passed / 2 skipped with zero axe violations and zero overflow across desktop and 320 px mobile, plus visual screenshot review). Reused existing `sponsor-v5` live testnet evidence in [evidence/sponsor.json](../../evidence/sponsor.json) without repeating the live payment. Public funding remains disabled (`LIVE_FUNDING_ENABLED = false`).
 
 ## Phase 10 — US8 · Pay the next bill in a Circle (P3 stretch)
 

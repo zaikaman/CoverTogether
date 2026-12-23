@@ -85,7 +85,18 @@ abstract contract PaymentTypes {
     Outcome public outcome;
     uint64 public version;
     uint8 public stage;
-    Slot[4] internal slots;
+    Slot[5] internal slots;
+    address public sponsor;
+    uint8 public eligiblePlans;
+    bool public sponsorReady;
+
+    function sourceOwner(uint8 i) internal view returns (address) {
+        return i == 4 ? sponsor : bill.owners[i];
+    }
+
+    function sourceCount() internal view returns (uint8) {
+        return sponsor == address(0) ? 4 : 5;
+    }
     bool private entered;
     event Transition(uint64 indexed version, Phase phase, uint8 stage, Outcome outcome);
     event ProofRequested(uint64 indexed version, Purpose purpose, bytes32 handle);

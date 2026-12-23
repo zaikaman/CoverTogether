@@ -2649,3 +2649,101 @@ textarea {
   letter-spacing: -0.03em;
   color: inherit;
 }
+
+/* Phase 9 — Private Sponsor (conditional policy waterfall, creation box, receipt) */
+.ct-sponsor-policy {
+  display: grid;
+  gap: var(--ct-space-4);
+  padding: clamp(18px, 3vw, 24px);
+  border-radius: var(--ct-radius-sheet);
+  border: 1px solid var(--ct-rule);
+  background: var(--ct-paper);
+  min-width: 0;
+}
+
+.ct-sponsor-policy-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--ct-space-3);
+}
+
+.ct-sponsor-policy-copy {
+  margin: 0.35rem 0 0;
+  color: var(--ct-ink);
+  font-size: 0.96875rem;
+  line-height: 1.5;
+  max-width: 58ch;
+}
+
+.ct-waterfall {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  border-top: 1px solid var(--ct-rule);
+}
+
+.ct-waterfall-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ct-space-3);
+  padding: var(--ct-space-3) 0;
+  border-bottom: 1px solid var(--ct-rule);
+  min-width: 0;
+}
+
+.ct-waterfall-step--sponsor {
+  background: var(--ct-mint-soft);
+  margin-inline: calc(var(--ct-space-3) * -1);
+  padding-inline: var(--ct-space-3);
+  border-radius: var(--ct-radius-input);
+  border-bottom-color: transparent;
+}
+
+.ct-waterfall-num {
+  flex: none;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: var(--ct-radius-pill);
+  background: var(--ct-evergreen);
+  color: #faf9f5;
+  font-size: 0.875rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ct-waterfall-body {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--ct-muted);
+}
+
+.ct-waterfall-body strong {
+  color: var(--ct-evergreen);
+  font-size: 0.9375rem;
+}
+
+.ct-sponsor-create-box {
+  display: grid;
+  gap: var(--ct-space-3);
+  padding: clamp(14px, 3vw, 18px);
+  border-radius: var(--ct-radius-input);
+  border: 1.5px solid var(--ct-rule);
+  background: var(--ct-canvas);
+  min-width: 0;
+}
+
+@media (forced-colors: active) {
+  .ct-sponsor-policy,
+  .ct-waterfall-step,
+  .ct-sponsor-create-box {
+    border: 1px solid CanvasText;
+  }
+}

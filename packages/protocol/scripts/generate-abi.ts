@@ -11,6 +11,20 @@ for (const name of ['Factory', 'Round', 'IConfidentialToken']) {
   if (!Array.isArray(artifact.abi)) throw Error('Missing ABI for ' + name)
   if (name === 'Round' || name === 'Factory') {
     source +=
+      'export const Sponsor' + name + 'Abi = ' + JSON.stringify(artifact.abi) + ' as const\n'
+    artifact.abi = artifact.abi
+      .filter(
+        (item) =>
+          !['publishSponsored', 'fundSponsor', 'sponsor', 'sponsorReady', 'eligiblePlans'].includes(
+            item.name ?? '',
+          ),
+      )
+      .map((item) =>
+        name === 'Round' && item.type === 'constructor'
+          ? { ...item, inputs: item.inputs?.slice(0, 5) ?? [] }
+          : item,
+      )
+    source +=
       'export const Discovery' + name + 'Abi = ' + JSON.stringify(artifact.abi) + ' as const\n'
     artifact.abi = artifact.abi
       .filter(

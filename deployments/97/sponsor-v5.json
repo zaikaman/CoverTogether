@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "chainId": 97,
+  "factory": "0xdb89F665c5AF819de6A0638Bc20ba474DB9dAbd2",
+  "token": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+  "tokenImplementation": "0xc2200ccdB8900A7678F0223528536332c2496795",
+  "decimals": 6,
+  "paused": false,
+  "observerCount": "0",
+  "fhe": {
+    "acl": "0x9Adac873Ae2f737AF011f0778305Cff0B220ac36",
+    "executor": "0x24f6bBCd97E2FE90E43cb9C32B89A9828d8Ece08",
+    "inputVerifier": "0xDd378841F0125656b97818d9d371e1027Df4c424",
+    "kmsVerifier": "0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB"
+  },
+  "relayer": {
+    "url": "https://relayer.testnet.zama.org",
+    "available": true
+  },
+  "limits": {
+    "hcu": 20000000,
+    "dependencyDepth": 5000000,
+    "bytecodeBytes": 24576
+  },
+  "release": "sponsor-v5",
+  "deploymentTransaction": "0x36ce7585c5fedbe032379b896fd00b18a173353eb5d7daaddfc32afca6242aef",
+  "creationBlock": "150160254",
+  "policyVersion": 2,
+  "abiHash": "0x4c00c0a27b4123f0ca462314abaee3dd2da26911d1868a2b1779fd430c1d65e8",
+  "factoryCodeHash": "0x8b329a0b08a2b318e667af159d30d169843594d3ddc95de3e1a0b52217273b04"
+}

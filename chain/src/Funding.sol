@@ -9,7 +9,7 @@ import {externalEuint64} from "encrypted-types/EncryptedTypes.sol";
 
 abstract contract Funding is Receipts {
     mapping(bytes32 => bool) private used;
-    mapping(address => mapping(uint256 => bool)) private nonces;
+    mapping(address => mapping(uint256 => bool)) internal nonces;
     uint8 internal submitted;
     bool internal changed;
 
@@ -32,7 +32,7 @@ abstract contract Funding is Receipts {
     }
 
     function authorize(bytes calldata proof, uint256 nonce, bytes32 digest) internal returns (uint8 i) {
-        require(phase == Phase.Collecting && block.timestamp < bill.cutoff && digest == termsHash);
+        require(sponsorReady && phase == Phase.Collecting && block.timestamp < bill.cutoff && digest == termsHash);
 
         while (i < 4 && bill.owners[i] != msg.sender) i++;
         require(i < 4 && !nonces[msg.sender][nonce]);
@@ -49,6 +49,7 @@ abstract contract Funding is Receipts {
         euint64 zero = FHE.asEuint64(0);
         ebool eligible = FHE.and(FHE.not(s.accepted), FHE.eq(s.credit, 0));
         eligible = FHE.and(eligible, FHE.and(FHE.le(value, MAX_FIELD), FHE.le(reserve, MAX_FIELD)));
+        if (i == 4) eligible = FHE.and(eligible, FHE.gt(value, 0));
         // Reserve space for a full next deposit in the cumulative receipt.
         eligible = FHE.and(eligible, FHE.le(s.returned, type(uint64).max - 2 * MAX_FIELD));
         euint64 pull = FHE.add(FHE.select(eligible, value, zero), FHE.select(eligible, reserve, zero));

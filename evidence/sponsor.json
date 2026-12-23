@@ -1,0 +1,242 @@
+{
+  "chainId": 97,
+  "factory": "0xdb89F665c5AF819de6A0638Bc20ba474DB9dAbd2",
+  "round": "0xA71EF4A5c464A85FcC66fcA2B1586042B12869A1",
+  "combined": {
+    "closedPaid": true,
+    "lockedVerified": true,
+    "recipientDeltaVerified": true,
+    "reserveUseVerified": true,
+    "privateReturnsVerified": true,
+    "balancesReconciled": true,
+    "mutualAccessDenied": true
+  },
+  "transactions": [
+    {
+      "action": "publish",
+      "hash": "0xb5a9c1e1311e51deea2a1d9d56fdd4431adebc8e15fd16783b18d2a97cc6687e",
+      "block": "150160475",
+      "gas": "4448614",
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "action": "grant5",
+      "hash": "0x56377280ea2c27da2bac0fd22a1d3b852b8af92b72c6ffbf79751f73663673fa",
+      "block": "150160510",
+      "gas": "51210",
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "action": "fund5",
+      "hash": "0xc4e754e3c98dd0659d9f65336b67f04719ff48ae290dae20e7bf5db63af9ca07",
+      "block": "150160516",
+      "gas": "2402857",
+      "hcu": 3007578,
+      "dependencyDepth": 1384032
+    },
+    {
+      "action": "revoke5",
+      "hash": "0x6f477d3cc03b39df9cd255103786557e3f1d659b36ff9fad69a25bb53180f75f",
+      "block": "150160523",
+      "gas": "29262",
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "action": "resolve1",
+      "hash": "0x964d58cb5a73bcd89b3f9b0b30dc9c80d1244dcb9e8c2fc85a05149e017e91ed",
+      "block": "150160545",
+      "gas": "379652",
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "action": "grant0",
+      "hash": "0x61315c55a3f67b2f832a981f15746cdbe443befa91dc49d5b4d9f90408c4b809",
+      "block": "150160560",
+      "gas": "51210",
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "action": "fund0",
+      "hash": "0xace81347e3c6cb98864e0d6c6cfee361eed37fc59b046f44c3bea0395ede24c6",
+      "block": "150160567",
+      "gas": "2336187",
+      "hcu": 3172546,
+      "dependencyDepth": 1359000
+    },
+    {
+      "action": "revoke0",
+      "hash": "0x8ab72826027b1a13d52a691eb120d610c7c7bc81efea96c8d4a0519bdc563c66",
+      "block": "150160572",
+      "gas": "29262",
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "action": "grant1",
+      "hash": "0xc6c64df45f019c093680cc4883c97711b656956ab91747cdd1d12d7d359e6a5c",
+      "block": "150160589",
+      "gas": "51210",
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "action": "fund1",
+      "hash": "0x785d7c0ee2b004d49b6289ba59b99fa8534250bf078f271bc3c891865916cdf1",
+      "block": "150160594",
+      "gas": "2321403",
+      "hcu": 3172546,
+      "dependencyDepth": 1359000
+    },
+    {
+      "action": "revoke1",
+      "hash": "0xe4b5f2af3579c7a5f1bbdd928c47b430c2a93e45e2f83d12911c4df7c41bcdad",
+      "block": "150160600",
+      "gas": "29262",
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "action": "grant2",
+      "hash": "0x8a0cf6bc231fbf87d0964def65447fde174f7c607a462d20bae47535ec3fb244",
+      "block": "150160617",
+      "gas": "51210",
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "action": "fund2",
+      "hash": "0x43fc175400e992ea88d3122cf6249adaece106cfdcc14bfa4a971b791c5b7135",
+      "block": "150160623",
+      "gas": "2323719",
+      "hcu": 3172546,
+      "dependencyDepth": 1359000
+    },
+    {
+      "action": "revoke2",
+      "hash": "0xd969f13c632128602ca65e08b4c7e064bff7a2e8f3ae073baedbfa1b4758d508",
+      "block": "150160630",
+      "gas": "29262",
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "action": "grant3",
+      "hash": "0xff089f7e4677da9c61c7c56c4462423372d6814417ee5e6c3b617757e05e5b4c",
+      "block": "150160645",
+      "gas": "51210",
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "action": "fund3",
+      "hash": "0x8a308a6a817401fb220d3321fba20fe30d5773cf48f0c147311374d08485c8aa",
+      "block": "150160651",
+      "gas": "2326035",
+      "hcu": 3172546,
+      "dependencyDepth": 1359000
+    },
+    {
+      "action": "revoke3",
+      "hash": "0x8038ca2ad07b1a459ed79bd49a9b511546fbfdc7aa7341100e8dc2d8674fcebc",
+      "block": "150160657",
+      "gas": "29262",
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "action": "advance6",
+      "hash": "0x84d0b439a5188b6312e5a60ebf0d61ab9dae4b868d529b9e2bebc8edacf71e52",
+      "block": "150160664",
+      "gas": "236502",
+      "hcu": 149000,
+      "dependencyDepth": 105000
+    },
+    {
+      "action": "resolve7",
+      "hash": "0x308b3e84aa1bb481d7e9b045513d76b1cfc6218cbc0664645a66e017975100cf",
+      "block": "150160681",
+      "gas": "381267",
+      "hcu": 0,
+      "dependencyDepth": 0
+    },
+    {
+      "action": "advance8",
+      "hash": "0x1c1b5d8252ababd854b0b833e1a2b1939389c187b4da6c6ba54e2181fa9cfc3b",
+      "block": "150160688",
+      "gas": "687794",
+      "hcu": 7156032,
+      "dependencyDepth": 2949000
+    },
+    {
+      "action": "advance9",
+      "hash": "0xbaef83f56abf48f638c117e357e0da3e1f7923b36446e9c0b021481c08d2bf77",
+      "block": "150160696",
+      "gas": "1216995",
+      "hcu": 5126256,
+      "dependencyDepth": 2358000
+    },
+    {
+      "action": "advance10",
+      "hash": "0x46deb44933982d7bcaa41c7e05e6af7aa69c99363e6db6604fb39d0fac10b5db",
+      "block": "150160703",
+      "gas": "645748",
+      "hcu": 7156000,
+      "dependencyDepth": 2949000
+    },
+    {
+      "action": "advance11",
+      "hash": "0x5f1b73da4b2a052e170ae2757271ef9947dffc537301ed0003e7b609b19f74da",
+      "block": "150160711",
+      "gas": "1126913",
+      "hcu": 5254192,
+      "dependencyDepth": 2520000
+    },
+    {
+      "action": "resolve12",
+      "hash": "0x5a860b48a01ae7b33da8b9cdb12bed2cb8106b3fab6ebeb30c5865b0ff218efa",
+      "block": "150160754",
+      "gas": "902590",
+      "hcu": 862160,
+      "dependencyDepth": 400032
+    },
+    {
+      "action": "resolve13",
+      "hash": "0x145daa880e908f9ec9457b1d9c21c43c5e31f02da7285cdd7a4ad0e30c4879b2",
+      "block": "150160774",
+      "gas": "6800520",
+      "hcu": 12493352,
+      "dependencyDepth": 1940000
+    },
+    {
+      "action": "resolve14",
+      "hash": "0xf785f4d951a78cdc9edf2906d710b9b8cccd0586f7a11f3eb218232d64e0a3aa",
+      "block": "150160819",
+      "gas": "379269",
+      "hcu": 0,
+      "dependencyDepth": 0
+    }
+  ],
+  "release": "sponsor-v5",
+  "deploymentTransaction": "0x36ce7585c5fedbe032379b896fd00b18a173353eb5d7daaddfc32afca6242aef",
+  "publicFundingEnabled": false,
+  "elapsedBlockSeconds": 154,
+  "decisionProofs": 1,
+  "threshold": {
+    "source": "Local Forge synthetic fixtures",
+    "rule": "ceil(7 * price / 10) in base units",
+    "passed": [
+      "testThresholdWithReserve",
+      "testBelowWithReserve",
+      "testCeiling",
+      "testRoundedEligible"
+    ]
+  },
+  "measurements": "Receipt gas and executor event replay under the chain 97 HCU policy. Elapsed block time includes relayer and client waits.",
+  "limitations": "The live combined case was reconciled privately. Public replay verifies transitions and costs. It cannot verify private receipts, balance deltas or decryption denials.",
+  "replay": "node tests/integration/sponsor-evidence.mjs"
+}

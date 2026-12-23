@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import {Proofs} from "./Proofs.sol";
+import {Sponsor} from "./Sponsor.sol";
 import {Phase, Outcome, Purpose, Slot} from "./PaymentTypes.sol";
 import {IConfidentialToken} from "./interfaces/IConfidentialToken.sol";
 import {FHE, euint64, ebool, euint8} from "@fhevm/solidity/lib/FHE.sol";
 
-abstract contract Settlement is Proofs {
-    euint64[4] internal provisional;
+abstract contract Settlement is Sponsor {
+    euint64[5] internal provisional;
 
     function send(address to, euint64 amount) private returns (euint64) {
         FHE.allowTransient(amount, bill.asset);
@@ -32,7 +32,7 @@ abstract contract Settlement is Proofs {
         bool success = result == Outcome.Paid;
         phase = Phase.Returning;
         outcome = result;
-        for (uint8 i; i < 4; i++) {
+        for (uint8 i; i < sourceCount(); i++) {
             Slot storage s = slots[i];
             s.charge = success ? provisional[i] : FHE.asEuint64(0);
             FHE.allowThis(s.charge);
@@ -45,7 +45,7 @@ abstract contract Settlement is Proofs {
 
     function refund(uint8 i) private {
         Slot storage s = slots[i];
-        euint64 actual = send(bill.owners[i], s.credit);
+        euint64 actual = send(sourceOwner(i), s.credit);
         s.credit = FHE.sub(s.credit, actual);
         s.returned = FHE.add(s.returned, actual);
         FHE.allowThis(s.credit);
@@ -55,7 +55,7 @@ abstract contract Settlement is Proofs {
 
     function closure() internal {
         ebool clear = FHE.eq(slots[0].credit, 0);
-        for (uint256 i = 1; i < 4; i++) {
+        for (uint256 i = 1; i < sourceCount(); i++) {
             clear = FHE.and(clear, FHE.eq(slots[i].credit, 0));
         }
         request(Purpose.Closure, clear);

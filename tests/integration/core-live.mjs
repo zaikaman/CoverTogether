@@ -24,6 +24,8 @@ import { node } from '@zama-fhe/sdk/node'
 import { ZamaSDK, MemoryStorage } from '@zama-fhe/sdk'
 import {
   FactoryAbi as LegacyFactoryAbi,
+  SponsorFactoryAbi,
+  SponsorRoundAbi,
   DiscoveryFactoryAbi,
   DiscoveryRoundAbi,
   TimedFactoryAbi,
@@ -31,24 +33,35 @@ import {
   CoreRoundAbi,
   RoundAbi as SafetyRoundAbi,
 } from '../../packages/protocol/src/generated/abi.ts'
+const sponsored = process.env.SPONSOR === '1'
 const discovery = process.env.DISCOVERY === '1'
 const timed = process.env.TIMED_COVERAGE === '1'
-const FactoryAbi = discovery ? DiscoveryFactoryAbi : timed ? TimedFactoryAbi : LegacyFactoryAbi
-const safety = discovery || timed || process.env.SAFETY_NET === '1'
-const RoundAbi = discovery
-  ? DiscoveryRoundAbi
-  : timed
-    ? TimedRoundAbi
-    : safety
-      ? SafetyRoundAbi
-      : CoreRoundAbi
-const release = discovery
-  ? 'discovery-v4'
-  : timed
-    ? 'coverage-v3'
-    : safety
-      ? 'safety-net-v2'
-      : 'core-v1'
+const FactoryAbi = sponsored
+  ? SponsorFactoryAbi
+  : discovery
+    ? DiscoveryFactoryAbi
+    : timed
+      ? TimedFactoryAbi
+      : LegacyFactoryAbi
+const safety = sponsored || discovery || timed || process.env.SAFETY_NET === '1'
+const RoundAbi = sponsored
+  ? SponsorRoundAbi
+  : discovery
+    ? DiscoveryRoundAbi
+    : timed
+      ? TimedRoundAbi
+      : safety
+        ? SafetyRoundAbi
+        : CoreRoundAbi
+const release = sponsored
+  ? 'sponsor-v5'
+  : discovery
+    ? 'discovery-v4'
+    : timed
+      ? 'coverage-v3'
+      : safety
+        ? 'safety-net-v2'
+        : 'core-v1'
 const rpc = 'https://data-seed-prebsc-1-s1.bnbchain.org:8545'
 const transport = http(rpc, { retryCount: 0, timeout: 20000 })
 const client = createPublicClient({ chain, transport, cacheTime: 0, pollingInterval: 750 })
@@ -128,7 +141,10 @@ async function send(label, i, to, data = '0x', value = 0n) {
     check(
       gas * gasPrice < 5000000000000000n &&
         (value === 0n ||
-          (i === 0 && addresses.slice(1, 5).includes(to) && value <= 10000000000000000n)),
+          (i === 0 &&
+            (addresses.slice(1, 5).includes(to) ||
+              (sponsored && to === addresses[5] && value <= 1000000000000000n)) &&
+            value <= 10000000000000000n)),
       'test budget',
     )
     const nonce = await client.getTransactionCount({
@@ -324,6 +340,25 @@ async function rehearse() {
     keccak256(await client.getCode({ address: core.factory })) === core.factoryCodeHash,
     'factory',
   )
+  if (sponsored) {
+    const { runSponsor } = await import('./sponsor-live.mjs')
+    return runSponsor({
+      core,
+      client,
+      mode,
+      log,
+      save,
+      call,
+      read,
+      addresses,
+      token,
+      sdk,
+      check,
+      send,
+      underlying,
+      balance,
+    })
+  }
   if (discovery) {
     const { runDiscovery } = await import('./discovery-live.mjs')
     return runDiscovery({

@@ -12,6 +12,7 @@ import {
   type PlanDraft,
   type PlanDraftErrors,
 } from '../components/PlanChoice.js'
+import { SponsorPolicySummary } from '../components/SponsorPolicy.js'
 import { QrCode } from '../components/QrCode.js'
 import {
   AlertIcon,
@@ -25,10 +26,15 @@ import {
   TOKEN_SYMBOL,
   formatTokenAmount,
   safeValidateAddress,
+  sponsorThreshold,
   usePaymentRuntime,
   useWalletState,
   type PublishResult,
 } from '../lib/runtime.js'
+
+function currentUnixSeconds(): number {
+  return Math.floor(Date.now() / 1000)
+}
 
 function defaultLocalDatetime(offsetSeconds: number): string {
   const d = new Date(Date.now() + offsetSeconds * 1000)
@@ -52,6 +58,8 @@ type FieldErrors = {
   deadline?: string
   claimExpiry?: string
   quoteExpiry?: string
+  sponsor?: string
+  sponsorPlans?: string
 }
 
 type RequestKind = 'single' | 'menu'
@@ -84,6 +92,9 @@ export function Create() {
   const [deadlineInput, setDeadlineInput] = useState(() => defaultLocalDatetime(7200))
   const [claimExpiryInput, setClaimExpiryInput] = useState(() => defaultLocalDatetime(10800))
   const [quoteExpiryInput, setQuoteExpiryInput] = useState(() => defaultLocalDatetime(10800))
+  const [sponsorEnabled, setSponsorEnabled] = useState(false)
+  const [sponsorAddress, setSponsorAddress] = useState('')
+  const [sponsorPlans, setSponsorPlans] = useState<[boolean, boolean, boolean]>([true, true, true])
   const [errors, setErrors] = useState<FieldErrors>({})
   const [announcement, setAnnouncement] = useState('')
   const [publishError, setPublishError] = useState<string | null>(null)
@@ -92,6 +103,7 @@ export function Create() {
   const [qrOpen, setQrOpen] = useState(false)
   const [copiedInvite, setCopiedInvite] = useState(false)
   const [copiedVerify, setCopiedVerify] = useState(false)
+  const [copiedSponsor, setCopiedSponsor] = useState(false)
 
   const qrTriggerRef = useRef<HTMLButtonElement | null>(null)
   const qrCloseRef = useRef<HTMLButtonElement | null>(null)
@@ -116,6 +128,11 @@ export function Create() {
 
   const isMenu = requestKind === 'menu'
   const isPollMenu = isMenu && discoveryMode === 'poll'
+  const sponsorAllowed = (!isMenu && settlementMode === 'immediate') || (isMenu && !isPollMenu)
+  const sponsorActive = sponsorAllowed && sponsorEnabled
+  const sponsorMask = isMenu
+    ? (sponsorPlans[0] ? 1 : 0) | (sponsorPlans[1] ? 2 : 0) | (sponsorPlans[2] ? 4 : 0)
+    : 1
   const parsedMoney = validateMoneyInput(amountInput, { allowZero: false })
   const previewAmount =
     parsedMoney.amount !== null ? formatTokenAmount(parsedMoney.amount) : amountInput || '0'
@@ -127,10 +144,14 @@ export function Create() {
   const modeLabel = isMenu
     ? isPollMenu
       ? 'Ranked menu · Poll only'
-      : 'Ranked menu · Funded purchase'
+      : sponsorActive
+        ? 'Sponsored ranked purchase'
+        : 'Ranked menu · Funded purchase'
     : settlementMode === 'timed'
       ? 'Timed coverage lock'
-      : 'Immediate payment'
+      : sponsorActive
+        ? 'Sponsored immediate payment'
+        : 'Immediate payment'
 
   const previewMenu: FrozenMenu = {
     prices: [
@@ -182,6 +203,8 @@ export function Create() {
     cutoff?: number
     deadline?: number
     claimExpiry?: number
+    sponsorAddr?: Address
+    sponsorMask?: number
     frozenMenu?: {
       prices: [bigint, bigint, bigint]
       payees: [Address, Address, Address]
@@ -272,8 +295,7 @@ export function Create() {
     }
     if (ownerErrors.some(Boolean)) nextErrors.owners = ownerErrors
 
-    const nowSec = Math.floor(Date.now() / 1000)
-    if (cutoffUnix === null || cutoffUnix <= nowSec) {
+    if (cutoffUnix === null || cutoffUnix <= currentUnixSeconds()) {
       nextErrors.cutoff = 'Funding cutoff must be in the future.'
     }
     if (deadlineUnix === null || (cutoffUnix !== null && deadlineUnix <= cutoffUnix)) {
@@ -300,6 +322,28 @@ export function Create() {
       }
     }
 
+    let sponsorAddr: Address | undefined
+    if (sponsorActive) {
+      sponsorAddr = safeValidateAddress(sponsorAddress.trim()) ?? undefined
+      if (!sponsorAddr) {
+        nextErrors.sponsor = 'Enter a valid checksummed non-zero sponsor wallet address.'
+      } else {
+        const lowerSponsor = sponsorAddr.toLowerCase()
+        const conflicts = [
+          ...ownerAddrs.map((o) => o.toLowerCase()),
+          ...(recipientAddr ? [recipientAddr.toLowerCase()] : []),
+          ...(frozenMenu ? frozenMenu.payees.map((p) => p.toLowerCase()) : []),
+        ]
+        if (conflicts.includes(lowerSponsor)) {
+          nextErrors.sponsor =
+            'Sponsor wallet must be distinct from all invitees and invoice recipients.'
+        }
+      }
+      if (isMenu && sponsorMask === 0) {
+        nextErrors.sponsorPlans = 'Select at least one plan eligible for sponsor matching.'
+      }
+    }
+
     setErrors(nextErrors)
     const hasErrors =
       Boolean(nextErrors.recipient) ||
@@ -308,6 +352,8 @@ export function Create() {
       Boolean(nextErrors.deadline) ||
       Boolean(nextErrors.claimExpiry) ||
       Boolean(nextErrors.quoteExpiry) ||
+      Boolean(nextErrors.sponsor) ||
+      Boolean(nextErrors.sponsorPlans) ||
       Boolean(nextErrors.plans?.some(Boolean)) ||
       Boolean(nextErrors.owners?.some(Boolean))
 
@@ -323,6 +369,7 @@ export function Create() {
       ...(recipientAddr ? { recipientAddr } : {}),
       ...(parsedMoney.amount !== null ? { amount: parsedMoney.amount } : {}),
       ...(frozenMenu ? { frozenMenu } : {}),
+      ...(sponsorActive && sponsorAddr ? { sponsorAddr, sponsorMask } : {}),
       ownerAddrs: ownerAddrs as [Address, Address, Address, Address],
       ...(cutoffUnix !== null ? { cutoff: cutoffUnix } : {}),
       ...(deadlineUnix !== null ? { deadline: deadlineUnix } : {}),
@@ -367,6 +414,9 @@ export function Create() {
     setDeadlineInput(defaultLocalDatetime(7200))
     setClaimExpiryInput(defaultLocalDatetime(10800))
     setQuoteExpiryInput(defaultLocalDatetime(10800))
+    setSponsorEnabled(false)
+    setSponsorAddress('')
+    setSponsorPlans([true, true, true])
     setErrors({})
     setPublishError(null)
     setStep('draft')
@@ -388,17 +438,35 @@ export function Create() {
       setPublishError(null)
       setPublishing(true)
       try {
-        const res = await (runtime.publishMenu
-          ? runtime.publishMenu(
-              {
-                asset: EXPECTED_TOKEN,
-                owners: result.ownerAddrs,
-                cutoff: result.cutoff,
-                deadline: result.deadline,
-              },
-              result.frozenMenu,
-            )
-          : Promise.reject(new Error('Ranked menu publishing is unavailable in this build.')))
+        const res =
+          sponsorActive && result.sponsorAddr && result.sponsorMask
+            ? await (runtime.publishSponsored
+                ? runtime.publishSponsored(
+                    {
+                      asset: EXPECTED_TOKEN,
+                      recipient: result.frozenMenu.payees[0],
+                      owners: result.ownerAddrs,
+                      price: result.frozenMenu.prices[0],
+                      cutoff: result.cutoff,
+                      deadline: result.deadline,
+                      policyVersion: 3,
+                    },
+                    result.sponsorAddr,
+                    result.sponsorMask,
+                    result.frozenMenu,
+                  )
+                : Promise.reject(new Error('Sponsored publishing is unavailable in this build.')))
+            : await (runtime.publishMenu
+                ? runtime.publishMenu(
+                    {
+                      asset: EXPECTED_TOKEN,
+                      owners: result.ownerAddrs,
+                      cutoff: result.cutoff,
+                      deadline: result.deadline,
+                    },
+                    result.frozenMenu,
+                  )
+                : Promise.reject(new Error('Ranked menu publishing is unavailable in this build.')))
         setPublished(res)
         setStep('published')
         setAnnouncement('')
@@ -430,15 +498,31 @@ export function Create() {
                   result.claimExpiry,
                 )
               : Promise.reject(new Error('Timed publishing is unavailable in this build.')))
-          : await runtime.publish({
-              asset: EXPECTED_TOKEN,
-              recipient: result.recipientAddr,
-              owners: result.ownerAddrs,
-              price: result.amount,
-              cutoff: result.cutoff,
-              deadline: result.deadline,
-              policyVersion: 1,
-            })
+          : sponsorActive && result.sponsorAddr
+            ? await (runtime.publishSponsored
+                ? runtime.publishSponsored(
+                    {
+                      asset: EXPECTED_TOKEN,
+                      recipient: result.recipientAddr,
+                      owners: result.ownerAddrs,
+                      price: result.amount,
+                      cutoff: result.cutoff,
+                      deadline: result.deadline,
+                      policyVersion: 2,
+                    },
+                    result.sponsorAddr,
+                    1,
+                  )
+                : Promise.reject(new Error('Sponsored publishing is unavailable in this build.')))
+            : await runtime.publish({
+                asset: EXPECTED_TOKEN,
+                recipient: result.recipientAddr,
+                owners: result.ownerAddrs,
+                price: result.amount,
+                cutoff: result.cutoff,
+                deadline: result.deadline,
+                policyVersion: 1,
+              })
       setPublished(res)
       setStep('published')
       setAnnouncement('')
@@ -453,6 +537,8 @@ export function Create() {
   const inviteFullUrl = published ? `${window.location.origin}${invitePath}` : ''
   const verifyPath = published ? `/verify/${published.round}` : ''
   const verifyFullUrl = published ? `${window.location.origin}${verifyPath}` : ''
+  const sponsorPath = published ? `/r/${published.round}/sponsor` : ''
+  const sponsorFullUrl = published ? `${window.location.origin}${sponsorPath}` : ''
 
   const handleCopyInvite = async () => {
     if (!inviteFullUrl) return
@@ -480,6 +566,20 @@ export function Create() {
       }, 2200)
     } catch {
       setAnnouncement('Copy the verification link manually from the box.')
+    }
+  }
+
+  const handleCopySponsor = async () => {
+    if (!sponsorFullUrl) return
+    try {
+      await navigator.clipboard.writeText(sponsorFullUrl)
+      setCopiedSponsor(true)
+      setAnnouncement('Sponsor backing link copied.')
+      window.setTimeout(() => {
+        setCopiedSponsor(false)
+      }, 2200)
+    } catch {
+      setAnnouncement('Copy the sponsor link manually from the box.')
     }
   }
 
@@ -843,6 +943,122 @@ export function Create() {
                 asset, ordered wallets, deadlines, and final outcome.
               </p>
 
+              {sponsorAllowed ? (
+                <div className="ct-sponsor-create-box">
+                  <label className="ct-checkbox-row" htmlFor="create-sponsor-enabled">
+                    <input
+                      id="create-sponsor-enabled"
+                      type="checkbox"
+                      checked={sponsorEnabled}
+                      onChange={(event) => {
+                        setSponsorEnabled(event.target.checked)
+                        if (!event.target.checked) {
+                          setErrors((prev) => {
+                            const rest = { ...prev }
+                            delete rest.sponsor
+                            delete rest.sponsorPlans
+                            return rest
+                          })
+                        }
+                      }}
+                    />
+                    <span>
+                      <strong>Add one conditional sponsor (optional · v5)</strong> — covers the gap
+                      between ordinary limits and optional reserves if ordinary funds reach 70%
+                      (rounded up).
+                    </span>
+                  </label>
+
+                  {sponsorEnabled ? (
+                    <div className="ct-stack--sm">
+                      <div className="ct-field">
+                        <label className="ct-label" htmlFor="create-sponsor-address">
+                          Sponsor wallet
+                        </label>
+                        <input
+                          id="create-sponsor-address"
+                          type="text"
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="0x..."
+                          className="ct-input ct-input--mono"
+                          value={sponsorAddress}
+                          aria-invalid={errors.sponsor ? 'true' : undefined}
+                          aria-describedby={
+                            errors.sponsor ? 'create-sponsor-error' : 'create-sponsor-hint'
+                          }
+                          onChange={(event) => {
+                            setSponsorAddress(event.target.value)
+                          }}
+                        />
+                        <p className="ct-hint" id="create-sponsor-hint">
+                          Must be distinct from the four invitees and recipient. Collection opens
+                          only after this wallet funds its private cap before the cutoff.
+                        </p>
+                        {errors.sponsor ? (
+                          <p className="ct-error" id="create-sponsor-error" role="alert">
+                            {errors.sponsor}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      {!isMenu && parsedMoney.amount !== null ? (
+                        <p className="ct-hint">
+                          Qualifying ordinary threshold:{' '}
+                          <strong className="ct-num">
+                            {formatTokenAmount(sponsorThreshold(parsedMoney.amount))} {TOKEN_SYMBOL}
+                          </strong>{' '}
+                          (<span className="ct-mono">ceil(70%)</span>). Ordinary → Sponsor →
+                          Reserve.
+                        </p>
+                      ) : null}
+
+                      {isMenu ? (
+                        <div className="ct-stack--xs">
+                          <p className="ct-label">Plans eligible for sponsor matching</p>
+                          {([0, 1, 2] as const).map((idx) => (
+                            <label
+                              className="ct-checkbox-row"
+                              key={idx}
+                              htmlFor={`create-sponsor-plan-${String(idx + 1)}`}
+                            >
+                              <input
+                                id={`create-sponsor-plan-${String(idx + 1)}`}
+                                type="checkbox"
+                                checked={sponsorPlans[idx]}
+                                onChange={(event) => {
+                                  setSponsorPlans((prev) => {
+                                    const next: [boolean, boolean, boolean] = [...prev]
+                                    next[idx] = event.target.checked
+                                    return next
+                                  })
+                                }}
+                              />
+                              <span>
+                                Rank {String(idx + 1)}
+                                {previewMenu.prices[idx] > 0n
+                                  ? ` · ${formatTokenAmount(previewMenu.prices[idx])} ${TOKEN_SYMBOL} (qualifies at ${formatTokenAmount(sponsorThreshold(previewMenu.prices[idx]))})`
+                                  : ''}
+                              </span>
+                            </label>
+                          ))}
+                          {errors.sponsorPlans ? (
+                            <p className="ct-error" role="alert">
+                              {errors.sponsorPlans}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              ) : !isMenu && settlementMode === 'timed' ? (
+                <p className="ct-hint">
+                  Conditional sponsors apply to immediate single bills and ranked purchase menus
+                  (not timed coverage locks).
+                </p>
+              ) : null}
+
               <div className="ct-form-grid">
                 <div className="ct-field">
                   <label className="ct-label" htmlFor="create-cutoff">
@@ -995,6 +1211,15 @@ export function Create() {
                   : {})}
               />
             )}
+
+            {sponsorActive && sponsorAddress.trim() ? (
+              <SponsorPolicySummary
+                sponsorAddress={sponsorAddress.trim()}
+                eligiblePlans={sponsorMask}
+                price={isMenu ? previewMenu.prices[0] : (parsedMoney.amount ?? 0n)}
+                menu={isMenu ? previewMenu : undefined}
+              />
+            ) : null}
           </aside>
         </div>
       ) : null}
@@ -1083,6 +1308,15 @@ export function Create() {
               <AlertIcon />
               <span>{publishError}</span>
             </div>
+          ) : null}
+
+          {sponsorActive && sponsorAddress.trim() ? (
+            <SponsorPolicySummary
+              sponsorAddress={sponsorAddress.trim()}
+              eligiblePlans={sponsorMask}
+              price={isMenu ? previewMenu.prices[0] : (parsedMoney.amount ?? 0n)}
+              menu={isMenu ? previewMenu : undefined}
+            />
           ) : null}
 
           <div className="ct-btn-row">
@@ -1223,6 +1457,32 @@ export function Create() {
                 </button>
                 <a className="ct-btn ct-btn--secondary" href={verifyPath}>
                   Open verifier
+                </a>
+              </div>
+            </div>
+          ) : null}
+
+          {sponsorActive ? (
+            <div className="ct-panel ct-stack--sm">
+              <p className="ct-label">Sponsor backing &amp; receipt link</p>
+              <p className="ct-muted">
+                Share this with the designated sponsor first. Contributor collection opens once
+                sponsor backing confirms before the cutoff.
+              </p>
+              <div className="ct-url-box">{sponsorPath}</div>
+              <div className="ct-btn-row">
+                <button
+                  type="button"
+                  className="ct-btn ct-btn--secondary"
+                  onClick={() => {
+                    void handleCopySponsor()
+                  }}
+                >
+                  {copiedSponsor ? <CheckIcon size={18} /> : <CopyIcon size={18} />}
+                  {copiedSponsor ? 'Copied sponsor link' : 'Copy sponsor link'}
+                </button>
+                <a className="ct-btn ct-btn--secondary" href={sponsorPath}>
+                  Open sponsor view
                 </a>
               </div>
             </div>

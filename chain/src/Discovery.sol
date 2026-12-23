@@ -55,7 +55,7 @@ abstract contract Discovery is SafetyNet {
     }
 
     // Capped equal shares cover iff the authorized caps sum to at least the price.
-    // Eight bounded fields fit in uint64. Always evaluate all three ranks.
+    // Nine bounded fields fit in uint64. Always evaluate all three ranks.
     function candidate() internal {
         uint8 j = stage;
         ebool yes = FHE.asEbool(true);
@@ -63,7 +63,12 @@ abstract contract Discovery is SafetyNet {
         for (uint256 i; i < 4; i++) {
             yes = FHE.and(yes, approvals[i][j]);
             total = FHE.add(total, slots[i].ordinary);
-            if (choices.quoteExpiry == 0) total = FHE.add(total, permittedReserve(i, j));
+        }
+        if (sponsor != address(0)) total = FHE.add(total, matchCap(choices.prices[j], total, j));
+        if (choices.quoteExpiry == 0) {
+            for (uint256 i; i < 4; i++) {
+                total = FHE.add(total, permittedReserve(i, j));
+            }
         }
         ebool feasible = FHE.and(yes, FHE.ge(total, choices.prices[j]));
         if (j == 0) winner = FHE.asEuint8(0);

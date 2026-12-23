@@ -16,13 +16,13 @@ abstract contract Receipts is PaymentTypes {
     function revise(uint8 i) internal {
         Slot storage s = slots[i];
         Receipt storage r = s.receipt;
-        address owner = bill.owners[i];
+        address owner = sourceOwner(i);
         r.revision++;
         r.deposited = disclose(FHE.add(FHE.add(s.backing, s.credit), s.returned), owner);
         // Only the residual above the ordinary ceiling can consume reserve.
-        euint64 ordinaryUsed = FHE.min(s.charge, s.ordinary);
+        euint64 ordinaryUsed = i == 4 ? FHE.asEuint64(0) : FHE.min(s.charge, s.ordinary);
         r.ordinaryUsed = disclose(ordinaryUsed, owner);
-        r.reserveUsed = disclose(FHE.sub(s.charge, ordinaryUsed), owner);
+        r.reserveUsed = disclose(i == 4 ? ordinaryUsed : FHE.sub(s.charge, ordinaryUsed), owner);
         r.charged = disclose(s.charge, owner);
         r.returned = disclose(s.returned, owner);
         r.outstanding = disclose(s.credit, owner);

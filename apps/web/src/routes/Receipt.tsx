@@ -13,6 +13,7 @@ import {
   useWalletState,
   type DecryptedReceipt,
   type RoundStatusData,
+  type SponsorStatusData,
 } from '../lib/runtime.js'
 import type { PrivateSession } from '../wallet/session.js'
 
@@ -22,6 +23,7 @@ export function Receipt({ roundParam }: { roundParam: string }) {
   const checksummedRound = tryChecksum(roundParam)
 
   const [roundStatus, setRoundStatus] = useState<RoundStatusData | null>(null)
+  const [sponsorInfo, setSponsorInfo] = useState<SponsorStatusData | null>(null)
   const [statusLoadState, setStatusLoadState] = useState<'loading' | 'ready' | 'unavailable'>(
     checksummedRound ? 'loading' : 'unavailable',
   )
@@ -58,11 +60,16 @@ export function Receipt({ roundParam }: { roundParam: string }) {
     setStatusError(null)
     try {
       const next = await runtime.reconcileStatus(checksummedRound)
+      const sponsorData = runtime.getSponsorStatus
+        ? await runtime.getSponsorStatus(checksummedRound).catch(() => null)
+        : null
       setRoundStatus(next)
+      setSponsorInfo(sponsorData)
       setStatusLoadState('ready')
       return next
     } catch (err) {
       setRoundStatus(null)
+      setSponsorInfo(null)
       setStatusLoadState('unavailable')
       setStatusError(
         err instanceof Error
@@ -78,14 +85,19 @@ export function Receipt({ roundParam }: { roundParam: string }) {
     if (!checksummedRound) return
     runtime
       .reconcileStatus(checksummedRound)
-      .then((next) => {
+      .then(async (next) => {
+        const sponsorData = runtime.getSponsorStatus
+          ? await runtime.getSponsorStatus(checksummedRound).catch(() => null)
+          : null
         if (!active) return
         setRoundStatus(next)
+        setSponsorInfo(sponsorData)
         setStatusLoadState('ready')
       })
       .catch((err: unknown) => {
         if (!active) return
         setRoundStatus(null)
+        setSponsorInfo(null)
         setStatusLoadState('unavailable')
         setStatusError(
           err instanceof Error
@@ -392,6 +404,11 @@ export function Receipt({ roundParam }: { roundParam: string }) {
             <a className="ct-btn ct-btn--secondary" href={`/r/${checksummedRound}/status`}>
               View payment status
             </a>
+            {sponsorInfo ? (
+              <a className="ct-btn ct-btn--secondary" href={`/r/${checksummedRound}/sponsor`}>
+                Sponsor receipt
+              </a>
+            ) : null}
             <a className="ct-btn ct-btn--quiet" href={`/r/${checksummedRound}`}>
               Back to invitation
             </a>
