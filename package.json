@@ -43,6 +43,9 @@
     "test": "vitest run && forge test --root chain",
     "build": "npm run build --workspace apps/web",
     "dev": "npm run dev --workspace apps/web",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test:reference && forge build --root chain && forge test --root chain && npm run test:integration && npm run build && npm run test:e2e"
+    "abi": "forge build --root chain && node packages/protocol/scripts/generate-abi.ts",
+    "abi:check": "node packages/protocol/scripts/generate-abi.ts --check",
+    "test:splits": "vitest run packages/reference/test/vectors.test.ts && node tests/integration/split-shards.mjs",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test:reference && forge build --root chain && npm run abi:check && forge test --root chain && npm run test:integration && npm run build && npm run test:e2e"
   }
 }

@@ -1,0 +1,113 @@
+{
+  "mode": "local",
+  "status": "verified",
+  "scope": "US1 immediate escrow, four synthetic identities, Forge FHE harness and FaultingToken",
+  "chainId": 31337,
+  "checks": {
+    "invoiceBaseUnits": "1200000000",
+    "confirmedRecipientTransfers": 1,
+    "ownerBalancesReconciled": true,
+    "conservation": true,
+    "closedWithZeroOutstanding": true,
+    "replayDenied": true,
+    "tokenReentryDenied": true,
+    "organizerProviderAndOutsiderDenied": true,
+    "oneUnitDeficitReturned": true,
+    "partialPayoutHeld": true
+  },
+  "differential": { "orderedCases": 146410, "shortfalls": 2002, "forgeShards": 1024, "mismatches": 0 },
+  "runtimeBytes": {
+    "Factory": 16531,
+    "Round": 12830
+  },
+  "budgetSource": "Local action gas deltas with harness metering, excluding deployment. HCU reset between calls. Peak of four commits shown. These are not live fee estimates.",
+  "stages": [
+    {
+      "action": "commit",
+      "gas": 1954432,
+      "hcu": 2117450,
+      "depth": 1172000
+    },
+    {
+      "action": "requestReadiness",
+      "gas": 275571,
+      "hcu": 149000,
+      "depth": 105000
+    },
+    {
+      "action": "resolveReadiness",
+      "gas": 292777,
+      "hcu": 0,
+      "depth": 0
+    },
+    {
+      "action": "level",
+      "gas": 779306,
+      "hcu": 7203000,
+      "depth": 2880000
+    },
+    {
+      "action": "allocationAndDecisionRequest",
+      "gas": 1220441,
+      "hcu": 4486192,
+      "depth": 2358000
+    },
+    {
+      "action": "resolveDecisionAndPay",
+      "gas": 795149,
+      "hcu": 807192,
+      "depth": 400032
+    },
+    {
+      "action": "resolvePayoutAndReturn",
+      "gas": 4579181,
+      "hcu": 7973256,
+      "depth": 2179000
+    },
+    {
+      "action": "resolveClosure",
+      "gas": 290931,
+      "hcu": 0,
+      "depth": 0
+    }
+  ],
+  "splitMeter": {
+    "mode": "Read-only chain 97 eth_call with temporary instrumentation delegating to the pinned HCULimit implementation. Isolated circuit deltas exclude synthetic setup and proof requests.",
+    "block": "150013372",
+    "implementation": "0x420e8C868e8B304807e3aee3c78b08c07acf0d58",
+    "level": {
+      "hcu": 7203000,
+      "depth": 2880000
+    },
+    "allocation": {
+      "hcu": 4412192,
+      "depth": 2358000
+    }
+  },
+  "uiChecks": {
+    "suite": "tests/e2e/payment.spec.ts",
+    "viewports": ["desktop", "mobile-320px"],
+    "passed": 12,
+    "axeViolations": 0,
+    "tasteReview": "No findings on /, /playground, and /create at 1440, 1024, 768, 390, and 320px (including 32px root zoom and reduced motion)",
+    "verified": [
+      "Create inline validation, keyboard reorder, frozen preview, and draft cancellation",
+      "Published request removes edits and exposes safe /r/:round link and Escape-closing QR dialog with focus return",
+      "Signed-out invitation shows disclosures, validates decimals, confirms explicit zero, wipes limit on chain switch, restores focus on rejected approval, and commits",
+      "Status lifecycle transitions and generic private shortfall message without gap or blame",
+      "Private receipt stays masked in DOM and ARIA tree, hides amounts, wipes synchronously on account switch, and displays explicit denial for unauthorized wallets",
+      "Live testnet funding remains disabled by default without a localhost test fixture",
+      "Zero private values written to localStorage, sessionStorage, or URL"
+    ]
+  },
+  "reproduce": [
+    "npm run verify",
+    "forge test --root chain --match-test testUnequalPayment -vv",
+    "npm run test:splits",
+    "node tests/integration/split-meter.mjs"
+  ],
+  "untested": [
+    "Live four-wallet payment and recovery"
+  ],
+  "publicFundingEnabled": false
+}

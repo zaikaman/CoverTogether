@@ -1,0 +1,415 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { RoundPhase } from '@covertogether/protocol'
+import { InvoiceSheet, type InvoiceStatusTone } from '../components/InvoiceSheet.js'
+import { NeutralGroupMotif } from '../components/GroupArt.js'
+import { Deadline } from '../components/Deadline.js'
+import { AlertIcon, CheckIcon, RefreshIcon } from '../components/Icons.js'
+import {
+  TOKEN_SYMBOL,
+  formatTokenAmount,
+  isUserRejection,
+  tryChecksum,
+  usePaymentRuntime,
+  type RoundStatusData,
+} from '../lib/runtime.js'
+
+function describePhase(phase: RoundPhase): {
+  label: string
+  tone: InvoiceStatusTone
+  message: string
+  detail: string
+  pending: boolean
+} {
+  switch (phase) {
+    case 'collecting':
+      return {
+        label: 'Collecting',
+        tone: 'neutral',
+        message: 'Waiting for the group.',
+        detail:
+          'Participation counts remain hidden by default. Once all four invited wallets submit before the cutoff, anyone can advance the round.',
+        pending: true,
+      }
+    case 'computing':
+      return {
+        label: 'Calculating',
+        tone: 'neutral',
+        message: 'Working out the shares.',
+        detail:
+          'Smart Split runs on encrypted limits in fixed steps. You can refresh this page or return at any time.',
+        pending: true,
+      }
+    case 'verifying':
+      return {
+        label: 'Verifying',
+        tone: 'neutral',
+        message: 'Checking whether the bill is covered.',
+        detail:
+          'No success indicator is shown until the final decision is verified on chain before the deadline.',
+        pending: true,
+      }
+    case 'covered':
+      return {
+        label: 'Funds locked',
+        tone: 'warning',
+        message: 'Funds locked for this invoice.',
+        detail: 'Waiting for the designated recipient to claim before the deadline.',
+        pending: true,
+      }
+    case 'paying':
+      return {
+        label: 'Paying',
+        tone: 'neutral',
+        message: 'Payment submitted. Waiting for confirmation.',
+        detail:
+          'Another payment or competing refund is blocked until this transfer is confirmed on chain.',
+        pending: true,
+      }
+    case 'paid':
+      return {
+        label: 'Paid',
+        tone: 'positive',
+        message: 'The provider received the full amount.',
+        detail:
+          'Individual charges and any unused returns remain private inside each owner receipt.',
+        pending: false,
+      }
+    case 'unsuccessful':
+      return {
+        label: 'Unsuccessful',
+        tone: 'warning',
+        message: "The group couldn't cover this bill.",
+        detail:
+          'The recipient received zero and every deposit is owed back to its original wallet. No gap or individual amount is disclosed.',
+        pending: false,
+      }
+    case 'expired':
+      return {
+        label: 'Expired',
+        tone: 'warning',
+        message: 'The deadline passed.',
+        detail: 'Original depositors can recover unspent funds without the organizer.',
+        pending: false,
+      }
+    case 'refunded':
+      return {
+        label: 'Refunded',
+        tone: 'neutral',
+        message: 'Returns confirmed.',
+        detail: 'All obligations for this round are settled.',
+        pending: false,
+      }
+    case 'cancelled':
+      return {
+        label: 'Cancelled',
+        tone: 'neutral',
+        message: 'This draft was cancelled.',
+        detail: 'No funds were locked and no further actions apply.',
+        pending: false,
+      }
+    default:
+      return {
+        label: 'Status unavailable',
+        tone: 'danger',
+        message: "We can't confirm the transfer yet.",
+        detail:
+          'Refresh status to check the latest confirmed block before taking any further action.',
+        pending: false,
+      }
+  }
+}
+
+export function Status({ roundParam }: { roundParam: string }) {
+  const runtime = usePaymentRuntime()
+  const checksummedRound = tryChecksum(roundParam)
+
+  const [status, setStatus] = useState<RoundStatusData | null>(null)
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'invalid' | 'unavailable'>(
+    checksummedRound ? 'loading' : 'invalid',
+  )
+  const [error, setError] = useState<string | null>(
+    checksummedRound ? null : 'This link does not contain a valid round address.',
+  )
+  const [advancing, setAdvancing] = useState(false)
+  const [actionNotice, setActionNotice] = useState<{
+    tone: 'warning' | 'danger' | 'success'
+    text: string
+  } | null>(null)
+  const [txHash, setTxHash] = useState<string | null>(null)
+  const advanceBtnRef = useRef<HTMLButtonElement | null>(null)
+
+  const load = useCallback(async () => {
+    if (!checksummedRound) {
+      setLoadState('invalid')
+      setError('This link does not contain a valid round address.')
+      return
+    }
+    setLoadState('loading')
+    setError(null)
+    try {
+      const next = await runtime.getStatus(checksummedRound)
+      setStatus(next)
+      setLoadState('ready')
+    } catch (err) {
+      setStatus(null)
+      setLoadState('unavailable')
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to read current confirmed state. Try refreshing.',
+      )
+    }
+  }, [checksummedRound, runtime])
+
+  useEffect(() => {
+    let active = true
+    if (!checksummedRound) return
+    runtime
+      .getStatus(checksummedRound)
+      .then((next) => {
+        if (!active) return
+        setStatus(next)
+        setLoadState('ready')
+      })
+      .catch((err: unknown) => {
+        if (!active) return
+        setStatus(null)
+        setLoadState('unavailable')
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to read current confirmed state. Try refreshing.',
+        )
+      })
+    return () => {
+      active = false
+    }
+  }, [checksummedRound, runtime])
+
+  const handleAdvance = async () => {
+    if (!status || !runtime.fundingEnabled) return
+    setActionNotice(null)
+    setAdvancing(true)
+    try {
+      const hash = await runtime.advanceRound(status.round, status.version)
+      setTxHash(hash)
+      setActionNotice({ tone: 'success', text: 'Advance transaction submitted.' })
+      await load()
+    } catch (err) {
+      if (isUserRejection(err)) {
+        setActionNotice({
+          tone: 'warning',
+          text: 'Advancing the round was cancelled. The round state is unchanged.',
+        })
+        window.setTimeout(() => {
+          advanceBtnRef.current?.focus()
+        }, 0)
+      } else {
+        setActionNotice({
+          tone: 'danger',
+          text: err instanceof Error ? err.message : 'Could not advance this round.',
+        })
+      }
+    } finally {
+      setAdvancing(false)
+    }
+  }
+
+  if (loadState === 'loading' && !status) {
+    return (
+      <div className="ct-narrow">
+        <h1 className="ct-page-title">Payment status</h1>
+        <div className="ct-panel">
+          <p className="ct-muted">Reading confirmed snapshot from BNB Smart Chain testnet...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (loadState === 'invalid' || loadState === 'unavailable' || !status) {
+    return (
+      <div className="ct-narrow">
+        <h1 className="ct-page-title">Payment status</h1>
+        <div className="ct-notice ct-notice--danger" role="alert">
+          <AlertIcon />
+          <span>{error ?? "We can't confirm the current round status yet."}</span>
+        </div>
+        <div className="ct-btn-row">
+          {checksummedRound ? (
+            <button
+              type="button"
+              className="ct-btn ct-btn--secondary"
+              onClick={() => {
+                void load()
+              }}
+            >
+              <RefreshIcon size={18} />
+              Refresh status
+            </button>
+          ) : null}
+          <a className="ct-btn ct-btn--primary" href="/">
+            Back to home
+          </a>
+        </div>
+      </div>
+    )
+  }
+
+  const info = describePhase(status.phase)
+  const returnLabel =
+    status.returns === 'closed'
+      ? 'Returns confirmed and round closed'
+      : status.returns === 'outstanding'
+        ? 'Returns still processing or claimable'
+        : 'No final return settled yet'
+
+  const activeDeadline = status.phase === 'collecting' ? status.terms.cutoff : status.terms.deadline
+
+  return (
+    <div className="ct-narrow">
+      <header>
+        <h1 className="ct-page-title">Payment status</h1>
+        <p className="ct-lead">
+          Authoritative public state for this round. Individual limits, running totals, and gaps are
+          never published.
+        </p>
+      </header>
+
+      <InvoiceSheet
+        kicker="Round invoice · Smart Split"
+        amount={formatTokenAmount(status.terms.price)}
+        unit={TOKEN_SYMBOL}
+        statusLabel={info.label}
+        statusTone={info.tone}
+        paid={status.phase === 'paid'}
+        recipient={status.terms.recipient}
+        assetAddress={status.terms.asset}
+        cutoff={status.terms.cutoff}
+        deadline={status.terms.deadline}
+        explorerBaseUrl={runtime.explorerBaseUrl}
+      />
+
+      <section className="ct-panel ct-stack--sm" aria-live="polite">
+        <div className="ct-status-art">
+          <NeutralGroupMotif phase={status.phase} />
+        </div>
+        <div style={{ textAlign: 'center' }} className="ct-stack--xs">
+          <h2 className="ct-section-title" style={{ margin: 0 }}>
+            {info.message}
+          </h2>
+          {info.pending ? (
+            <div>
+              <span className="ct-pending-indicator" aria-hidden="true">
+                <span className="ct-pending-dot" />
+                <span className="ct-pending-dot" />
+                <span className="ct-pending-dot" />
+              </span>
+            </div>
+          ) : null}
+          <p className="ct-muted">{info.detail}</p>
+        </div>
+
+        <dl className="ct-ledger">
+          <div className="ct-ledger-row">
+            <dt>Applicable deadline</dt>
+            <dd>
+              <Deadline unixSeconds={activeDeadline} />
+            </dd>
+          </div>
+          <div className="ct-ledger-row">
+            <dt>Return status</dt>
+            <dd>{returnLabel}</dd>
+          </div>
+        </dl>
+
+        {actionNotice ? (
+          <div className={`ct-notice ct-notice--${actionNotice.tone}`} role="status">
+            {actionNotice.tone === 'success' ? <CheckIcon /> : <AlertIcon />}
+            <span>{actionNotice.text}</span>
+          </div>
+        ) : null}
+
+        {txHash ? (
+          <p className="ct-muted">
+            Latest transaction: <span className="ct-mono">{txHash}</span>
+          </p>
+        ) : null}
+
+        {status.canAdvance ? (
+          <div className="ct-stack--xs">
+            <p className="ct-hint">
+              Anyone can advance an eligible round under its frozen rules. The wallet submitting the
+              transaction pays the network gas fee.
+            </p>
+            <button
+              ref={advanceBtnRef}
+              type="button"
+              className="ct-btn ct-btn--primary"
+              disabled={advancing || !runtime.fundingEnabled}
+              onClick={() => {
+                void handleAdvance()
+              }}
+            >
+              {advancing ? 'Advancing...' : 'Advance round'}
+            </button>
+          </div>
+        ) : null}
+
+        <div className="ct-btn-row">
+          <a className="ct-btn ct-btn--primary" href={`/r/${status.round}/receipt`}>
+            Open private receipt
+          </a>
+          <button
+            type="button"
+            className="ct-btn ct-btn--secondary"
+            onClick={() => {
+              void load()
+            }}
+          >
+            <RefreshIcon size={18} />
+            Refresh status
+          </button>
+          <a className="ct-btn ct-btn--quiet" href={`/r/${status.round}`}>
+            Back to invitation
+          </a>
+        </div>
+
+        <details className="ct-details">
+          <summary>Public transaction evidence</summary>
+          <div className="ct-details-body">
+            <dl className="ct-ledger">
+              <div className="ct-ledger-row">
+                <dt>Round contract</dt>
+                <dd className="ct-mono">{status.round}</dd>
+              </div>
+              <div className="ct-ledger-row">
+                <dt>Factory contract</dt>
+                <dd className="ct-mono">{status.factory}</dd>
+              </div>
+              <div className="ct-ledger-row">
+                <dt>Request ID</dt>
+                <dd className="ct-mono">{status.requestId}</dd>
+              </div>
+              <div className="ct-ledger-row">
+                <dt>Terms digest</dt>
+                <dd className="ct-mono">{status.termsDigest}</dd>
+              </div>
+              <div className="ct-ledger-row">
+                <dt>State version</dt>
+                <dd className="ct-num">{status.version.toString()}</dd>
+              </div>
+              <div className="ct-ledger-row">
+                <dt>Observed block</dt>
+                <dd className="ct-num">{status.observedBlock.toString()}</dd>
+              </div>
+              <div className="ct-ledger-row">
+                <dt>Block hash</dt>
+                <dd className="ct-mono">{status.observedBlockHash}</dd>
+              </div>
+            </dl>
+          </div>
+        </details>
+      </section>
+    </div>
+  )
+}

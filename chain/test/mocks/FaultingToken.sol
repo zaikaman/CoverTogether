@@ -13,8 +13,14 @@ contract FaultingToken is IConfidentialToken, ZamaBscConfig {
     mapping(address => mapping(address => bool)) private revoked;
     bool public shouldRevert;
     uint8 public deliveryPercent = 100;
+    bool private callback;
+    bool public reentryRejected;
     error OperatorExpired();
     error RejectedTransfer();
+
+    function attemptRecoveryDuringTransfer() external {
+        callback = true;
+    }
 
     function mint(address owner, uint64 amount) external {
         balances[owner] = FHE.asEuint64(amount);
@@ -39,6 +45,11 @@ contract FaultingToken is IConfidentialToken, ZamaBscConfig {
 
     function confidentialTransferFrom(address from, address to, euint64 amount) public returns (euint64 received) {
         if (shouldRevert) revert RejectedTransfer();
+        if (callback) {
+            callback = false;
+            (bool ok,) = msg.sender.call(abi.encodeWithSignature("recover(uint8,uint64)", 0, 1));
+            reentryRejected = !ok;
+        }
         if (msg.sender != from && (revoked[from][msg.sender] || operators[from][msg.sender] < block.timestamp)) {
             revert OperatorExpired();
         }

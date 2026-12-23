@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+import {Round} from "./Round.sol";
+import {Terms, MAX_FIELD} from "./PaymentTypes.sol";
+import {IConfidentialToken} from "./interfaces/IConfidentialToken.sol";
+
+contract Factory {
+    IConfidentialToken public immutable token;
+    mapping(address => bool) public isRound;
+    mapping(address => mapping(bytes32 => bool)) private salts;
+    event Published(bytes32 indexed requestId, address indexed round, address indexed organizer, bytes32 termsHash);
+
+    constructor(IConfidentialToken asset) {
+        require(
+            block.chainid == 31337
+                || (block.chainid == 97 && address(asset) == 0xbD875FBC6048461f703691793049Da082CeF9e78)
+        );
+        require(asset.decimals() == 6);
+        token = asset;
+    }
+
+    function publish(Terms calldata t, bytes32 salt) external returns (Round round) {
+        require(block.chainid == 97 || block.chainid == 31337);
+        require(t.asset == address(token) && t.recipient != address(0) && t.policyVersion == 1);
+        require(t.price > 0 && t.price <= MAX_FIELD && t.cutoff > block.timestamp && t.deadline > t.cutoff);
+        for (uint256 i; i < 4; i++) {
+            require(t.owners[i] != address(0));
+            for (uint256 j; j < i; j++) {
+                require(t.owners[i] != t.owners[j]);
+            }
+        }
+        require(salt != 0 && !salts[msg.sender][salt]);
+        salts[msg.sender][salt] = true;
+        bytes32 id = keccak256(abi.encode(block.chainid, address(this), msg.sender, salt, t));
+        round = new Round(t, msg.sender, id);
+        require(t.recipient != address(round));
+        isRound[address(round)] = true;
+        emit Published(id, address(round), msg.sender, round.termsHash());
+    }
+}

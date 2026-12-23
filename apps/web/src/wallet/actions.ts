@@ -1,0 +1,207 @@
+import {
+  encodeFunctionData,
+  decodeFunctionData,
+  getAddress,
+  type Address,
+  type PublicClient,
+  type WalletClient,
+  type Hex,
+} from 'viem'
+import { bscTestnet } from 'viem/chains'
+import { RoundAbi, IConfidentialTokenAbi } from '@covertogether/protocol/abi'
+import { commit, getStatus, type Call } from '@covertogether/protocol/round'
+import type { SnapshotReader } from '@covertogether/protocol/network'
+import { EXPECTED_TOKEN, type PreflightResult } from '@covertogether/protocol/preflight'
+import {
+  assertCurrentSession,
+  invalidateWalletSession,
+  runPrivate,
+  type PrivateSession,
+} from './session.js'
+import { encryptAmount, loadZamaTransport } from './zama.js'
+
+type Check = () => Promise<PreflightResult>
+export type FundingContext = { reader: SnapshotReader; check: Check; version: bigint; digest: Hex }
+export async function switchNetwork(wallet: WalletClient) {
+  invalidateWalletSession()
+  await wallet.switchChain({ id: 97 })
+}
+export async function feePreview(client: PublicClient, account: Address, call: Call) {
+  if ((await client.getChainId()) !== 97) throw Error('Wrong network.')
+  const [gas, gasPrice] = await Promise.all([
+    client.estimateGas({ account, to: call.to, data: call.data }),
+    client.getGasPrice(),
+  ])
+  return { gas, gasPrice, fee: gas * gasPrice }
+}
+function operator(session: PrivateSession, until: number): Call {
+  assertCurrentSession(session)
+  return {
+    chainId: 97,
+    to: getAddress(EXPECTED_TOKEN),
+    data: encodeFunctionData({
+      abi: IConfidentialTokenAbi,
+      functionName: 'setOperator',
+      args: [session.identity.round, until],
+    }),
+  }
+}
+export function revoke(session: PrivateSession) {
+  return operator(session, 0)
+}
+async function eligible(session: PrivateSession, context: FundingContext) {
+  const { reader, check, version, digest } = context
+  if (!(await runPrivate(session, check)).fundingReady) throw Error('Funding unavailable.')
+  const status = await runPrivate(session, () =>
+    getStatus(reader, getAddress(session.identity.round)),
+  )
+  if (
+    status.version !== version ||
+    status.termsDigest !== digest ||
+    status.phase !== 'collecting' ||
+    status.chainTime >= BigInt(status.terms.cutoff) ||
+    !status.terms.owners.some((owner) => owner.toLowerCase() === session.identity.account)
+  )
+    throw Error('Review the invitation again.')
+  return status
+}
+export async function approval(session: PrivateSession, context: FundingContext, until: number) {
+  const status = await eligible(session, context)
+  if (
+    !Number.isSafeInteger(until) ||
+    until <= Number(status.chainTime) ||
+    until > Math.min(status.terms.cutoff, Number(status.chainTime) + 300)
+  )
+    throw Error('Approval must expire within five minutes and by cutoff.')
+  return operator(session, until)
+}
+export async function encryptedSubmission(
+  session: PrivateSession,
+  context: FundingContext,
+  limit: bigint,
+  nonce: bigint,
+) {
+  const status = await eligible(session, context)
+  const { encryptedValues, inputProof } = await encryptAmount(session, limit)
+  const input = encryptedValues[0]
+  if (!input) throw Error('Encryption unavailable.')
+  return runPrivate(session, () =>
+    commit(
+      context.reader,
+      status.round,
+      status.version,
+      status.termsDigest,
+      input,
+      inputProof,
+      nonce,
+    ),
+  )
+}
+async function checkWallet(session: PrivateSession, wallet: WalletClient) {
+  const [chain, accounts] = await runPrivate(session, () =>
+    Promise.all([wallet.getChainId(), wallet.getAddresses()]),
+  )
+  if (chain !== 97 || accounts[0]?.toLowerCase() !== session.identity.account)
+    throw Error('Wallet changed.')
+}
+// Explicit confirmation only. No automatic retry after a rejected or uncertain write.
+export async function submit(
+  session: PrivateSession,
+  wallet: WalletClient,
+  call: Call,
+  context: FundingContext,
+) {
+  assertCurrentSession(session)
+  const { to, data } = call
+  if (to.toLowerCase() === EXPECTED_TOKEN) {
+    const decoded = decodeFunctionData({ abi: IConfidentialTokenAbi, data })
+    if (
+      decoded.functionName !== 'setOperator' ||
+      decoded.args[0].toLowerCase() !== session.identity.round
+    )
+      throw Error('Unexpected operator.')
+    const until = decoded.args[1]
+    if (until !== 0) await approval(session, context, until)
+  } else if (to.toLowerCase() === session.identity.round) {
+    const decoded = decodeFunctionData({ abi: RoundAbi, data })
+    if (decoded.functionName !== 'commit' || decoded.args[3] !== context.digest)
+      throw Error('Review the invitation again.')
+    await eligible(session, context)
+  } else throw Error('Unexpected destination.')
+  await checkWallet(session, wallet)
+  return runPrivate(session, () =>
+    wallet.sendTransaction({
+      account: session.identity.account,
+      chain: bscTestnet,
+      to,
+      data,
+    }),
+  )
+}
+
+// A permit is a read signature scoped to one escrow. This path never sends a transaction.
+export async function authorizeReceipt(
+  session: PrivateSession,
+  reader: SnapshotReader,
+  wallet: WalletClient,
+) {
+  return runPrivate(session, async () => {
+    const round = getAddress(session.identity.round)
+    const status = await getStatus(reader, round)
+    const slot = status.terms.owners.findIndex((a) => a.toLowerCase() === session.identity.account)
+    if (slot < 0) throw Error('No owner receipt.')
+    const handles = await reader.client.readContract({
+      address: round,
+      abi: RoundAbi,
+      functionName: 'receiptHandles',
+      args: [slot],
+      account: session.identity.account,
+      blockNumber: status.observedBlock,
+    })
+    const [relayer, { ZamaSDK, MemoryStorage }, { createConfig }, { bscTestnet: chain }] =
+      await Promise.all([
+        loadZamaTransport(session),
+        import('@zama-fhe/sdk'),
+        import('@zama-fhe/sdk/viem'),
+        import('@zama-fhe/sdk/chains'),
+      ])
+    await checkWallet(session, wallet)
+    assertCurrentSession(session)
+    const storage = new MemoryStorage()
+    const sdk = new ZamaSDK(
+      createConfig({
+        publicClient: reader.client,
+        walletClient: wallet,
+        chains: [chain],
+        relayers: { 97: relayer },
+        storage,
+        permitStorage: storage,
+      }),
+    )
+    const dispose = () => {
+      sdk.dispose()
+    }
+    session.cleanup.add(dispose)
+    try {
+      await runPrivate(session, () => sdk.permits.grantPermit([round]))
+      const { deposited, charged, returned, outstanding, accepted, revision } = handles
+      const fields = [deposited, charged, returned, outstanding, accepted]
+      const values = await runPrivate(session, () =>
+        sdk.decryption.decryptValues(
+          fields.map((encryptedValue) => ({ contractAddress: round, encryptedValue })),
+        ),
+      )
+      if (fields.some((h) => values[h] === undefined)) throw Error('Incomplete receipt.')
+      return {
+        revision,
+        deposited: values[deposited],
+        charged: values[charged],
+        returned: values[returned],
+        outstanding: values[outstanding],
+        accepted: values[accepted],
+      }
+    } finally {
+      if (session.cleanup.delete(dispose)) dispose()
+    }
+  })
+}

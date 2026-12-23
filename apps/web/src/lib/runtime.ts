@@ -1,0 +1,421 @@
+import {
+  createContext,
+  createElement,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react'
+import { formatAmount } from '@covertogether/reference'
+import type { Address, Hash, RoundPhase } from '@covertogether/protocol'
+import { createNetwork, validateAddress } from '@covertogether/protocol/network'
+import { EXPECTED_TOKEN } from '@covertogether/protocol/preflight'
+import { advance, getStatus, type Terms } from '@covertogether/protocol/round'
+import { formatEther, getAddress, type WalletClient } from 'viem'
+import {
+  closePrivateSession,
+  invalidateWalletSession,
+  loadWalletConfig,
+  openPrivateSession,
+  runPrivate,
+  watchWallet,
+  type PrivateSession,
+} from '../wallet/session.js'
+
+export const LIVE_FUNDING_ENABLED: boolean = false
+export const isLiveFundingEnabled = (): boolean => LIVE_FUNDING_ENABLED
+export const TOKEN_SYMBOL = 'cUSDCMock'
+export const BSC_TESTNET_EXPLORER = 'https://testnet.bscscan.com'
+
+export type RoundStatusData = {
+  factory: Address
+  round: Address
+  requestId: Hash
+  termsDigest: Hash
+  policyVersion: number
+  organizer: Address
+  terms: Terms
+  state: number
+  outcome: number
+  version: bigint
+  stage: number
+  canAdvance: boolean
+  phase: RoundPhase
+  returns: 'pending' | 'outstanding' | 'closed'
+  observedBlock: bigint
+  observedBlockHash: Hash
+  chainTime: bigint
+  deadlines: readonly bigint[]
+}
+
+export type WalletState = {
+  connected: boolean
+  account: Address | null
+  chainId: number | null
+}
+
+export type DecryptedReceipt = {
+  revision: bigint
+  deposited: bigint
+  ordinaryCharged: bigint
+  extraCharged: bigint
+  charged: bigint
+  returned: bigint
+  outstanding: bigint
+  accepted: boolean
+  returnState: 'pending' | 'claimable' | 'submitted' | 'confirmed' | 'partial'
+  txHash?: Hash
+}
+
+export type FeeEstimate = { gas: bigint; gasPrice: bigint; fee: bigint }
+
+export type PublishResult = { round: Address; requestId: Hash; txHash: Hash }
+
+export type PaymentRuntime = {
+  readonly label: string
+  readonly isFixture: boolean
+  readonly fundingEnabled: boolean
+  readonly explorerBaseUrl: string
+  getWalletState: () => WalletState
+  subscribeWallet: (listener: (state: WalletState) => void) => () => void
+  connectWallet: () => Promise<WalletState>
+  disconnectWallet: () => Promise<void>
+  switchNetwork: () => Promise<void>
+  getStatus: (round: Address) => Promise<RoundStatusData>
+  publish: (terms: Terms) => Promise<PublishResult>
+  feePreview: (round: Address, amount: bigint) => Promise<FeeEstimate>
+  approveOperator: (
+    session: PrivateSession,
+    status: RoundStatusData,
+    until: number,
+  ) => Promise<Hash>
+  revokeOperator: (session: PrivateSession) => Promise<Hash>
+  commitLimit: (
+    session: PrivateSession,
+    status: RoundStatusData,
+    amount: bigint,
+    nonce: bigint,
+  ) => Promise<Hash>
+  advanceRound: (round: Address, version: bigint) => Promise<Hash>
+  authorizeReceipt: (session: PrivateSession, round: Address) => Promise<DecryptedReceipt>
+}
+
+export function formatTokenAmount(baseUnits: bigint): string {
+  const plain = formatAmount(baseUnits)
+  const [whole = '0', fraction] = plain.split('.')
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return fraction ? `${grouped}.${fraction}` : grouped
+}
+
+export function formatFee(wei: bigint): string {
+  const ether = formatEther(wei)
+  const [whole = '0', fraction = ''] = ether.split('.')
+  const trimmed = fraction.slice(0, 6).replace(/0+$/, '')
+  return trimmed ? `${whole}.${trimmed} tBNB` : `${whole} tBNB`
+}
+
+export function isUserRejection(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const record = error as { code?: unknown; name?: unknown; message?: unknown }
+  if (record.code === 4001 || record.code === 'ACTION_REJECTED') return true
+  if (record.name === 'UserRejectedRequestError') return true
+  const msg = typeof record.message === 'string' ? record.message.toLowerCase() : ''
+  return (
+    msg.includes('rejected') || msg.includes('denied transaction') || msg.includes('user cancelled')
+  )
+}
+
+export function isPermissionDenied(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const record = error as { code?: unknown; message?: unknown }
+  if (record.code === 'denied') return true
+  const msg = typeof record.message === 'string' ? record.message.toLowerCase() : ''
+  return (
+    msg.includes('unauthorized') ||
+    msg.includes('access denied') ||
+    msg.includes('no owner receipt') ||
+    msg.includes('not allowed') ||
+    msg.includes('permission')
+  )
+}
+
+export function isAbortError(error: unknown): boolean {
+  if (error instanceof DOMException && error.name === 'AbortError') return true
+  if (error && typeof error === 'object' && 'name' in error) {
+    return (error as { name?: unknown }).name === 'AbortError'
+  }
+  return false
+}
+
+export function safeValidateAddress(value: string): Address | null {
+  try {
+    validateAddress(value)
+    return value
+  } catch {
+    return null
+  }
+}
+
+export function tryChecksum(value: string): Address | null {
+  try {
+    return getAddress(value)
+  } catch {
+    return null
+  }
+}
+
+export function getEnvFactory(): Address | null {
+  const raw = import.meta.env.VITE_FACTORY_ADDRESS as string | undefined
+  if (!raw) return null
+  return safeValidateAddress(raw)
+}
+
+function getRpcUrl(): string {
+  return (
+    (import.meta.env.VITE_PUBLIC_RPC_URL as string | undefined) ??
+    'https://data-seed-prebsc-1-s1.bnbchain.org:8545'
+  )
+}
+
+function createLiveRuntime(): PaymentRuntime {
+  let walletConfigPromise: ReturnType<typeof loadWalletConfig> | null = null
+  const getConfig = () => {
+    walletConfigPromise ??= loadWalletConfig()
+    return walletConfigPromise
+  }
+  let cachedState: WalletState = { connected: false, account: null, chainId: null }
+  const listeners = new Set<(state: WalletState) => void>()
+
+  const notify = (next: WalletState) => {
+    cachedState = next
+    invalidateWalletSession(
+      next.connected && next.account && next.chainId !== null
+        ? { account: next.account, chainId: next.chainId }
+        : undefined,
+    )
+    for (const fn of listeners) fn(next)
+  }
+
+  const getReader = () => {
+    const factory = getEnvFactory()
+    if (!factory) {
+      throw new Error('No chain 97 factory manifest is configured for this build.')
+    }
+    return createNetwork({ rpcUrl: getRpcUrl(), factory })
+  }
+
+  return {
+    label: 'BNB testnet · Funding paused',
+    isFixture: false,
+    fundingEnabled: LIVE_FUNDING_ENABLED,
+    explorerBaseUrl: BSC_TESTNET_EXPLORER,
+    getWalletState: () => cachedState,
+    subscribeWallet: (listener) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    connectWallet: async () => {
+      const config = await getConfig()
+      const { connect, getConnection, watchConnection } = await import('wagmi/actions')
+      const [connector] = config.connectors
+      watchConnection(config, {
+        onChange: (conn) => {
+          notify({
+            connected: conn.isConnected,
+            account: conn.address ?? null,
+            chainId: conn.chainId ?? null,
+          })
+        },
+      })
+      await connect(config, { connector })
+      const conn = getConnection(config)
+      const next: WalletState = {
+        connected: conn.isConnected,
+        account: conn.address ?? null,
+        chainId: conn.chainId ?? null,
+      }
+      notify(next)
+      return next
+    },
+    disconnectWallet: async () => {
+      const config = await getConfig()
+      const { disconnect } = await import('wagmi/actions')
+      await disconnect(config)
+      closePrivateSession()
+      notify({ connected: false, account: null, chainId: null })
+    },
+    switchNetwork: async () => {
+      const config = await getConfig()
+      const { getWalletClient } = await import('wagmi/actions')
+      const { switchNetwork: doSwitch } = await import('../wallet/actions.js')
+      const client = (await getWalletClient(config)) as unknown as WalletClient
+      await doSwitch(client)
+    },
+    getStatus: async (round) => {
+      const reader = getReader()
+      const raw = await getStatus(reader, round)
+      const returnsState: RoundStatusData['returns'] =
+        raw.returns === 'closed'
+          ? 'closed'
+          : raw.returns === 'outstanding'
+            ? 'outstanding'
+            : 'pending'
+      return {
+        ...raw,
+        returns: returnsState,
+      }
+    },
+    publish: () =>
+      Promise.reject(
+        new Error('Live testnet funding is paused until Phase 4 recovery checks pass.'),
+      ),
+    feePreview: () => Promise.reject(new Error('Fee estimates require a live configured round.')),
+    approveOperator: () =>
+      Promise.reject(
+        new Error('Live testnet funding is paused until Phase 4 recovery checks pass.'),
+      ),
+    revokeOperator: async (session) => {
+      const config = await getConfig()
+      const { getWalletClient } = await import('wagmi/actions')
+      const { revoke, submit } = await import('../wallet/actions.js')
+      const client = (await getWalletClient(config)) as unknown as WalletClient
+      const reader = getReader()
+      const call = revoke(session)
+      return submit(session, client, call, {
+        reader,
+        version: 0n,
+        digest: '0x0000000000000000000000000000000000000000000000000000000000000000',
+        check: () =>
+          Promise.resolve({ fundingReady: false, recoveryAvailable: true, reasons: ['paused'] }),
+      })
+    },
+    commitLimit: () =>
+      Promise.reject(
+        new Error('Live testnet funding is paused until Phase 4 recovery checks pass.'),
+      ),
+    advanceRound: async (round, version) => {
+      if (!isLiveFundingEnabled()) {
+        throw new Error('Live testnet transactions are paused until Phase 4 recovery checks pass.')
+      }
+      const config = await getConfig()
+      const { getWalletClient } = await import('wagmi/actions')
+      const reader = getReader()
+      const call = await advance(reader, round, version)
+      const client = await getWalletClient(config)
+      return client.sendTransaction({
+        to: call.to,
+        data: call.data,
+      })
+    },
+    authorizeReceipt: async (session) => {
+      const config = await getConfig()
+      const { getWalletClient } = await import('wagmi/actions')
+      const { authorizeReceipt: readReceipt } = await import('../wallet/actions.js')
+      await watchWallet(session, config)
+      const client = (await getWalletClient(config)) as unknown as WalletClient
+      const reader = getReader()
+      const result = await readReceipt(session, reader, client)
+      const toBigIntValue = (v: unknown): bigint => {
+        if (typeof v === 'bigint') return v
+        if (typeof v === 'number' || typeof v === 'string') return BigInt(v)
+        throw new Error('Incomplete receipt field.')
+      }
+      const deposited = toBigIntValue(result.deposited)
+      const charged = toBigIntValue(result.charged)
+      const returned = toBigIntValue(result.returned)
+      const outstanding = toBigIntValue(result.outstanding)
+      const accepted = Boolean(result.accepted)
+      return {
+        revision: result.revision,
+        deposited,
+        ordinaryCharged: charged,
+        extraCharged: 0n,
+        charged,
+        returned,
+        outstanding,
+        accepted,
+        returnState: outstanding > 0n ? 'claimable' : returned > 0n ? 'confirmed' : 'pending',
+      }
+    },
+  }
+}
+
+type TestBridge = Omit<PaymentRuntime, 'isFixture'> & {
+  label: string
+}
+
+export function resolvePaymentRuntime(): PaymentRuntime {
+  const isLocalHost =
+    window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'
+  const candidate = isLocalHost
+    ? (window as unknown as { __COVERTOGETHER_TEST_RUNTIME__?: TestBridge })
+        .__COVERTOGETHER_TEST_RUNTIME__
+    : undefined
+
+  if (!candidate) return createLiveRuntime()
+
+  // Wrap fixture wallet events and receipt reads through real session generation guards.
+  return {
+    ...candidate,
+    isFixture: true,
+    subscribeWallet: (listener) => {
+      return candidate.subscribeWallet((next) => {
+        invalidateWalletSession(
+          next.connected && next.account && next.chainId !== null
+            ? { account: next.account, chainId: next.chainId }
+            : undefined,
+        )
+        listener(next)
+      })
+    },
+    disconnectWallet: async () => {
+      closePrivateSession()
+      await candidate.disconnectWallet()
+    },
+    switchNetwork: async () => {
+      invalidateWalletSession()
+      await candidate.switchNetwork()
+    },
+    authorizeReceipt: (session, round) =>
+      runPrivate(session, () => candidate.authorizeReceipt(session, round)),
+    approveOperator: (session, status, until) =>
+      runPrivate(session, () => candidate.approveOperator(session, status, until)),
+    commitLimit: (session, status, amount, nonce) =>
+      runPrivate(session, () => candidate.commitLimit(session, status, amount, nonce)),
+  }
+}
+
+export { EXPECTED_TOKEN, openPrivateSession, closePrivateSession, invalidateWalletSession }
+
+const RuntimeContext = createContext<PaymentRuntime | null>(null)
+
+export function PaymentRuntimeProvider({
+  runtime,
+  children,
+}: {
+  runtime: PaymentRuntime
+  children: ReactNode
+}) {
+  return createElement(RuntimeContext.Provider, { value: runtime }, children)
+}
+
+export function usePaymentRuntime(): PaymentRuntime {
+  const runtime = useContext(RuntimeContext)
+  if (!runtime) throw new Error('PaymentRuntimeProvider is missing.')
+  return runtime
+}
+
+export function useWalletState(): WalletState {
+  const runtime = usePaymentRuntime()
+  const [wallet, setWallet] = useState<WalletState>(() => runtime.getWalletState())
+
+  useEffect(() => {
+    return runtime.subscribeWallet((next) => {
+      setWallet(next)
+    })
+  }, [runtime])
+
+  return wallet
+}

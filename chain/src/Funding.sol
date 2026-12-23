@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+import {Receipts} from "./Receipts.sol";
+import {Phase, Slot, MAX_FIELD} from "./PaymentTypes.sol";
+import {IConfidentialToken} from "./interfaces/IConfidentialToken.sol";
+import {FHE, euint64, ebool} from "@fhevm/solidity/lib/FHE.sol";
+import {externalEuint64} from "encrypted-types/EncryptedTypes.sol";
+
+abstract contract Funding is Receipts {
+    mapping(bytes32 => bool) private used;
+    mapping(address => mapping(uint256 => bool)) private nonces;
+    uint8 internal submitted;
+    bool internal changed;
+
+    function commit(externalEuint64 input, bytes calldata proof, uint256 nonce, bytes32 digest) external transition {
+        require(phase == Phase.Collecting && block.timestamp < bill.cutoff && digest == termsHash);
+        uint8 i = 0;
+        while (i < 4 && bill.owners[i] != msg.sender) i++;
+        require(i < 4 && !nonces[msg.sender][nonce]);
+        bytes32 h = externalEuint64.unwrap(input);
+        require(proof.length != 0 && h != 0 && !used[h]);
+        used[h] = true;
+        nonces[msg.sender][nonce] = true;
+        euint64 value = FHE.fromExternal(input, proof);
+        accept(i, value);
+        submitted |= uint8(1 << i);
+        changed = true;
+    }
+
+    function accept(uint8 i, euint64 value) private {
+        Slot storage s = slots[i];
+        euint64 zero = FHE.asEuint64(0);
+        ebool eligible = FHE.and(FHE.not(s.accepted), FHE.eq(s.credit, 0));
+        eligible = FHE.and(eligible, FHE.le(value, MAX_FIELD));
+        // Reserve space for a full next deposit in the cumulative receipt.
+        eligible = FHE.and(eligible, FHE.le(s.returned, type(uint64).max - MAX_FIELD));
+        euint64 pull = FHE.select(eligible, value, zero);
+        FHE.allowTransient(pull, bill.asset);
+        euint64 received = IConfidentialToken(bill.asset).confidentialTransferFrom(msg.sender, address(this), pull);
+        ebool exact = FHE.and(eligible, FHE.eq(received, pull));
+        s.backing = FHE.select(exact, received, s.backing);
+        s.accepted = FHE.or(s.accepted, exact);
+        s.credit = FHE.add(s.credit, FHE.select(exact, zero, received));
+        FHE.allowThis(s.backing);
+        FHE.allowThis(s.accepted);
+        FHE.allowThis(s.credit);
+        revise(i, s.credit);
+    }
+}

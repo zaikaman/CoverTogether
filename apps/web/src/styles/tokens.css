@@ -1,0 +1,47 @@
+/* CoverTogether semantic design tokens (Fruitful × Family × Fold) */
+:root {
+  --ct-canvas: #faf9f5;
+  --ct-paper: #ffffff;
+  --ct-ink: #19241f;
+  --ct-evergreen: #123f32;
+  --ct-action: #087a50;
+  --ct-action-hover: #05613f;
+  --ct-mint: #ddf3e8;
+  --ct-mint-soft: #eef8f2;
+  --ct-muted: #50635a;
+  --ct-rule: #d9e2da;
+  --ct-boundary: #72847a;
+  --ct-butter: #f9de83;
+  --ct-butter-deep: #e8c75c;
+  --ct-peach: #f8c5a7;
+  --ct-sky: #b8deef;
+  --ct-warning: #794500;
+  --ct-warning-bg: #fdf4e3;
+  --ct-danger: #a43135;
+  --ct-danger-bg: #fdf0f0;
+  --ct-focus: #1859ba;
+
+  --ct-font-sans: 'DM Sans Variable', 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ct-font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --ct-space-1: 0.25rem;
+  --ct-space-2: 0.5rem;
+  --ct-space-3: 0.75rem;
+  --ct-space-4: 1rem;
+  --ct-space-6: 1.5rem;
+  --ct-space-8: 2rem;
+  --ct-space-12: 3rem;
+  --ct-space-16: 4rem;
+  --ct-space-24: 6rem;
+
+  --ct-radius-input: 0.75rem;
+  --ct-radius-control: 0.875rem;
+  --ct-radius-sheet: 1.25rem;
+  --ct-radius-pill: 999px;
+
+  --ct-shadow-sheet: 0 10px 30px rgba(18, 63, 50, 0.08), 0 1px 2px rgba(18, 63, 50, 0.05);
+  --ct-shadow-dialog: 0 24px 64px rgba(18, 63, 50, 0.22);
+
+  --ct-max-page: 75rem;
+  --ct-max-narrow: 37.5rem;
+}
