@@ -26,9 +26,11 @@ abstract contract Settlement is Proofs {
         payoutProof(FHE.select(FHE.eq(actual, bill.price), FHE.asEuint8(1), other));
     }
 
-    function settle(bool success) internal {
+    function settle(Outcome result) internal {
+        stage = 0;
+        bool success = result == Outcome.Paid;
         phase = Phase.Returning;
-        outcome = success ? Outcome.Paid : Outcome.Unsuccessful;
+        outcome = result;
         for (uint8 i; i < 4; i++) {
             Slot storage s = slots[i];
             s.charge = success ? provisional[i] : FHE.asEuint64(0);
@@ -47,7 +49,7 @@ abstract contract Settlement is Proofs {
         s.returned = FHE.add(s.returned, actual);
         FHE.allowThis(s.credit);
         FHE.allowThis(s.returned);
-        revise(i, s.credit);
+        revise(i);
     }
 
     function closure() internal {
@@ -58,7 +60,7 @@ abstract contract Settlement is Proofs {
         request(Purpose.Closure, clear);
     }
 
-    function recover(uint8 i, uint64 revision) external transition {
+    function recoverCredit(uint8 i, uint64 revision) internal {
         require(phase == Phase.Collecting || (phase == Phase.Returning && stage == 1));
         require(revision != 0 && slots[i].receipt.revision == revision);
         refund(i);

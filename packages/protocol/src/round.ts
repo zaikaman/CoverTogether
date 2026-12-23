@@ -59,8 +59,15 @@ async function readAt(reader: SnapshotReader, round: Address, blockNumber: bigin
     'unknown',
     'unknown',
   ]
-  const phase = outcome === 1 ? 'paid' : outcome === 2 ? 'unsuccessful' : phases[state]
-  if (!phase || proofVersion !== version || outcome > 3 || purpose > 4) conflict()
+  const phase =
+    outcome === 1
+      ? 'paid'
+      : outcome === 2
+        ? 'unsuccessful'
+        : outcome === 4
+          ? 'expired'
+          : phases[state]
+  if (!phase || proofVersion !== version || outcome > 4 || purpose > 4) conflict()
   return {
     factory,
     round,

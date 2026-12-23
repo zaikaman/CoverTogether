@@ -1,0 +1,396 @@
+{
+  "chainId": 97,
+  "release": "core-v1",
+  "factory": "0xdd63fCeb5d485292042D22Bd86905FC29F84F545",
+  "deploymentTransaction": "0x76cb0b82bb49724950dd7eedb31b7d92fd89822c348c5d01c804d8ed1b46d8df",
+  "status": "verified",
+  "preview": "https://covertogether-4txkor004-zaikamans-projects.vercel.app",
+  "method": "Protected preview protocol in Chromium, local signing and private wallet reconciliation. The second run reloaded the invitation after funding and during returns.",
+  "ownerBalancesReconciled": true,
+  "recipientDeltaBaseUnits": "1200000000",
+  "returnedBaseUnits": "600000000",
+  "runs": [
+    {
+      "runId": "paid",
+      "round": "0x190D3a7AC628A30c75Cfc0ce9A8ad9cDE66a49A1",
+      "requestId": "0x6b27b92a72bda45dd9192955fcec38b441c5a9208f4ebe628bbf220feec1ccf0",
+      "status": "verified",
+      "closed": true,
+      "organizerFreeAdvancement": true,
+      "elapsedChainSeconds": 190,
+      "transactions": [
+        {
+          "action": "publish",
+          "hash": "0xe0c3c180b8ac99dd17eaeea76eaf1700c1742843c26aaa8192748a31fa7ac252",
+          "block": "150089417",
+          "gas": "3035799",
+          "inputBytes": 356,
+          "eventCount": 1,
+          "eventShape": "0xf21a48db04eb1311d0cb8bdeff56985a5a6fd6a2ebfd8d3c870acf0c8f978ba8"
+        },
+        {
+          "action": "approve",
+          "hash": "0x802e48ff4c1bf5c3fd4c73cec6bdbb07e13e2e378c1cd1abeece87f663f7ab92",
+          "block": "150089505",
+          "gas": "51210",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "commit",
+          "hash": "0x4bbafe037ae1778685e8abf246a0c911ee5a8350f2f39295a345712c8f44693c",
+          "block": "150089511",
+          "gas": "1820375",
+          "inputBytes": 420,
+          "eventCount": 68,
+          "eventShape": "0x4447923d5560ed3194933ecc7f4fcad0701a6b17f052a7a7dcf57649a9f87f79"
+        },
+        {
+          "action": "revoke",
+          "hash": "0x2405235c06033f484d8a21ff4b01c95eb08b8d92c82673f673f44a7f674aa2f4",
+          "block": "150089517",
+          "gas": "29262",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "approve",
+          "hash": "0x26ec295762aa573c1383e3c72aa18b30b5fa30e4774e2354fe6d38fb895cecad",
+          "block": "150089616",
+          "gas": "51210",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "commit",
+          "hash": "0xc198b884e3eb045b289995d5b5c4589ba0fa808078a93d72b9bd7b3465364f62",
+          "block": "150089622",
+          "gas": "1763090",
+          "inputBytes": 420,
+          "eventCount": 67,
+          "eventShape": "0x7b0014ff800ce2e47ab9bdcffb4d676fe0f86a859d0fafd5ee3ca8dbe2bab236"
+        },
+        {
+          "action": "revoke",
+          "hash": "0x63d9ad4aa8b6a147edc6ec9d109b5c7315747286924baaeb143ee379c4d9c3e3",
+          "block": "150089628",
+          "gas": "29262",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "approve",
+          "hash": "0xe60d2b411255c6f0e03f939a9170dcc8c0b9089659e8517fbf812c117e9c2899",
+          "block": "150089649",
+          "gas": "51210",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "commit",
+          "hash": "0x00a0871aca01fa143cd3e315cdf3fd9f1849af5adcc3c719a03953fcfa5aaa26",
+          "block": "150089655",
+          "gas": "1765378",
+          "inputBytes": 420,
+          "eventCount": 67,
+          "eventShape": "0x7b0014ff800ce2e47ab9bdcffb4d676fe0f86a859d0fafd5ee3ca8dbe2bab236"
+        },
+        {
+          "action": "revoke",
+          "hash": "0x64a72a0ffa4d269ff11bae241fe2bea08047e7fe30c7788f337d93e64bedc4bd",
+          "block": "150089661",
+          "gas": "29262",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "approve",
+          "hash": "0x6560328ff535dcb1da54d273033c52e66bc3e3930fefeeb93826a331fd4d6f45",
+          "block": "150089688",
+          "gas": "51210",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "commit",
+          "hash": "0x5da1e78a2c272e154dbadbe3cc9bd7ec44b1245925b90ae2678f43f3cc934f40",
+          "block": "150089695",
+          "gas": "1767710",
+          "inputBytes": 420,
+          "eventCount": 67,
+          "eventShape": "0x7b0014ff800ce2e47ab9bdcffb4d676fe0f86a859d0fafd5ee3ca8dbe2bab236"
+        },
+        {
+          "action": "revoke",
+          "hash": "0x936be0ad9c7bf3d03c1e3040ce422970576faa429d88db57c83e9ed1e99780bf",
+          "block": "150089701",
+          "gas": "29262",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "advance",
+          "hash": "0xa3b0d53ba29f589152fe27a4d764da57001c57a7ef098ba465ada7a2b1304d7c",
+          "block": "150089710",
+          "gas": "236487",
+          "inputBytes": 36,
+          "eventCount": 8,
+          "eventShape": "0x8092e8518495ea48cba1a56e0df893f031f7e52890f101638ccbedc13269d4d5"
+        },
+        {
+          "action": "resolve",
+          "hash": "0x9063115aedb2e9b4cedc17c55d27e4adee9bfa2bfbfdf9a7d7db16c32536a91c",
+          "block": "150089733",
+          "gas": "381001",
+          "inputBytes": 740,
+          "eventCount": 2,
+          "eventShape": "0xb8206fbd2e4adb5957e90a8de4f9a4777445597a6a41acac41dd888ffc39f6ce"
+        },
+        {
+          "action": "advance",
+          "hash": "0x4026ea7953a5a024af57b05523f035877be27819efe51ab5db9a17d1dd1612b2",
+          "block": "150089742",
+          "gas": "688245",
+          "inputBytes": 36,
+          "eventCount": 32,
+          "eventShape": "0xc4c9db6f30565b51d4309fb8418ea404fe5c3640fc9fa4ab8ad600527c2bf53c"
+        },
+        {
+          "action": "advance",
+          "hash": "0xd2a5037e5e588ae94a18302acf7d599a01dc6e21da206274eb573d8b4b55d32a",
+          "block": "150089751",
+          "gas": "1094948",
+          "inputBytes": 36,
+          "eventCount": 51,
+          "eventShape": "0x9fed7a8f6d3714b5c1c681e973e2d1f19189412ad812fdc2f29b7083c149b7fd"
+        },
+        {
+          "action": "resolve",
+          "hash": "0xf46b5066bd3c21583ffa9607d39b46d77c7c68503676abe1fc142964bf9a60c6",
+          "block": "150089778",
+          "gas": "899739",
+          "inputBytes": 740,
+          "eventCount": 26,
+          "eventShape": "0x81e8209e88e6ed66f783ff41a39074b93f93b51d51fcc23a62ace1a735b3dee4"
+        },
+        {
+          "action": "resolve",
+          "hash": "0xe5abefe53b0e6db6a9321fdf1fa4ae53851d003349809e354722aacfd69578c3",
+          "block": "150089801",
+          "gas": "4673742",
+          "inputBytes": 740,
+          "eventCount": 189,
+          "eventShape": "0x93a6bed58fffbb4cb2a31534bb2bb5d33047f630ba4cdf63a71cc2f1cad00b52"
+        },
+        {
+          "action": "resolve",
+          "hash": "0x053e9c2996e378b0e166ff4fae06cb5a5657217d6109117bd9c6e3e94a5e61d9",
+          "block": "150089839",
+          "gas": "379120",
+          "inputBytes": 740,
+          "eventCount": 2,
+          "eventShape": "0xb8206fbd2e4adb5957e90a8de4f9a4777445597a6a41acac41dd888ffc39f6ce"
+        }
+      ]
+    },
+    {
+      "runId": "paidResume",
+      "round": "0xc9DB7De6f9cD864581C0C3E73d25AD474c465A16",
+      "requestId": "0x58080d419c61076f149edd4f3d2f7b8e0f20ad42d62230a74099cac2a6deccdd",
+      "status": "verified",
+      "closed": true,
+      "organizerFreeAdvancement": true,
+      "elapsedChainSeconds": 134,
+      "transactions": [
+        {
+          "action": "publish",
+          "hash": "0x2555789b18b8d6f4fa821a462ce9f07af6a122942b73b63ae9ff7c72a341d715",
+          "block": "150090276",
+          "gas": "3035799",
+          "inputBytes": 356,
+          "eventCount": 1,
+          "eventShape": "0xf21a48db04eb1311d0cb8bdeff56985a5a6fd6a2ebfd8d3c870acf0c8f978ba8"
+        },
+        {
+          "action": "approve",
+          "hash": "0xa4f3f9a17e486e2d6e72f74baa6b062e3bb3b3a7415ab9e2d5707adbe57f4bf6",
+          "block": "150090314",
+          "gas": "51210",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "commit",
+          "hash": "0xb499b8480858200078cae46f186f6f5a9b6ff5b04c86bde0eb3271fe68d35b42",
+          "block": "150090321",
+          "gas": "1820351",
+          "inputBytes": 420,
+          "eventCount": 68,
+          "eventShape": "0x4447923d5560ed3194933ecc7f4fcad0701a6b17f052a7a7dcf57649a9f87f79"
+        },
+        {
+          "action": "revoke",
+          "hash": "0xb0b300e7b05385426437b5a28d3f58042809ec59777e512034c1c427ca003d4d",
+          "block": "150090327",
+          "gas": "29262",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "approve",
+          "hash": "0x689ceacc2f3a61211ad7e07cfc20893161dda8ea6b373634072e18ac1080cb50",
+          "block": "150090348",
+          "gas": "51210",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "commit",
+          "hash": "0x76e738ef67d2674239f6a0c3656541feb6cec7392412ad470a64fdd164eba7a5",
+          "block": "150090354",
+          "gas": "1763066",
+          "inputBytes": 420,
+          "eventCount": 67,
+          "eventShape": "0x7b0014ff800ce2e47ab9bdcffb4d676fe0f86a859d0fafd5ee3ca8dbe2bab236"
+        },
+        {
+          "action": "revoke",
+          "hash": "0x4cf06866d9ba06787e3bf266dabac27797d2a8c9ccbb40a6243f3c864656fcc3",
+          "block": "150090360",
+          "gas": "29262",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "approve",
+          "hash": "0x3d3329de30498c6a7e27e32936a9d8960e3fe8a806075c8343ec79f913498ed3",
+          "block": "150090380",
+          "gas": "51210",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "commit",
+          "hash": "0x92386e1bbb50bc2e8b857ac38808acf0255af977222fcb88664ffd653711ec45",
+          "block": "150090386",
+          "gas": "1765370",
+          "inputBytes": 420,
+          "eventCount": 67,
+          "eventShape": "0x7b0014ff800ce2e47ab9bdcffb4d676fe0f86a859d0fafd5ee3ca8dbe2bab236"
+        },
+        {
+          "action": "revoke",
+          "hash": "0xde9a68223b480a887ed7355a65d08e16c29a0e319e8c2c6146c04f577711ebe3",
+          "block": "150090391",
+          "gas": "29262",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "approve",
+          "hash": "0x5d6257e152b03358ec472604ffe2144e3533caaf3da4254b58a107ef45d3b4c7",
+          "block": "150090411",
+          "gas": "51210",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "commit",
+          "hash": "0x4139649ea198baf5ad4b108d7a73d3741d0ceff2cd19728fabe4389b7da59a0b",
+          "block": "150090417",
+          "gas": "1767694",
+          "inputBytes": 420,
+          "eventCount": 67,
+          "eventShape": "0x7b0014ff800ce2e47ab9bdcffb4d676fe0f86a859d0fafd5ee3ca8dbe2bab236"
+        },
+        {
+          "action": "revoke",
+          "hash": "0x2a82cb8a9de5fd0199a8c4778ecbb73f5332061a71cce1526c1896aab8f632d0",
+          "block": "150090423",
+          "gas": "29262",
+          "inputBytes": 68,
+          "eventCount": 1,
+          "eventShape": "0xf4d81b6136d942b859f89a49fb3733b4349018c77d9c9521617574f4d24d6c59"
+        },
+        {
+          "action": "advance",
+          "hash": "0xd854ce1f3c2cd4df557bedc0b469aab5afa22ebc964d31f1932bc49d9fbd6e2e",
+          "block": "150090441",
+          "gas": "236487",
+          "inputBytes": 36,
+          "eventCount": 8,
+          "eventShape": "0x8092e8518495ea48cba1a56e0df893f031f7e52890f101638ccbedc13269d4d5"
+        },
+        {
+          "action": "resolve",
+          "hash": "0xfa83b44332d13d06aa288926a5f9b83a845a840ce3741281d9d81102a471dc60",
+          "block": "150090459",
+          "gas": "381013",
+          "inputBytes": 740,
+          "eventCount": 2,
+          "eventShape": "0xb8206fbd2e4adb5957e90a8de4f9a4777445597a6a41acac41dd888ffc39f6ce"
+        },
+        {
+          "action": "advance",
+          "hash": "0x46a115bed7384a7c3e5de67347c3d4902d7cebcb5d844a3aeef6d0bf384fff7b",
+          "block": "150090473",
+          "gas": "688245",
+          "inputBytes": 36,
+          "eventCount": 32,
+          "eventShape": "0xc4c9db6f30565b51d4309fb8418ea404fe5c3640fc9fa4ab8ad600527c2bf53c"
+        },
+        {
+          "action": "advance",
+          "hash": "0x1dd9ec4a3229fb96097fd403480a9667cac74fb1df94e43063d55640f3ce2490",
+          "block": "150090481",
+          "gas": "1094948",
+          "inputBytes": 36,
+          "eventCount": 51,
+          "eventShape": "0x9fed7a8f6d3714b5c1c681e973e2d1f19189412ad812fdc2f29b7083c149b7fd"
+        },
+        {
+          "action": "resolve",
+          "hash": "0x1a35a52f88ff6d3ab0dce57072444b5ef14a3423929046d55342a613fc7740f7",
+          "block": "150090514",
+          "gas": "899691",
+          "inputBytes": 740,
+          "eventCount": 26,
+          "eventShape": "0x81e8209e88e6ed66f783ff41a39074b93f93b51d51fcc23a62ace1a735b3dee4"
+        },
+        {
+          "action": "resolve",
+          "hash": "0xa5a8992da76f714c71bc64da7989675b7e6a11dd381a79e8c2c91499ad691753",
+          "block": "150090532",
+          "gas": "4673754",
+          "inputBytes": 740,
+          "eventCount": 189,
+          "eventShape": "0x93a6bed58fffbb4cb2a31534bb2bb5d33047f630ba4cdf63a71cc2f1cad00b52"
+        },
+        {
+          "action": "resolve",
+          "hash": "0x3be7b74b750bc0efd48e74298cb8ea17ed89410c6a7bfcf82aa0f3528c22fee7",
+          "block": "150090572",
+          "gas": "379144",
+          "inputBytes": 740,
+          "eventCount": 2,
+          "eventShape": "0xb8206fbd2e4adb5957e90a8de4f9a4777445597a6a41acac41dd888ffc39f6ce"
+        }
+      ]
+    }
+  ]
+}

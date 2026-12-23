@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/types.ts",
     "./preflight": "./src/preflight.ts",
+    "./recovery": "./src/recovery.ts",
     "./round": "./src/round.ts",
     "./abi": "./src/generated/abi.ts",
     "./network": "./src/network.ts"

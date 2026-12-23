@@ -11,6 +11,7 @@ import type { Address, Hash, RoundPhase } from '@covertogether/protocol'
 import { createNetwork, validateAddress } from '@covertogether/protocol/network'
 import { EXPECTED_TOKEN } from '@covertogether/protocol/preflight'
 import { advance, getStatus, type Terms } from '@covertogether/protocol/round'
+import { reconcile } from '@covertogether/protocol/recovery'
 import { formatEther, getAddress, type WalletClient } from 'viem'
 import {
   closePrivateSession,
@@ -41,6 +42,7 @@ export type RoundStatusData = {
   stage: number
   canAdvance: boolean
   phase: RoundPhase
+  proof: { purpose: number; handle: Hash }
   returns: 'pending' | 'outstanding' | 'closed'
   observedBlock: bigint
   observedBlockHash: Hash
@@ -64,12 +66,15 @@ export type DecryptedReceipt = {
   outstanding: bigint
   accepted: boolean
   returnState: 'pending' | 'claimable' | 'submitted' | 'confirmed' | 'partial'
+  slot?: number
   txHash?: Hash
 }
 
 export type FeeEstimate = { gas: bigint; gasPrice: bigint; fee: bigint }
 
 export type PublishResult = { round: Address; requestId: Hash; txHash: Hash }
+
+export type RetryResult = { round?: Address; txHash: Hash }
 
 export type PaymentRuntime = {
   readonly label: string
@@ -82,6 +87,7 @@ export type PaymentRuntime = {
   disconnectWallet: () => Promise<void>
   switchNetwork: () => Promise<void>
   getStatus: (round: Address) => Promise<RoundStatusData>
+  reconcileStatus: (round: Address, reviewed?: RoundStatusData) => Promise<RoundStatusData>
   publish: (terms: Terms) => Promise<PublishResult>
   feePreview: (round: Address, amount: bigint) => Promise<FeeEstimate>
   approveOperator: (
@@ -97,7 +103,37 @@ export type PaymentRuntime = {
     nonce: bigint,
   ) => Promise<Hash>
   advanceRound: (round: Address, version: bigint) => Promise<Hash>
+  expireRound: (reviewed: RoundStatusData) => Promise<Hash>
+  recoverCredit: (
+    session: PrivateSession,
+    reviewed: RoundStatusData,
+    slot: number,
+    revision: bigint,
+  ) => Promise<Hash>
+  retryRound: (reviewed: RoundStatusData) => Promise<RetryResult>
   authorizeReceipt: (session: PrivateSession, round: Address) => Promise<DecryptedReceipt>
+}
+
+export function classifyReceiptReturnState(
+  status: RoundStatusData | null,
+  receipt: Pick<
+    DecryptedReceipt,
+    'deposited' | 'charged' | 'returned' | 'outstanding' | 'accepted'
+  >,
+): DecryptedReceipt['returnState'] {
+  if (!status || status.state === 4 || status.state === 6) return 'pending'
+  if (status.state === 0) {
+    if (!receipt.accepted && receipt.outstanding > 0n) return 'claimable'
+    if (!receipt.accepted && receipt.returned > 0n && receipt.outstanding === 0n) return 'confirmed'
+    return 'pending'
+  }
+  if (status.state === 5) {
+    if (receipt.outstanding === 0n) return 'confirmed'
+    if (receipt.returned > 0n && receipt.outstanding > 0n) return 'partial'
+    return status.stage === 1 ? 'claimable' : 'pending'
+  }
+  if (status.state === 7) return 'confirmed'
+  return 'pending'
 }
 
 export function formatTokenAmount(baseUnits: bigint): string {
@@ -136,6 +172,25 @@ export function isPermissionDenied(error: unknown): boolean {
     msg.includes('no owner receipt') ||
     msg.includes('not allowed') ||
     msg.includes('permission')
+  )
+}
+
+export function isConflictError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const record = error as { code?: unknown; message?: unknown }
+  if (record.code === 'conflict') return true
+  const msg = typeof record.message === 'string' ? record.message.toLowerCase() : ''
+  return msg.includes('refresh the round before continuing')
+}
+
+export function isUnavailableError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const record = error as { code?: unknown }
+  return (
+    record.code === 'unavailable' ||
+    record.code === 'stale_snapshot' ||
+    record.code === 'inconsistent_snapshot' ||
+    record.code === 'throttled'
   )
 }
 
@@ -267,6 +322,20 @@ function createLiveRuntime(): PaymentRuntime {
         returns: returnsState,
       }
     },
+    reconcileStatus: async (round, reviewed) => {
+      const reader = getReader()
+      const raw = await reconcile(reader, round, reviewed)
+      const returnsState: RoundStatusData['returns'] =
+        raw.returns === 'closed'
+          ? 'closed'
+          : raw.returns === 'outstanding'
+            ? 'outstanding'
+            : 'pending'
+      return {
+        ...raw,
+        returns: returnsState,
+      }
+    },
     publish: () =>
       Promise.reject(
         new Error('Live testnet funding is paused until Phase 4 recovery checks pass.'),
@@ -296,26 +365,79 @@ function createLiveRuntime(): PaymentRuntime {
         new Error('Live testnet funding is paused until Phase 4 recovery checks pass.'),
       ),
     advanceRound: async (round, version) => {
-      if (!isLiveFundingEnabled()) {
+      const reader = getReader()
+      const status = await reconcile(reader, round)
+      const isClosureRecheck = status.state === 5 && status.stage === 1
+      if (!isClosureRecheck && !isLiveFundingEnabled()) {
         throw new Error('Live testnet transactions are paused until Phase 4 recovery checks pass.')
       }
       const config = await getConfig()
       const { getWalletClient } = await import('wagmi/actions')
-      const reader = getReader()
+      const { submitPublicCall } = await import('../wallet/actions.js')
       const call = await advance(reader, round, version)
-      const client = await getWalletClient(config)
-      return client.sendTransaction({
-        to: call.to,
-        data: call.data,
-      })
+      const client = (await getWalletClient(config)) as unknown as WalletClient
+      const [account] = await client.getAddresses()
+      if (!account) throw new Error('Connect a wallet to continue.')
+      return submitPublicCall(client, account, call)
     },
-    authorizeReceipt: async (session) => {
+    expireRound: async (reviewed) => {
+      const config = await getConfig()
+      const { getWalletClient } = await import('wagmi/actions')
+      const { prepareExpire, submitPublicCall } = await import('../wallet/actions.js')
+      const reader = getReader()
+      const call = await prepareExpire(reader, reviewed)
+      const client = (await getWalletClient(config)) as unknown as WalletClient
+      const [account] = await client.getAddresses()
+      if (!account) throw new Error('Connect a wallet to mark this round expired.')
+      return submitPublicCall(client, account, call)
+    },
+    recoverCredit: async (session, reviewed, slot, revision) => {
+      const config = await getConfig()
+      const { getWalletClient } = await import('wagmi/actions')
+      const { prepareRecover, submitRecovery } = await import('../wallet/actions.js')
+      await watchWallet(session, config)
+      const reader = getReader()
+      const call = await prepareRecover(session, reader, reviewed, slot, revision)
+      const client = (await getWalletClient(config)) as unknown as WalletClient
+      return submitRecovery(session, client, call)
+    },
+    retryRound: async (reviewed) => {
+      if (!isLiveFundingEnabled()) {
+        throw new Error('Live testnet funding is paused until Phase 4 recovery checks pass.')
+      }
+      const config = await getConfig()
+      const { getWalletClient } = await import('wagmi/actions')
+      const { prepareRetry, submitPublicCall } = await import('../wallet/actions.js')
+      const client = (await getWalletClient(config)) as unknown as WalletClient
+      const [account] = await client.getAddresses()
+      if (!account) throw new Error('Connect the organizer wallet to start a fresh round.')
+      const bytes = new Uint8Array(32)
+      crypto.getRandomValues(bytes)
+      const salt: Hash = `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
+      const call = await prepareRetry(getReader(), reviewed, account, salt)
+      const txHash = await submitPublicCall(client, account, call)
+      return { txHash }
+    },
+    authorizeReceipt: async (session, round) => {
       const config = await getConfig()
       const { getWalletClient } = await import('wagmi/actions')
       const { authorizeReceipt: readReceipt } = await import('../wallet/actions.js')
       await watchWallet(session, config)
       const client = (await getWalletClient(config)) as unknown as WalletClient
       const reader = getReader()
+      const rawStatus = await reconcile(reader, round)
+      const status: RoundStatusData = {
+        ...rawStatus,
+        returns:
+          rawStatus.returns === 'closed'
+            ? 'closed'
+            : rawStatus.returns === 'outstanding'
+              ? 'outstanding'
+              : 'pending',
+      }
+      const slot = status.terms.owners.findIndex(
+        (owner) => owner.toLowerCase() === session.identity.account,
+      )
       const result = await readReceipt(session, reader, client)
       const toBigIntValue = (v: unknown): bigint => {
         if (typeof v === 'bigint') return v
@@ -336,14 +458,28 @@ function createLiveRuntime(): PaymentRuntime {
         returned,
         outstanding,
         accepted,
-        returnState: outstanding > 0n ? 'claimable' : returned > 0n ? 'confirmed' : 'pending',
+        ...(slot >= 0 ? { slot } : {}),
+        returnState: classifyReceiptReturnState(status, {
+          deposited,
+          charged,
+          returned,
+          outstanding,
+          accepted,
+        }),
       }
     },
   }
 }
 
-type TestBridge = Omit<PaymentRuntime, 'isFixture'> & {
+type TestBridge = Omit<
+  PaymentRuntime,
+  'isFixture' | 'reconcileStatus' | 'expireRound' | 'recoverCredit' | 'retryRound'
+> & {
   label: string
+  reconcileStatus?: PaymentRuntime['reconcileStatus']
+  expireRound?: PaymentRuntime['expireRound']
+  recoverCredit?: PaymentRuntime['recoverCredit']
+  retryRound?: PaymentRuntime['retryRound']
 }
 
 export function resolvePaymentRuntime(): PaymentRuntime {
@@ -360,6 +496,24 @@ export function resolvePaymentRuntime(): PaymentRuntime {
   return {
     ...candidate,
     isFixture: true,
+    reconcileStatus: (round, reviewed) =>
+      candidate.reconcileStatus
+        ? candidate.reconcileStatus(round, reviewed)
+        : candidate.getStatus(round),
+    expireRound: (reviewed) =>
+      candidate.expireRound
+        ? candidate.expireRound(reviewed)
+        : Promise.reject(new Error('Expiry is not configured in this fixture.')),
+    recoverCredit: (session, reviewed, slot, revision) =>
+      runPrivate(session, () =>
+        candidate.recoverCredit
+          ? candidate.recoverCredit(session, reviewed, slot, revision)
+          : Promise.reject(new Error('Recovery is not configured in this fixture.')),
+      ),
+    retryRound: (reviewed) =>
+      candidate.retryRound
+        ? candidate.retryRound(reviewed)
+        : Promise.reject(new Error('Retry is not configured in this fixture.')),
     subscribeWallet: (listener) => {
       return candidate.subscribeWallet((next) => {
         invalidateWalletSession(

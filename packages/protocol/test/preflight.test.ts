@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   comparePreflight,
+  validateCoreManifest,
   EXPECTED_FHE,
   EXPECTED_RELAYER,
   EXPECTED_IMPLEMENTATION,
@@ -91,5 +92,25 @@ it('keeps chain ceilings when the manifest has looser limits', () => {
       fundingReady: false,
       recoveryAvailable: true,
     })
+  }
+})
+it('requires a complete deployment identity for a live core preview', () => {
+  const core = {
+    ...manifest,
+    deploymentTransaction: '0x' + 'aa'.repeat(32),
+    creationBlock: '12',
+    policyVersion: 1,
+    abiHash: '0x' + 'ab'.repeat(32),
+    factoryCodeHash: '0x' + 'cd'.repeat(32),
+  }
+  expect(validateCoreManifest(core)).toEqual(core)
+  expect(comparePreflight(core, observed).fundingReady).toBe(true)
+  for (const invalid of [
+    manifest,
+    { ...core, creationBlock: '0' },
+    { ...core, abiHash: '0x' },
+    { ...core, policyVersion: 2 },
+  ]) {
+    expect(() => validateCoreManifest(invalid)).toThrow()
   }
 })

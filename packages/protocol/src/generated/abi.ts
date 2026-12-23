@@ -7,6 +7,13 @@ export const FactoryAbi = [
   },
   {
     type: 'function',
+    name: 'attempts',
+    inputs: [{ name: '', type: 'bytes32', internalType: 'bytes32' }],
+    outputs: [{ name: '', type: 'address', internalType: 'contract Round' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     name: 'isRound',
     inputs: [{ name: '', type: 'address', internalType: 'address' }],
     outputs: [{ name: '', type: 'bool', internalType: 'bool' }],
@@ -30,6 +37,23 @@ export const FactoryAbi = [
           { name: 'policyVersion', type: 'uint8', internalType: 'uint8' },
         ],
       },
+      { name: 'salt', type: 'bytes32', internalType: 'bytes32' },
+    ],
+    outputs: [{ name: 'round', type: 'address', internalType: 'contract Round' }],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'replacement',
+    inputs: [{ name: '', type: 'bytes32', internalType: 'bytes32' }],
+    outputs: [{ name: '', type: 'address', internalType: 'contract Round' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'retry',
+    inputs: [
+      { name: 'requestId', type: 'bytes32', internalType: 'bytes32' },
       { name: 'salt', type: 'bytes32', internalType: 'bytes32' },
     ],
     outputs: [{ name: 'round', type: 'address', internalType: 'contract Round' }],
@@ -102,6 +126,13 @@ export const RoundAbi = [
     inputs: [],
     outputs: [{ name: '', type: 'uint256', internalType: 'uint256' }],
     stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'expire',
+    inputs: [{ name: 'expectedVersion', type: 'uint64', internalType: 'uint64' }],
+    outputs: [],
+    stateMutability: 'nonpayable',
   },
   {
     type: 'function',

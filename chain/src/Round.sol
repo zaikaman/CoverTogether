@@ -31,6 +31,22 @@ contract Round is Settlement, ZamaBscConfig {
             && ((phase == Phase.Collecting && submitted == 15 && changed) || phase == Phase.Computing);
     }
 
+    function recover(uint8 i, uint64 revision) external transition {
+        require(i < 4);
+        recoverCredit(i, revision);
+    }
+
+    function expire(uint64 expectedVersion) external transition {
+        require(expectedVersion == version - 1 && phase <= Phase.Verifying);
+        // A complete, untested snapshot remains eligible until the decision deadline.
+        require(
+            block.timestamp >= bill.deadline
+                || (phase == Phase.Collecting && block.timestamp >= bill.cutoff && !canAdvance())
+        );
+        clearProof();
+        settle(Outcome.Expired);
+    }
+
     function advance(uint64 expectedVersion) external transition {
         require(expectedVersion == version - 1 && canAdvance());
         if (phase == Phase.Collecting) {
@@ -67,16 +83,18 @@ contract Round is Settlement, ZamaBscConfig {
     function resolve(Purpose p, uint64 v, bytes calldata result, bytes calldata proof) external transition {
         uint256 code = consume(p, v, result, proof);
         if (p == Purpose.Readiness) {
-            phase = code == 1 ? Phase.Computing : Phase.Collecting;
+            if (code == 1) phase = Phase.Computing;
+            else if (block.timestamp >= bill.cutoff) settle(Outcome.Expired);
+            else phase = Phase.Collecting;
         } else if (p == Purpose.Decision) {
             if (code == 1) pay();
-            else settle(false);
+            else settle(Outcome.Unsuccessful);
         } else if (p == Purpose.Payout) {
             if (code == 2) {
                 phase = Phase.Hold;
                 outcome = Outcome.Anomaly;
             } else {
-                settle(code == 1);
+                settle(code == 1 ? Outcome.Paid : Outcome.Unsuccessful);
             }
         } else if (code == 1) {
             phase = Phase.Closed;

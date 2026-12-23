@@ -11,7 +11,7 @@ contract FundingTest is PaymentFixture {
         token.setFault(false, 50);
         deposit(0, 100, 1);
         token.setFault(false, 100);
-        token.attemptRecoveryDuringTransfer();
+        token.attemptRecoveryDuringTransfer(0, 1);
         deposit(1, 100, 1);
         assertTrue(token.reentryRejected());
         assertEq(balance(address(round)), 150);

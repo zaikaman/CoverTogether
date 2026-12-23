@@ -1,0 +1,44 @@
+{
+  "live": {
+    "status": "verified",
+    "chainId": 97,
+    "preview": "https://covertogether-4txkor004-zaikamans-projects.vercel.app",
+    "references": {
+      "expired": "0x11997b1045578f1090a41c37AF50118C7eAac4F2",
+      "original": "0xe2BdA5CF81B57a7CA8D4F4d5cAC1195C036E645f",
+      "retry": "0x8664c61feA8AEdA4006EcAF89ee28DC12f117873",
+      "expiryTransaction": "0x6133db941dd8bf257910c8ee09b14400c480284f102ac6bf7d307d30c504eae2",
+      "retryTransaction": "0x0959c194250dae0efb3daf75588f341f6534352cc86b6a35784458d27f423c89",
+      "commitment": "0x26b643776cbd2fce64dfb479aee1ed559416fe7b4a44ee200927de64b642b870",
+      "closure": "0x768b06dded9d52ada7c9ec22f46a024bedd784c97fd1cf5ae677ddcac92a6108"
+    },
+    "checks": {
+      "cutoffReleaseByNonOrganizer": true,
+      "closureByNonOrganizer": true,
+      "ownerBalancesReconciled": true,
+      "recipientUnchanged": true,
+      "duplicateCommit": "Original calldata replay rejected by eth_call during collection. State version remained unchanged.",
+      "duplicateRecovery": "Closed escrow rejected eth_call. No duplicate transaction broadcast.",
+      "retry": "Confirmed a new escrow with identical terms and version zero at creation."
+    },
+    "limitations": "Real testnet transfers succeeded. Return failures, partial delivery, and reentry are local injections only. Browser signing remains paused. A local signer submitted the protected preview’s unsigned calls."
+  },
+  "local": {
+    "status": "verified",
+    "source": "recovery-local.json",
+    "coverage": [
+      "Rejected deposit recovery before correction",
+      "Missing consent, late input, decision timeout and stale callback",
+      "Organizer-free recovery and stale revision rejection",
+      "Isolated return revert, zero delivery, partial delivery and reentry",
+      "Fresh retry with unchanged dates"
+    ],
+    "reproduce": "npx vitest run tests/integration/reconciliation.test.ts"
+  },
+  "openRisks": [
+    "Unconfirmed payout blocks conflicting refunds until verified.",
+    "Partial payout freezes the round for reconciliation.",
+    "A wallet must submit eligible transitions. Gas and timing vary. The public traces include transaction costs in gas units and elapsed chain time."
+  ],
+  "publicFundingEnabled": false
+}

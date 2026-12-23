@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
+import { checkTestnet } from './check-testnet.js'
 import react from '@vitejs/plugin-react'
-import { copyFileSync, mkdirSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 function copyEncryptionWorker() {
@@ -27,16 +28,41 @@ function copyEncryptionWorker() {
 
 export default defineConfig({
   base: '/',
-  plugins: [react(), copyEncryptionWorker()],
+  plugins: [
+    {
+      name: 'check-testnet',
+      apply: (_, { command, mode }) =>
+        command === 'build' && (mode === 'testnet' || process.env.CHECK_TESTNET === '1'),
+      configResolved: checkTestnet,
+      generateBundle() {
+        if (process.env.VITE_FACTORY_ADDRESS)
+          this.emitFile({
+            type: 'asset',
+            fileName: 'deployments/97/core.json',
+            source: readFileSync('../../deployments/97/core.json'),
+          })
+      },
+    },
+    react(),
+    copyEncryptionWorker(),
+  ],
   worker: { format: 'es' },
   build: {
     assetsInlineLimit: 0,
     rolldownOptions: {
       preserveEntrySignatures: 'strict',
-      input: { index: resolve('index.html'), wallet: resolve('src/wallet/zama.ts') },
+      input: {
+        index: resolve('index.html'),
+        wallet: resolve('src/wallet/zama.ts'),
+        ...(process.env.VITE_FACTORY_ADDRESS && process.env.VITE_CHAIN_ID === '97'
+          ? { rehearsal: resolve('src/rehearsal.ts') }
+          : {}),
+      },
       output: {
         entryFileNames: (chunk) =>
-          chunk.name === 'wallet' ? 'wallet.js' : 'assets/[name]-[hash].js',
+          chunk.name === 'wallet' || chunk.name === 'rehearsal'
+            ? chunk.name + '.js'
+            : 'assets/[name]-[hash].js',
       },
     },
   },

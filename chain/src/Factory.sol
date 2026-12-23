@@ -2,13 +2,15 @@
 pragma solidity 0.8.28;
 
 import {Round} from "./Round.sol";
-import {Terms, MAX_FIELD} from "./PaymentTypes.sol";
+import {Terms, MAX_FIELD, Outcome} from "./PaymentTypes.sol";
 import {IConfidentialToken} from "./interfaces/IConfidentialToken.sol";
 
 contract Factory {
     IConfidentialToken public immutable token;
     mapping(address => bool) public isRound;
     mapping(address => mapping(bytes32 => bool)) private salts;
+    mapping(bytes32 => Round) public attempts;
+    mapping(bytes32 => Round) public replacement;
     event Published(bytes32 indexed requestId, address indexed round, address indexed organizer, bytes32 termsHash);
 
     constructor(IConfidentialToken asset) {
@@ -21,6 +23,19 @@ contract Factory {
     }
 
     function publish(Terms calldata t, bytes32 salt) external returns (Round round) {
+        return create(t, salt);
+    }
+
+    function retry(bytes32 requestId, bytes32 salt) external returns (Round round) {
+        Round prior = attempts[requestId];
+        require(address(prior) != address(0) && prior.organizer() == msg.sender);
+        require(address(replacement[requestId]) == address(0));
+        require(prior.outcome() == Outcome.Unsuccessful || prior.outcome() == Outcome.Expired);
+        round = create(prior.terms(), salt);
+        replacement[requestId] = round;
+    }
+
+    function create(Terms memory t, bytes32 salt) private returns (Round round) {
         require(block.chainid == 97 || block.chainid == 31337);
         require(t.asset == address(token) && t.recipient != address(0) && t.policyVersion == 1);
         require(t.price > 0 && t.price <= MAX_FIELD && t.cutoff > block.timestamp && t.deadline > t.cutoff);
@@ -36,6 +51,7 @@ contract Factory {
         round = new Round(t, msg.sender, id);
         require(t.recipient != address(round));
         isRound[address(round)] = true;
+        attempts[id] = round;
         emit Published(id, address(round), msg.sender, round.termsHash());
     }
 }

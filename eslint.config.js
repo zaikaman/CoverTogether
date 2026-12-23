@@ -13,6 +13,7 @@ export default defineConfig(
       '**/coverage/**',
       '**/*.min.js',
       'chain/**',
+      'apps/web/public/encrypt.worker.js',
       '.agents/**',
       '.specify/**',
       '.taste-skill/**',

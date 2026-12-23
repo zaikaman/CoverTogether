@@ -38,6 +38,7 @@ abstract contract Funding is Receipts {
         euint64 pull = FHE.select(eligible, value, zero);
         FHE.allowTransient(pull, bill.asset);
         euint64 received = IConfidentialToken(bill.asset).confidentialTransferFrom(msg.sender, address(this), pull);
+        require(FHE.isInitialized(received));
         ebool exact = FHE.and(eligible, FHE.eq(received, pull));
         s.backing = FHE.select(exact, received, s.backing);
         s.accepted = FHE.or(s.accepted, exact);
@@ -45,6 +46,6 @@ abstract contract Funding is Receipts {
         FHE.allowThis(s.backing);
         FHE.allowThis(s.accepted);
         FHE.allowThis(s.credit);
-        revise(i, s.credit);
+        revise(i);
     }
 }

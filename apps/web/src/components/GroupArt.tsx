@@ -142,15 +142,19 @@ export function NeutralGroupMotif({ phase }: { phase: RoundPhase }) {
   const accent =
     phase === 'paid'
       ? '#087a50'
-      : phase === 'unsuccessful' || phase === 'expired' || phase === 'cancelled'
-        ? '#72847a'
-        : '#123f32'
+      : phase === 'unknown'
+        ? '#794500'
+        : phase === 'unsuccessful' || phase === 'expired' || phase === 'cancelled'
+          ? '#72847a'
+          : '#123f32'
   const fill =
     phase === 'paid'
       ? '#ddf3e8'
-      : phase === 'unsuccessful' || phase === 'expired' || phase === 'cancelled'
-        ? '#f1f4f2'
-        : '#eef8f2'
+      : phase === 'unknown'
+        ? '#fdf4e3'
+        : phase === 'unsuccessful' || phase === 'expired' || phase === 'cancelled'
+          ? '#f1f4f2'
+          : '#eef8f2'
 
   return (
     <svg

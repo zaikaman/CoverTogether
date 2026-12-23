@@ -41,6 +41,10 @@ abstract contract Proofs is Funding {
         bytes32[] memory ordered = new bytes32[](1);
         ordered[0] = handle;
         FHE.checkSignatures(ordered, result, proof);
+        clearProof();
+    }
+
+    function clearProof() internal {
         delete handle;
         delete pending;
     }

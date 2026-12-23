@@ -10,6 +10,7 @@ import {
 import { bscTestnet } from 'viem/chains'
 import { RoundAbi, IConfidentialTokenAbi } from '@covertogether/protocol/abi'
 import { commit, getStatus, type Call } from '@covertogether/protocol/round'
+import { expire, reconcile, recover, retry } from '@covertogether/protocol/recovery'
 import type { SnapshotReader } from '@covertogether/protocol/network'
 import { EXPECTED_TOKEN, type PreflightResult } from '@covertogether/protocol/preflight'
 import {
@@ -21,7 +22,75 @@ import {
 import { encryptAmount, loadZamaTransport } from './zama.js'
 
 type Check = () => Promise<PreflightResult>
+type ProtocolStatus = Awaited<ReturnType<typeof getStatus>>
 export type FundingContext = { reader: SnapshotReader; check: Check; version: bigint; digest: Hex }
+
+export async function reconcileStatus(
+  reader: SnapshotReader,
+  round: Address,
+  reviewed?: ProtocolStatus,
+): Promise<ProtocolStatus> {
+  return reconcile(reader, round, reviewed)
+}
+
+export async function prepareExpire(
+  reader: SnapshotReader,
+  reviewed: ProtocolStatus,
+): Promise<Call> {
+  return expire(reader, reviewed)
+}
+
+export async function prepareRecover(
+  session: PrivateSession,
+  reader: SnapshotReader,
+  reviewed: ProtocolStatus,
+  slot: number,
+  revision: bigint,
+): Promise<Call> {
+  assertCurrentSession(session)
+  if (reviewed.terms.owners[slot]?.toLowerCase() !== session.identity.account) {
+    throw Error('Slot does not match connected wallet.')
+  }
+  return runPrivate(session, () => recover(reader, reviewed, slot, revision))
+}
+
+export async function prepareRetry(
+  reader: SnapshotReader,
+  reviewed: ProtocolStatus,
+  account: Address,
+  salt: Hex,
+): Promise<Call> {
+  return retry(reader, reviewed, account, salt)
+}
+
+export async function submitRecovery(session: PrivateSession, wallet: WalletClient, call: Call) {
+  assertCurrentSession(session)
+  if (call.to.toLowerCase() !== session.identity.round) throw Error('Unexpected destination.')
+  const decoded = decodeFunctionData({ abi: RoundAbi, data: call.data })
+  if (decoded.functionName !== 'recover') throw Error('Unexpected recovery action.')
+  await checkWallet(session, wallet)
+  return runPrivate(session, () =>
+    wallet.sendTransaction({
+      account: session.identity.account,
+      chain: bscTestnet,
+      to: call.to,
+      data: call.data,
+    }),
+  )
+}
+
+export async function submitPublicCall(wallet: WalletClient, expectedAccount: Address, call: Call) {
+  const [chain, accounts] = await Promise.all([wallet.getChainId(), wallet.getAddresses()])
+  if (chain !== 97 || accounts[0]?.toLowerCase() !== expectedAccount.toLowerCase()) {
+    throw Error('Wallet changed.')
+  }
+  return wallet.sendTransaction({
+    account: expectedAccount,
+    chain: bscTestnet,
+    to: call.to,
+    data: call.data,
+  })
+}
 export async function switchNetwork(wallet: WalletClient) {
   invalidateWalletSession()
   await wallet.switchChain({ id: 97 })

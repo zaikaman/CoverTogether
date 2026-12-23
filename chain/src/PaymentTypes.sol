@@ -25,7 +25,8 @@ enum Outcome {
     Pending,
     Paid,
     Unsuccessful,
-    Anomaly
+    Anomaly,
+    Expired
 }
 
 struct Terms {

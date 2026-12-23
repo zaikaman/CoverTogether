@@ -1,0 +1,86 @@
+{
+  "mode": "local Forge FHE harness with synthetic balances and FaultingToken",
+  "chainId": 31337,
+  "scope": "Local Forge contract reconciliation and Playwright browser recovery checks. See the separate core records for live runs.",
+  "totalsBaseUnits": {
+    "paid": {
+      "recipient": 1200000000,
+      "returned": 600000000,
+      "outstanding": 0
+    },
+    "short": {
+      "recipient": 0,
+      "returned": 1199000000,
+      "outstanding": 0
+    }
+  },
+  "checks": {
+    "conservation": true,
+    "duplicateRecoveryRejected": true,
+    "lateDecisionRejected": true,
+    "staleReadinessRejected": true,
+    "partialPayoutHeld": true,
+    "organizerFreeRecovery": true
+  },
+  "runtimeBytes": {
+    "Factory": 18312,
+    "Round": 13351
+  },
+  "localActionDeltas": {
+    "payoutAndReturns": {
+      "gas": 4581201,
+      "hcu": 7973256,
+      "depth": 2179000
+    },
+    "interruptedShortfall": {
+      "gas": 4396294,
+      "hcu": 7442384,
+      "depth": 1810032
+    },
+    "recover": {
+      "gas": 1027565,
+      "hcu": 1549032,
+      "depth": 748000
+    },
+    "recheck": {
+      "gas": 345077,
+      "hcu": 481000,
+      "depth": 213000
+    },
+    "close": {
+      "gas": 290976,
+      "hcu": 0,
+      "depth": 0
+    },
+    "expire": {
+      "gas": 4406922,
+      "hcu": 7973384,
+      "depth": 2179032
+    }
+  },
+  "uiChecks": {
+    "suite": "tests/e2e/recovery.spec.ts",
+    "viewports": [
+      "desktop",
+      "mobile-320px"
+    ],
+    "passed": 12,
+    "axeViolations": 0,
+    "tasteReview": "No findings on /r/:round, /r/:round/status, and /r/:round/receipt at 1440, 1024, 768, 390, and 320px (including 32px root zoom and reduced motion)",
+    "verified": [
+      "Shortfall status and invitation stay generic without gap or blame",
+      "Organizer-free return claim rejects gracefully with focus return, disables duplicate claim, requires fresh read authorization after reload, and closes via closure recheck",
+      "Paid invoice status remains anchored when surplus returns are partial and claimable",
+      "Rejected deposit credit stays private until owner authorization and unlocks correction after recovery before cutoff",
+      "Permissionless expiry works after cutoff while paying and Hold/Anomaly states block conflicting actions",
+      "RPC outage clears actionable controls, snapshot conflict clears stale receipt state, wrong network blocks claims/expiry, and delayed reads are discarded on account switch",
+      "Organizer retry is restricted to unsuccessful rounds before cutoff with fresh consent disclosure",
+      "Zero private values written to localStorage, sessionStorage, or URL"
+    ]
+  },
+  "untested": [
+    "Provider-side partial payout and return failure injection on live chain 97"
+  ],
+  "reproduce": "Set RECORD_RECOVERY=1 and run npx vitest run tests/integration/reconciliation.test.ts",
+  "publicFundingEnabled": false
+}

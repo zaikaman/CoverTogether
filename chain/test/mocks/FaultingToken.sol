@@ -12,13 +12,28 @@ contract FaultingToken is IConfidentialToken, ZamaBscConfig {
     mapping(address => mapping(address => uint48)) private operators;
     mapping(address => mapping(address => bool)) private revoked;
     bool public shouldRevert;
+    address public blocked;
+    uint64 private cap;
+
+    function limitNextPull(uint64 amount) external {
+        cap = amount;
+    }
+
+    function blockReturn(address who) external {
+        blocked = who;
+    }
     uint8 public deliveryPercent = 100;
     bool private callback;
+    uint8 private targetSlot;
+    uint64 private targetRevision;
     bool public reentryRejected;
     error OperatorExpired();
     error RejectedTransfer();
 
-    function attemptRecoveryDuringTransfer() external {
+    function attemptRecoveryDuringTransfer(uint8 i, uint64 revision) external {
+        targetSlot = i;
+        targetRevision = revision;
+        reentryRejected = false;
         callback = true;
     }
 
@@ -30,7 +45,7 @@ contract FaultingToken is IConfidentialToken, ZamaBscConfig {
 
     function setFault(bool revertTransfer, uint8 percent) external {
         shouldRevert = revertTransfer;
-        require(percent == 50 || percent == 100);
+        require(percent == 0 || percent == 50 || percent == 100);
         deliveryPercent = percent;
     }
 
@@ -44,16 +59,21 @@ contract FaultingToken is IConfidentialToken, ZamaBscConfig {
     }
 
     function confidentialTransferFrom(address from, address to, euint64 amount) public returns (euint64 received) {
-        if (shouldRevert) revert RejectedTransfer();
+        if (shouldRevert || to == blocked) revert RejectedTransfer();
         if (callback) {
             callback = false;
-            (bool ok,) = msg.sender.call(abi.encodeWithSignature("recover(uint8,uint64)", 0, 1));
+            (bool ok,) = msg.sender.call(abi.encodeWithSignature("recover(uint8,uint64)", targetSlot, targetRevision));
             reentryRejected = !ok;
         }
         if (msg.sender != from && (revoked[from][msg.sender] || operators[from][msg.sender] < block.timestamp)) {
             revert OperatorExpired();
         }
         euint64 scaled = deliveryPercent == 100 ? amount : FHE.div(amount, 2);
+        if (deliveryPercent == 0) scaled = FHE.asEuint64(0);
+        if (cap != 0) {
+            scaled = FHE.min(scaled, cap);
+            delete cap;
+        }
         ebool enough = FHE.ge(balances[from], scaled);
         received = FHE.select(enough, scaled, FHE.asEuint64(0));
         balances[from] = FHE.sub(balances[from], received);

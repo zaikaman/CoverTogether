@@ -3,13 +3,16 @@ import type { RoundPhase } from '@covertogether/protocol'
 import { InvoiceSheet, type InvoiceStatusTone } from '../components/InvoiceSheet.js'
 import { NeutralGroupMotif } from '../components/GroupArt.js'
 import { Deadline } from '../components/Deadline.js'
-import { AlertIcon, CheckIcon, RefreshIcon } from '../components/Icons.js'
+import { AlertIcon, CheckIcon, ExternalLinkIcon, RefreshIcon } from '../components/Icons.js'
 import {
   TOKEN_SYMBOL,
   formatTokenAmount,
+  isConflictError,
   isUserRejection,
   tryChecksum,
   usePaymentRuntime,
+  useWalletState,
+  type RetryResult,
   type RoundStatusData,
 } from '../lib/runtime.js'
 
@@ -113,7 +116,7 @@ function describePhase(phase: RoundPhase): {
         tone: 'danger',
         message: "We can't confirm the transfer yet.",
         detail:
-          'Refresh status to check the latest confirmed block before taking any further action.',
+          'Another payment or competing refund is blocked until the transfer reconciles on chain. Refresh status and check the public transaction evidence below.',
         pending: false,
       }
   }
@@ -121,6 +124,7 @@ function describePhase(phase: RoundPhase): {
 
 export function Status({ roundParam }: { roundParam: string }) {
   const runtime = usePaymentRuntime()
+  const wallet = useWalletState()
   const checksummedRound = tryChecksum(roundParam)
 
   const [status, setStatus] = useState<RoundStatusData | null>(null)
@@ -130,13 +134,23 @@ export function Status({ roundParam }: { roundParam: string }) {
   const [error, setError] = useState<string | null>(
     checksummedRound ? null : 'This link does not contain a valid round address.',
   )
-  const [advancing, setAdvancing] = useState(false)
+  const [busyAction, setBusyAction] = useState<'advance' | 'expire' | 'retry' | 'switch' | null>(
+    null,
+  )
   const [actionNotice, setActionNotice] = useState<{
     tone: 'warning' | 'danger' | 'success'
     text: string
   } | null>(null)
   const [txHash, setTxHash] = useState<string | null>(null)
+  const [retryResult, setRetryResult] = useState<RetryResult | null>(null)
+  const [announcement, setAnnouncement] = useState('')
+
   const advanceBtnRef = useRef<HTMLButtonElement | null>(null)
+  const expireBtnRef = useRef<HTMLButtonElement | null>(null)
+  const retryBtnRef = useRef<HTMLButtonElement | null>(null)
+  const switchBtnRef = useRef<HTMLButtonElement | null>(null)
+
+  const wrongNetwork = wallet.connected && wallet.chainId !== 97
 
   const load = useCallback(async () => {
     if (!checksummedRound) {
@@ -147,10 +161,11 @@ export function Status({ roundParam }: { roundParam: string }) {
     setLoadState('loading')
     setError(null)
     try {
-      const next = await runtime.getStatus(checksummedRound)
+      const next = await runtime.reconcileStatus(checksummedRound)
       setStatus(next)
       setLoadState('ready')
     } catch (err) {
+      // Never retain stale snapshots that could authorize a write after an RPC outage.
       setStatus(null)
       setLoadState('unavailable')
       setError(
@@ -165,7 +180,7 @@ export function Status({ roundParam }: { roundParam: string }) {
     let active = true
     if (!checksummedRound) return
     runtime
-      .getStatus(checksummedRound)
+      .reconcileStatus(checksummedRound)
       .then((next) => {
         if (!active) return
         setStatus(next)
@@ -186,24 +201,85 @@ export function Status({ roundParam }: { roundParam: string }) {
     }
   }, [checksummedRound, runtime])
 
-  const handleAdvance = async () => {
-    if (!status || !runtime.fundingEnabled) return
+  const handleConnect = async () => {
     setActionNotice(null)
-    setAdvancing(true)
+    try {
+      await runtime.connectWallet()
+      setAnnouncement('Wallet connected.')
+    } catch (err) {
+      setActionNotice({
+        tone: isUserRejection(err) ? 'warning' : 'danger',
+        text: isUserRejection(err)
+          ? 'Wallet connection was cancelled.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not connect wallet.',
+      })
+    }
+  }
+
+  const handleSwitchNetwork = async () => {
+    setActionNotice(null)
+    setBusyAction('switch')
+    try {
+      await runtime.switchNetwork()
+      setAnnouncement('Switched to BNB Smart Chain testnet.')
+    } catch (err) {
+      if (isUserRejection(err)) {
+        setActionNotice({
+          tone: 'warning',
+          text: 'Network switch was cancelled. Actions stay blocked until you switch to BNB testnet.',
+        })
+        window.setTimeout(() => {
+          switchBtnRef.current?.focus()
+        }, 0)
+      } else {
+        setActionNotice({
+          tone: 'danger',
+          text: err instanceof Error ? err.message : 'Could not switch network.',
+        })
+      }
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  const handleAdvance = async () => {
+    if (!status || wrongNetwork) return
+    const isClosureRecheck = status.state === 5 && status.stage === 1
+    if (!isClosureRecheck && !runtime.fundingEnabled) return
+    setActionNotice(null)
+    setBusyAction('advance')
     try {
       const hash = await runtime.advanceRound(status.round, status.version)
       setTxHash(hash)
-      setActionNotice({ tone: 'success', text: 'Advance transaction submitted.' })
+      setActionNotice({
+        tone: 'success',
+        text: isClosureRecheck
+          ? 'Return closure check submitted.'
+          : 'Advance transaction submitted.',
+      })
+      setAnnouncement(
+        isClosureRecheck ? 'Return closure check submitted.' : 'Advance transaction submitted.',
+      )
       await load()
     } catch (err) {
       if (isUserRejection(err)) {
         setActionNotice({
           tone: 'warning',
-          text: 'Advancing the round was cancelled. The round state is unchanged.',
+          text: isClosureRecheck
+            ? 'Closure check was cancelled. The round state is unchanged.'
+            : 'Advancing the round was cancelled. The round state is unchanged.',
         })
         window.setTimeout(() => {
           advanceBtnRef.current?.focus()
         }, 0)
+      } else if (isConflictError(err)) {
+        setActionNotice({
+          tone: 'warning',
+          text: 'Round state changed. Refresh status before trying again.',
+        })
+        await load()
       } else {
         setActionNotice({
           tone: 'danger',
@@ -211,7 +287,85 @@ export function Status({ roundParam }: { roundParam: string }) {
         })
       }
     } finally {
-      setAdvancing(false)
+      setBusyAction(null)
+    }
+  }
+
+  const handleExpire = async () => {
+    if (!status || wrongNetwork) return
+    setActionNotice(null)
+    setBusyAction('expire')
+    try {
+      const hash = await runtime.expireRound(status)
+      setTxHash(hash)
+      setActionNotice({
+        tone: 'success',
+        text: 'Expiry transaction submitted. Original depositors can recover unspent funds.',
+      })
+      setAnnouncement('Expiry transaction submitted.')
+      await load()
+    } catch (err) {
+      if (isUserRejection(err)) {
+        setActionNotice({
+          tone: 'warning',
+          text: 'Expiry transaction was cancelled. The round state is unchanged.',
+        })
+        window.setTimeout(() => {
+          expireBtnRef.current?.focus()
+        }, 0)
+      } else if (isConflictError(err)) {
+        setActionNotice({
+          tone: 'warning',
+          text: 'Round state changed. Refresh status before trying again.',
+        })
+        await load()
+      } else {
+        setActionNotice({
+          tone: 'danger',
+          text: err instanceof Error ? err.message : 'Could not mark this round expired.',
+        })
+      }
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  const handleRetry = async () => {
+    if (!status || wrongNetwork || !runtime.fundingEnabled) return
+    setActionNotice(null)
+    setBusyAction('retry')
+    try {
+      const res = await runtime.retryRound(status)
+      setRetryResult(res)
+      setTxHash(res.txHash)
+      setActionNotice({
+        tone: 'success',
+        text: 'Fresh round created with the original terms. Every contributor must authorize and fund it again.',
+      })
+      setAnnouncement('Fresh round created.')
+    } catch (err) {
+      if (isUserRejection(err)) {
+        setActionNotice({
+          tone: 'warning',
+          text: 'Starting a fresh round was cancelled. Prior round returns remain available.',
+        })
+        window.setTimeout(() => {
+          retryBtnRef.current?.focus()
+        }, 0)
+      } else if (isConflictError(err)) {
+        setActionNotice({
+          tone: 'warning',
+          text: 'Round state changed. Refresh status before starting a fresh round.',
+        })
+        await load()
+      } else {
+        setActionNotice({
+          tone: 'danger',
+          text: err instanceof Error ? err.message : 'Could not start a fresh round.',
+        })
+      }
+    } finally {
+      setBusyAction(null)
     }
   }
 
@@ -256,12 +410,50 @@ export function Status({ roundParam }: { roundParam: string }) {
   }
 
   const info = describePhase(status.phase)
-  const returnLabel =
+  const isClosureRecheck = status.state === 5 && status.stage === 1
+  const payoutUnconfirmed = status.state === 4 || status.state === 6
+  const canExpire =
+    !payoutUnconfirmed &&
+    status.state <= 3 &&
+    (status.chainTime >= BigInt(status.terms.deadline) ||
+      (status.state === 0 && !status.canAdvance && status.chainTime >= BigInt(status.terms.cutoff)))
+  const isOrganizer =
+    wallet.connected &&
+    wallet.account !== null &&
+    wallet.account.toLowerCase() === status.organizer.toLowerCase()
+  const cutoffPassed = status.chainTime >= BigInt(status.terms.cutoff)
+  const canRetry =
+    isOrganizer && status.phase === 'unsuccessful' && !cutoffPassed && !payoutUnconfirmed
+  const showChangedDatesNote =
+    (status.phase === 'unsuccessful' || status.phase === 'expired') &&
+    cutoffPassed &&
+    !payoutUnconfirmed
+
+  const invoiceOutcomeLabel =
+    status.phase === 'paid'
+      ? 'Paid'
+      : status.phase === 'unsuccessful'
+        ? 'Unsuccessful'
+        : status.phase === 'expired'
+          ? 'Expired'
+          : status.phase === 'unknown'
+            ? 'Unconfirmed'
+            : info.label
+
+  const returnSummary =
     status.returns === 'closed'
       ? 'Returns confirmed and round closed'
       : status.returns === 'outstanding'
-        ? 'Returns still processing or claimable'
-        : 'No final return settled yet'
+        ? status.phase === 'paid'
+          ? status.stage === 1
+            ? 'Paid status is final. Surplus returns are claimable in your private receipt without the organizer.'
+            : 'Paid status is final. Unused surplus returns are still processing.'
+          : status.stage === 1
+            ? 'Returns can be claimed in your private receipt without the organizer.'
+            : 'Automatic returns are processing.'
+        : payoutUnconfirmed
+          ? 'Paused until transfer confirmation'
+          : 'No final return settled yet'
 
   const activeDeadline = status.phase === 'collecting' ? status.terms.cutoff : status.terms.deadline
 
@@ -274,6 +466,10 @@ export function Status({ roundParam }: { roundParam: string }) {
           never published.
         </p>
       </header>
+
+      <div className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </div>
 
       <InvoiceSheet
         kicker="Round invoice · Smart Split"
@@ -309,18 +505,31 @@ export function Status({ roundParam }: { roundParam: string }) {
           <p className="ct-muted">{info.detail}</p>
         </div>
 
-        <dl className="ct-ledger">
-          <div className="ct-ledger-row">
-            <dt>Applicable deadline</dt>
-            <dd>
-              <Deadline unixSeconds={activeDeadline} />
-            </dd>
+        <div className="ct-status-split">
+          <div className="ct-status-pair">
+            <div
+              className={`ct-status-cell${status.phase === 'paid' ? ' ct-status-cell--positive' : status.phase === 'unknown' ? ' ct-status-cell--attention' : ''}`}
+            >
+              <p className="ct-status-cell-label">Invoice outcome</p>
+              <p className="ct-status-cell-value">{invoiceOutcomeLabel}</p>
+            </div>
+            <div
+              className={`ct-status-cell${status.returns === 'outstanding' ? ' ct-status-cell--attention' : status.returns === 'closed' ? ' ct-status-cell--positive' : ''}`}
+            >
+              <p className="ct-status-cell-label">Return status</p>
+              <p className="ct-status-cell-value">{returnSummary}</p>
+            </div>
           </div>
-          <div className="ct-ledger-row">
-            <dt>Return status</dt>
-            <dd>{returnLabel}</dd>
-          </div>
-        </dl>
+
+          <dl className="ct-ledger">
+            <div className="ct-ledger-row">
+              <dt>Applicable deadline</dt>
+              <dd>
+                <Deadline unixSeconds={activeDeadline} />
+              </dd>
+            </div>
+          </dl>
+        </div>
 
         {actionNotice ? (
           <div className={`ct-notice ct-notice--${actionNotice.tone}`} role="status">
@@ -331,28 +540,165 @@ export function Status({ roundParam }: { roundParam: string }) {
 
         {txHash ? (
           <p className="ct-muted">
-            Latest transaction: <span className="ct-mono">{txHash}</span>
+            Latest transaction: <span className="ct-mono">{txHash}</span>{' '}
+            <a
+              className="ct-link-btn"
+              href={`${runtime.explorerBaseUrl}/tx/${txHash}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLinkIcon size={15} />
+              View
+            </a>
           </p>
         ) : null}
 
-        {status.canAdvance ? (
-          <div className="ct-stack--xs">
-            <p className="ct-hint">
-              Anyone can advance an eligible round under its frozen rules. The wallet submitting the
-              transaction pays the network gas fee.
+        {canExpire ? (
+          <div className="ct-recovery-box ct-recovery-box--attention">
+            <p className="ct-recovery-title">Deadline passed — mark this round expired</p>
+            <p className="ct-recovery-copy">
+              Anyone can mark this round expired — no organizer required. Caller pays network gas.
+              Once expired, every depositor can recover their unspent funds independently.
             </p>
-            <button
-              ref={advanceBtnRef}
-              type="button"
-              className="ct-btn ct-btn--primary"
-              disabled={advancing || !runtime.fundingEnabled}
-              onClick={() => {
-                void handleAdvance()
-              }}
-            >
-              {advancing ? 'Advancing...' : 'Advance round'}
-            </button>
+            <div className="ct-btn-row">
+              {!wallet.connected ? (
+                <button
+                  type="button"
+                  className="ct-btn ct-btn--primary"
+                  onClick={() => {
+                    void handleConnect()
+                  }}
+                >
+                  Connect wallet to expire
+                </button>
+              ) : wrongNetwork ? (
+                <button
+                  ref={switchBtnRef}
+                  type="button"
+                  className="ct-btn ct-btn--primary"
+                  disabled={busyAction !== null}
+                  onClick={() => {
+                    void handleSwitchNetwork()
+                  }}
+                >
+                  {busyAction === 'switch' ? 'Switching...' : 'Switch to BNB testnet'}
+                </button>
+              ) : (
+                <button
+                  ref={expireBtnRef}
+                  type="button"
+                  className="ct-btn ct-btn--primary"
+                  disabled={busyAction !== null}
+                  onClick={() => {
+                    void handleExpire()
+                  }}
+                >
+                  {busyAction === 'expire' ? 'Submitting...' : 'Mark round expired'}
+                </button>
+              )}
+            </div>
           </div>
+        ) : null}
+
+        {status.canAdvance && !payoutUnconfirmed ? (
+          <div className="ct-recovery-box">
+            <p className="ct-recovery-title">
+              {isClosureRecheck ? 'Recheck return closure' : 'Ready to advance'}
+            </p>
+            <p className="ct-recovery-copy">
+              {isClosureRecheck
+                ? 'Anyone can confirm closure once remaining returns settle. Caller pays network gas.'
+                : 'Anyone can advance an eligible round under its frozen rules. The wallet submitting the transaction pays the network gas fee.'}
+            </p>
+            <div className="ct-btn-row">
+              {wrongNetwork ? (
+                <button
+                  ref={switchBtnRef}
+                  type="button"
+                  className="ct-btn ct-btn--primary"
+                  disabled={busyAction !== null}
+                  onClick={() => {
+                    void handleSwitchNetwork()
+                  }}
+                >
+                  {busyAction === 'switch' ? 'Switching...' : 'Switch to BNB testnet'}
+                </button>
+              ) : (
+                <button
+                  ref={advanceBtnRef}
+                  type="button"
+                  className="ct-btn ct-btn--primary"
+                  disabled={busyAction !== null || (!isClosureRecheck && !runtime.fundingEnabled)}
+                  onClick={() => {
+                    void handleAdvance()
+                  }}
+                >
+                  {busyAction === 'advance'
+                    ? 'Submitting...'
+                    : isClosureRecheck
+                      ? 'Recheck return closure'
+                      : 'Advance round'}
+                </button>
+              )}
+            </div>
+          </div>
+        ) : null}
+
+        {canRetry ? (
+          <div className="ct-recovery-box">
+            <p className="ct-recovery-title">Retry with the same terms</p>
+            <p className="ct-recovery-copy">
+              Creates a distinct escrow round before the original cutoff. Contributors must submit
+              fresh consent and funding. Returns from this round remain independent.
+            </p>
+            {!runtime.fundingEnabled ? (
+              <p className="ct-hint">
+                Live testnet funding is paused until Phase 4 recovery checks pass.
+              </p>
+            ) : null}
+            <div className="ct-btn-row">
+              {wrongNetwork ? (
+                <button
+                  ref={switchBtnRef}
+                  type="button"
+                  className="ct-btn ct-btn--primary"
+                  disabled={busyAction !== null}
+                  onClick={() => {
+                    void handleSwitchNetwork()
+                  }}
+                >
+                  {busyAction === 'switch' ? 'Switching...' : 'Switch to BNB testnet'}
+                </button>
+              ) : (
+                <button
+                  ref={retryBtnRef}
+                  type="button"
+                  className="ct-btn ct-btn--secondary"
+                  disabled={busyAction !== null || !runtime.fundingEnabled}
+                  onClick={() => {
+                    void handleRetry()
+                  }}
+                >
+                  {busyAction === 'retry' ? 'Creating...' : 'Start fresh round'}
+                </button>
+              )}
+            </div>
+            {retryResult?.round ? (
+              <p className="ct-muted">
+                New round link:{' '}
+                <a className="ct-mono" href={`/r/${retryResult.round}`}>
+                  /r/{retryResult.round}
+                </a>
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {showChangedDatesNote ? (
+          <p className="ct-hint">
+            The original funding cutoff has passed. To try again with new dates,{' '}
+            <a href="/create">Create a new request</a>.
+          </p>
         ) : null}
 
         <div className="ct-btn-row">

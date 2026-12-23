@@ -61,6 +61,18 @@ const schema = z.strictObject({
   limits: z.strictObject({ hcu: limit, dependencyDepth: limit, bytecodeBytes: limit }),
   release: z.string().min(1),
 })
+
+const digest = z.string().regex(/^0x[0-9a-f]{64}$/)
+const coreSchema = schema.extend({
+  deploymentTransaction: digest,
+  creationBlock: z.string().regex(/^[1-9][0-9]*$/),
+  policyVersion: z.literal(1),
+  abiHash: digest,
+  factoryCodeHash: digest,
+})
+export function validateCoreManifest(input: unknown) {
+  return coreSchema.parse(input)
+}
 const livePolicy = schema.omit({ limits: true, release: true }).extend({
   chainId: z.int(),
   decimals: z.int(),
@@ -69,7 +81,7 @@ const livePolicy = schema.omit({ limits: true, release: true }).extend({
   bytecodeBytes: limit,
 })
 export function validateManifest(value: unknown): DeploymentManifest {
-  const result = schema.safeParse(value)
+  const result = z.union([schema, coreSchema]).safeParse(value)
   if (!result.success) throw new NetworkError('invalid_identifier', 'Invalid deployment manifest.')
   return result.data
 }

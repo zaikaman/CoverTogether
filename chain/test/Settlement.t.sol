@@ -50,6 +50,7 @@ contract SettlementTest is PaymentFixture {
         conserved();
         assertTrue(round.phase() == Phase.Closed);
         uint64[4] memory charges = [uint64(100), 200, 450, 450];
+        uint256 returned;
         uint64[4] memory refunds = [uint64(0), 0, 150, 450];
         for (uint256 i; i < 4; i++) {
             assertEq(balance(t.owners[i]), (1000 - charges[i]) * U);
@@ -57,9 +58,13 @@ contract SettlementTest is PaymentFixture {
             OwnerReceipt memory r = round.receiptHandles(uint8(i));
             assertEq(plaintextOf(r.charged), charges[i] * U);
             assertEq(plaintextOf(r.returned), refunds[i] * U);
+            returned += plaintextOf(r.returned);
             assertEq(plaintextOf(r.deposited), (charges[i] + refunds[i]) * U);
             assertEq(plaintextOf(r.outstanding), 0);
         }
+        emit log_named_uint("recipient total", balance(t.recipient));
+        emit log_named_uint("returned total", returned);
+        emit log_named_uint("remaining total", balance(address(round)));
         uint64 v = round.version();
         vm.expectRevert();
         round.advance(v);

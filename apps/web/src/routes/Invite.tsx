@@ -1,24 +1,67 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { InvoiceSheet } from '../components/InvoiceSheet.js'
+import { InvoiceSheet, type InvoiceStatusTone } from '../components/InvoiceSheet.js'
 import { MoneyField, validateMoneyInput } from '../components/MoneyField.js'
-import { AlertIcon, CheckIcon, LockIcon, RefreshIcon, ShieldIcon } from '../components/Icons.js'
+import {
+  AlertIcon,
+  CheckIcon,
+  EyeOffIcon,
+  LockIcon,
+  RefreshIcon,
+  ShieldIcon,
+} from '../components/Icons.js'
 import {
   TOKEN_SYMBOL,
   closePrivateSession,
   formatFee,
   formatTokenAmount,
   isAbortError,
+  isConflictError,
+  isPermissionDenied,
   isUserRejection,
   openPrivateSession,
   tryChecksum,
   usePaymentRuntime,
   useWalletState,
+  type DecryptedReceipt,
   type FeeEstimate,
   type RoundStatusData,
 } from '../lib/runtime.js'
 import type { PrivateSession } from '../wallet/session.js'
 
 type Step = 'entry' | 'review' | 'approved' | 'submitted'
+
+function inviteBadge(
+  status: RoundStatusData,
+  cutoffPassed: boolean,
+): {
+  label: string
+  tone: InvoiceStatusTone
+} {
+  switch (status.phase) {
+    case 'paid':
+      return { label: 'Paid', tone: 'positive' }
+    case 'unsuccessful':
+      return { label: 'Unsuccessful', tone: 'warning' }
+    case 'expired':
+      return { label: 'Expired', tone: 'warning' }
+    case 'paying':
+      return { label: 'Paying', tone: 'neutral' }
+    case 'computing':
+      return { label: 'Calculating', tone: 'neutral' }
+    case 'verifying':
+      return { label: 'Verifying', tone: 'neutral' }
+    case 'refunded':
+      return { label: 'Refunded', tone: 'neutral' }
+    case 'cancelled':
+      return { label: 'Cancelled', tone: 'neutral' }
+    case 'unknown':
+      return { label: 'Status unavailable', tone: 'danger' }
+    default:
+      return cutoffPassed
+        ? { label: 'Funding cutoff passed', tone: 'warning' }
+        : { label: 'Open for commitments', tone: 'positive' }
+  }
+}
 
 export function Invite({ roundParam }: { roundParam: string }) {
   const runtime = usePaymentRuntime()
@@ -46,12 +89,23 @@ export function Invite({ roundParam }: { roundParam: string }) {
   const [txHash, setTxHash] = useState<string | null>(null)
   const [announcement, setAnnouncement] = useState('')
 
+  // Owner-only private submission & mismatch credit check (cleared on wallet/chain change).
+  const [privateCheck, setPrivateCheck] = useState<DecryptedReceipt | null>(null)
+  const [privateCheckState, setPrivateCheckState] = useState<
+    'idle' | 'loading' | 'ready' | 'denied' | 'unavailable'
+  >('idle')
+  const [recoverState, setRecoverState] = useState<'idle' | 'submitting' | 'submitted'>('idle')
+  const [recoverTxHash, setRecoverTxHash] = useState<string | null>(null)
+
   const sessionRef = useRef<PrivateSession | null>(null)
   const prevIdentityRef = useRef<string>('')
   const connectBtnRef = useRef<HTMLButtonElement | null>(null)
   const switchBtnRef = useRef<HTMLButtonElement | null>(null)
   const approveBtnRef = useRef<HTMLButtonElement | null>(null)
   const commitBtnRef = useRef<HTMLButtonElement | null>(null)
+  const expireBtnRef = useRef<HTMLButtonElement | null>(null)
+  const recoverBtnRef = useRef<HTMLButtonElement | null>(null)
+  const recheckBtnRef = useRef<HTMLButtonElement | null>(null)
 
   const loadRound = useCallback(async () => {
     if (!checksummedRound) {
@@ -62,7 +116,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
     setLoadState('loading')
     setLoadError(null)
     try {
-      const data = await runtime.getStatus(checksummedRound)
+      const data = await runtime.reconcileStatus(checksummedRound)
       setStatus(data)
       setLoadState('ready')
     } catch (err) {
@@ -80,7 +134,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
     let active = true
     if (!checksummedRound) return
     runtime
-      .getStatus(checksummedRound)
+      .reconcileStatus(checksummedRound)
       .then((data) => {
         if (!active) return
         setStatus(data)
@@ -101,7 +155,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
     }
   }, [checksummedRound, runtime])
 
-  // Clear private draft inputs and invalidate session synchronously on identity change.
+  // Clear private draft inputs, private check results, and session synchronously on identity change.
   useEffect(() => {
     const key = `${wallet.connected ? '1' : '0'}:${wallet.account ?? ''}:${String(wallet.chainId ?? '')}`
     if (prevIdentityRef.current && prevIdentityRef.current !== key) {
@@ -115,6 +169,10 @@ export function Invite({ roundParam }: { roundParam: string }) {
         setStep('entry')
         setFee(null)
         setTxHash(null)
+        setPrivateCheck(null)
+        setPrivateCheckState('idle')
+        setRecoverState('idle')
+        setRecoverTxHash(null)
         setNotice(null)
         setAnnouncement('Wallet changed. Entered private amounts were cleared.')
       })
@@ -136,9 +194,17 @@ export function Invite({ roundParam }: { roundParam: string }) {
       ? { amount: null, error: null }
       : validateMoneyInput(limitRaw, { allowZero: true })
   const isZero = parsedLimit.amount === 0n
-  const validLimit = parsedLimit.amount !== null && (!isZero || confirmZero)
+  const hasHeldMismatch =
+    privateCheck !== null && !privateCheck.accepted && privateCheck.outstanding > 0n
+  const validLimit = parsedLimit.amount !== null && (!isZero || confirmZero) && !hasHeldMismatch
   const wrongNetwork = wallet.connected && wallet.chainId !== 97
   const cutoffPassed = status ? status.chainTime >= BigInt(status.terms.cutoff) : false
+  const canExpire = status !== null && status.state === 0 && cutoffPassed && !status.canAdvance
+  const isInvitedOwner =
+    status !== null &&
+    wallet.connected &&
+    wallet.account !== null &&
+    status.terms.owners.some((o) => o.toLowerCase() === wallet.account?.toLowerCase())
 
   const ensureSession = (): PrivateSession | null => {
     if (!wallet.account || wallet.chainId !== 97 || !checksummedRound) return null
@@ -150,6 +216,14 @@ export function Invite({ roundParam }: { roundParam: string }) {
       })
     }
     return sessionRef.current
+  }
+
+  const clearPrivateCheck = () => {
+    setPrivateCheck(null)
+    setPrivateCheckState('idle')
+    setRecoverState('idle')
+    setRecoverTxHash(null)
+    setAnnouncement('Private submission status hidden.')
   }
 
   const handleConnect = async () => {
@@ -197,6 +271,136 @@ export function Invite({ roundParam }: { roundParam: string }) {
         setNotice({
           tone: 'danger',
           text: err instanceof Error ? err.message : 'Could not switch network.',
+        })
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleCheckSubmission = async () => {
+    if (!status || !checksummedRound || wrongNetwork) return
+    const session = ensureSession()
+    if (!session) return
+    setNotice(null)
+    setPrivateCheckState('loading')
+    try {
+      const decrypted = await runtime.authorizeReceipt(session, checksummedRound)
+      setPrivateCheck(decrypted)
+      setPrivateCheckState('ready')
+      setRecoverState('idle')
+      setRecoverTxHash(null)
+      setAnnouncement('Private submission status loaded.')
+      window.setTimeout(() => {
+        if (!decrypted.accepted && decrypted.outstanding > 0n && recoverBtnRef.current) {
+          recoverBtnRef.current.focus()
+        } else {
+          recheckBtnRef.current?.focus()
+        }
+      }, 0)
+    } catch (err) {
+      if (isAbortError(err)) return
+      if (isUserRejection(err)) {
+        setPrivateCheckState('idle')
+        setNotice({
+          tone: 'warning',
+          text: 'Read authorization was cancelled. Nothing was disclosed or moved.',
+        })
+      } else if (isPermissionDenied(err)) {
+        setPrivateCheck(null)
+        setPrivateCheckState('denied')
+        setNotice({
+          tone: 'danger',
+          text: 'This wallet does not have permission to read a submission for this round.',
+        })
+      } else {
+        setPrivateCheck(null)
+        setPrivateCheckState('unavailable')
+        setNotice({
+          tone: 'warning',
+          text:
+            err instanceof Error
+              ? err.message
+              : 'Could not check your private submission right now.',
+        })
+      }
+    }
+  }
+
+  const handleRecoverMismatch = async () => {
+    if (!status || !privateCheck || !wallet.account || wrongNetwork) return
+    const session = ensureSession()
+    if (!session) return
+    const slot =
+      privateCheck.slot ??
+      status.terms.owners.findIndex((o) => o.toLowerCase() === wallet.account?.toLowerCase())
+    if (slot < 0) return
+
+    setNotice(null)
+    setRecoverState('submitting')
+    try {
+      const hash = await runtime.recoverCredit(session, status, slot, privateCheck.revision)
+      setRecoverTxHash(hash)
+      setRecoverState('submitted')
+      setAnnouncement('Credit recovery submitted.')
+    } catch (err) {
+      if (isAbortError(err)) return
+      if (isUserRejection(err)) {
+        setRecoverState('idle')
+        setNotice({
+          tone: 'warning',
+          text: 'Credit recovery was cancelled. Your held credit remains recoverable.',
+        })
+        window.setTimeout(() => {
+          recoverBtnRef.current?.focus()
+        }, 0)
+      } else if (isConflictError(err)) {
+        setPrivateCheck(null)
+        setPrivateCheckState('idle')
+        setRecoverState('idle')
+        setNotice({
+          tone: 'warning',
+          text: 'Round state changed. Refresh status and check your submission again.',
+        })
+        await loadRound()
+      } else {
+        setRecoverState('idle')
+        setNotice({
+          tone: 'danger',
+          text: err instanceof Error ? err.message : 'Could not recover held credit.',
+        })
+      }
+    }
+  }
+
+  const handleExpire = async () => {
+    if (!status || wrongNetwork) return
+    setNotice(null)
+    setBusy(true)
+    try {
+      const hash = await runtime.expireRound(status)
+      setTxHash(hash)
+      setAnnouncement('Expiry transaction submitted.')
+      await loadRound()
+    } catch (err) {
+      if (isUserRejection(err)) {
+        setNotice({
+          tone: 'warning',
+          text: 'Expiry transaction was cancelled. The round state is unchanged.',
+        })
+        window.setTimeout(() => {
+          expireBtnRef.current?.focus()
+        }, 0)
+      } else if (isConflictError(err)) {
+        setNotice({
+          tone: 'warning',
+          text: 'Round state changed. Refresh status before trying again.',
+        })
+        await loadRound()
+      } else {
+        setNotice({
+          tone: 'danger',
+          text: err instanceof Error ? err.message : 'Could not mark this round expired.',
         })
       }
     } finally {
@@ -277,7 +481,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
   }
 
   const handleCommit = async () => {
-    if (!status || parsedLimit.amount === null || !runtime.fundingEnabled) return
+    if (!status || parsedLimit.amount === null || !runtime.fundingEnabled || hasHeldMismatch) return
     const session = ensureSession()
     if (!session) return
     setNotice(null)
@@ -361,6 +565,8 @@ export function Invite({ roundParam }: { roundParam: string }) {
   const invoiceAmount = formatTokenAmount(status.terms.price)
   const displayMax =
     parsedLimit.amount !== null ? `${formatTokenAmount(parsedLimit.amount)} ${TOKEN_SYMBOL}` : '—'
+  const badge = inviteBadge(status, cutoffPassed)
+  const showCommitmentForm = status.phase === 'collecting' && !cutoffPassed
 
   return (
     <div className="ct-stack">
@@ -392,8 +598,9 @@ export function Invite({ roundParam }: { roundParam: string }) {
             kicker="Frozen invoice · Smart Split"
             amount={invoiceAmount}
             unit={TOKEN_SYMBOL}
-            statusLabel={cutoffPassed ? 'Funding cutoff passed' : 'Open for commitments'}
-            statusTone={cutoffPassed ? 'warning' : 'positive'}
+            statusLabel={badge.label}
+            statusTone={badge.tone}
+            paid={status.phase === 'paid'}
             recipient={status.terms.recipient}
             organizer={status.organizer}
             assetAddress={status.terms.asset}
@@ -414,233 +621,461 @@ export function Invite({ roundParam }: { roundParam: string }) {
         </div>
 
         <section className="ct-panel ct-stack" aria-labelledby="commit-heading">
-          <div>
-            <h2 className="ct-section-title" id="commit-heading">
-              What&apos;s the most you&apos;re comfortable paying?
-            </h2>
-            <p className="ct-muted">
-              Only you can see this number. If the group covers the bill, anything unused is
-              returned to your wallet.
-            </p>
-          </div>
-
-          {notice ? (
-            <div className={`ct-notice ct-notice--${notice.tone}`} role="status">
-              {notice.tone === 'success' ? <CheckIcon /> : <AlertIcon />}
-              <span>{notice.text}</span>
-            </div>
-          ) : null}
-
-          {step === 'entry' ? (
+          {!showCommitmentForm ? (
             <div className="ct-stack--sm">
-              <MoneyField
-                id="invite-limit"
-                label="Your private limit"
-                value={limitRaw}
-                onChange={(next) => {
-                  setLimitRaw(next)
-                  setConfirmZero(false)
-                }}
-                unit={TOKEN_SYMBOL}
-                placeholder="300"
-                hint="Typed exactly with up to six decimals. Never rounded or clamped."
-                error={parsedLimit.error}
-              />
+              <div>
+                <h2 className="ct-section-title" id="commit-heading">
+                  {status.phase === 'paid'
+                    ? 'The provider received the full amount.'
+                    : status.phase === 'unsuccessful'
+                      ? "The group couldn't cover this bill."
+                      : status.phase === 'expired'
+                        ? 'The deadline passed.'
+                        : status.phase === 'paying'
+                          ? 'Payment submitted. Waiting for confirmation.'
+                          : status.phase === 'unknown'
+                            ? "We can't confirm the transfer yet."
+                            : canExpire
+                              ? 'Funding cutoff passed.'
+                              : 'Collection closed.'}
+                </h2>
+                <p className="ct-muted">
+                  {status.phase === 'paid'
+                    ? status.returns === 'outstanding'
+                      ? 'Paid status is final. Unused surplus returns remain available in your private receipt without the organizer.'
+                      : 'Check your own charge and return inside your private receipt.'
+                    : status.phase === 'unsuccessful'
+                      ? 'The recipient received zero and every deposit is owed back to its original wallet. No gap or individual amount is disclosed. Recover your funds without the organizer.'
+                      : status.phase === 'expired'
+                        ? 'Original depositors can recover unspent funds independently from their private receipt.'
+                        : status.phase === 'paying' || status.phase === 'unknown'
+                          ? 'Duplicate payments and competing refunds stay blocked until the transfer confirms on chain.'
+                          : canExpire
+                            ? 'Anyone can mark this round expired — no organizer required. Caller pays network gas.'
+                            : 'Check payment status for the current step.'}
+                </p>
+              </div>
 
-              {isZero ? (
-                <label className="ct-checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={confirmZero}
-                    onChange={(event) => {
-                      setConfirmZero(event.target.checked)
-                    }}
-                  />
-                  <span>
-                    I confirm my limit is 0 {TOKEN_SYMBOL} for this round. My zero stays private.
-                  </span>
-                </label>
+              {notice ? (
+                <div className={`ct-notice ct-notice--${notice.tone}`} role="status">
+                  {notice.tone === 'success' ? <CheckIcon /> : <AlertIcon />}
+                  <span>{notice.text}</span>
+                </div>
               ) : null}
 
-              <dl className="ct-ledger">
-                <div className="ct-ledger-row">
-                  <dt>Maximum locked</dt>
-                  <dd>{displayMax}</dd>
-                </div>
-                <div className="ct-ledger-row">
-                  <dt>Maximum bill charge</dt>
-                  <dd>{displayMax}</dd>
-                </div>
-                <div className="ct-ledger-row">
-                  <dt>Unused funds</dt>
-                  <dd>Returned to your wallet</dd>
-                </div>
-              </dl>
-
-              {!wallet.connected ? (
-                <button
-                  ref={connectBtnRef}
-                  type="button"
-                  className="ct-btn ct-btn--primary"
-                  disabled={busy || !runtime.fundingEnabled}
-                  onClick={() => {
-                    void handleConnect()
-                  }}
-                >
-                  {busy ? 'Connecting...' : 'Connect wallet'}
-                </button>
-              ) : wrongNetwork ? (
-                <div className="ct-stack--xs">
-                  <div className="ct-notice ct-notice--warning" role="alert">
-                    <AlertIcon />
-                    <span>
-                      Your wallet is on the wrong network (chain {wallet.chainId}). Switch to BNB
-                      Smart Chain testnet (chain 97) to continue.
-                    </span>
-                  </div>
-                  <button
-                    ref={switchBtnRef}
-                    type="button"
-                    className="ct-btn ct-btn--primary"
-                    disabled={busy}
-                    onClick={() => {
-                      void handleSwitchNetwork()
-                    }}
-                  >
-                    {busy ? 'Switching...' : 'Switch to BNB testnet'}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="ct-btn ct-btn--primary"
-                  disabled={!validLimit || cutoffPassed || !runtime.fundingEnabled}
-                  onClick={() => {
-                    void handleReview()
-                  }}
-                >
-                  Review commitment
-                </button>
-              )}
-            </div>
-          ) : null}
-
-          {step === 'review' || step === 'approved' ? (
-            <div className="ct-stack--sm">
-              <dl className="ct-ledger">
-                <div className="ct-ledger-row ct-ledger-row--total">
-                  <dt>Maximum locked</dt>
-                  <dd>{displayMax}</dd>
-                </div>
-                <div className="ct-ledger-row">
-                  <dt>Token operator spender</dt>
-                  <dd className="ct-mono">{status.round}</dd>
-                </div>
-                <div className="ct-ledger-row">
-                  <dt>Approval expiry</dt>
-                  <dd>Up to 5 minutes (capped at funding cutoff)</dd>
-                </div>
-                <div className="ct-ledger-row">
-                  <dt>Network cost (caller pays)</dt>
-                  <dd>{fee ? formatFee(fee.fee) : 'Shown in your wallet before signing'}</dd>
-                </div>
-                <div className="ct-ledger-row">
-                  <dt>If shortfall or expired</dt>
-                  <dd>Recipient receives 0; deposit owed back</dd>
-                </div>
-              </dl>
-
-              {step === 'review' ? (
-                <div className="ct-stack--xs">
-                  <p className="ct-muted">
-                    Step 1 of 2: Allow the escrow contract to pull your confidential deposit. An
-                    operator approval is time-limited to 5 minutes and is not capped to your typed
-                    amount by the token contract.
-                  </p>
-                  <div className="ct-btn-row">
-                    <button
-                      ref={approveBtnRef}
-                      type="button"
-                      className="ct-btn ct-btn--primary"
-                      disabled={busy || !runtime.fundingEnabled}
-                      onClick={() => {
-                        void handleApprove()
-                      }}
-                    >
-                      {busy ? 'Waiting for wallet...' : 'Allow token access'}
-                    </button>
-                    <button
-                      type="button"
-                      className="ct-btn ct-btn--secondary"
-                      disabled={busy}
-                      onClick={() => {
-                        setStep('entry')
-                      }}
-                    >
-                      Change limit
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="ct-stack--xs">
-                  <p className="ct-muted">
-                    Step 2 of 2: Encrypt your limit and lock it in escrow. You can revoke operator
-                    access after submitting or right now.
-                  </p>
-                  <div className="ct-btn-row">
-                    <button
-                      ref={commitBtnRef}
-                      type="button"
-                      className="ct-btn ct-btn--primary"
-                      disabled={busy || !runtime.fundingEnabled}
-                      onClick={() => {
-                        void handleCommit()
-                      }}
-                    >
-                      {busy ? 'Encrypting & submitting...' : 'Confirm commitment'}
-                    </button>
-                    <button
-                      type="button"
-                      className="ct-btn ct-btn--secondary"
-                      disabled={busy}
-                      onClick={() => {
-                        void handleRevoke()
-                      }}
-                    >
-                      Revoke token access
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : null}
-
-          {step === 'submitted' ? (
-            <div className="ct-stack--sm">
-              <div className="ct-notice ct-notice--success" role="status">
-                <CheckIcon />
-                <div>
-                  <strong>Commitment submitted.</strong>
-                  <p style={{ margin: '0.25rem 0 0' }}>
-                    Your encrypted deposit is awaiting confirmation on the round status page.
-                  </p>
-                </div>
-              </div>
               {txHash ? (
                 <p className="ct-muted">
                   Transaction: <span className="ct-mono">{txHash}</span>
                 </p>
               ) : null}
+
+              {canExpire ? (
+                <div className="ct-btn-row">
+                  {!wallet.connected ? (
+                    <button
+                      ref={connectBtnRef}
+                      type="button"
+                      className="ct-btn ct-btn--primary"
+                      disabled={busy}
+                      onClick={() => {
+                        void handleConnect()
+                      }}
+                    >
+                      Connect wallet to expire
+                    </button>
+                  ) : wrongNetwork ? (
+                    <button
+                      ref={switchBtnRef}
+                      type="button"
+                      className="ct-btn ct-btn--primary"
+                      disabled={busy}
+                      onClick={() => {
+                        void handleSwitchNetwork()
+                      }}
+                    >
+                      {busy ? 'Switching...' : 'Switch to BNB testnet'}
+                    </button>
+                  ) : (
+                    <button
+                      ref={expireBtnRef}
+                      type="button"
+                      className="ct-btn ct-btn--primary"
+                      disabled={busy}
+                      onClick={() => {
+                        void handleExpire()
+                      }}
+                    >
+                      {busy ? 'Submitting...' : 'Mark round expired'}
+                    </button>
+                  )}
+                </div>
+              ) : null}
+
               <div className="ct-btn-row">
-                <a className="ct-btn ct-btn--primary" href={`/r/${status.round}/status`}>
-                  View payment status
-                </a>
-                <a className="ct-btn ct-btn--secondary" href={`/r/${status.round}/receipt`}>
+                <a className="ct-btn ct-btn--primary" href={`/r/${status.round}/receipt`}>
                   Open private receipt
                 </a>
+                <a className="ct-btn ct-btn--secondary" href={`/r/${status.round}/status`}>
+                  View payment status
+                </a>
+                <button
+                  type="button"
+                  className="ct-btn ct-btn--quiet"
+                  onClick={() => {
+                    void loadRound()
+                  }}
+                >
+                  <RefreshIcon size={18} />
+                  Refresh status
+                </button>
               </div>
             </div>
-          ) : null}
+          ) : (
+            <>
+              <div>
+                <h2 className="ct-section-title" id="commit-heading">
+                  What&apos;s the most you&apos;re comfortable paying?
+                </h2>
+                <p className="ct-muted">
+                  Only you can see this number. If the group covers the bill, anything unused is
+                  returned to your wallet.
+                </p>
+              </div>
+
+              {notice ? (
+                <div className={`ct-notice ct-notice--${notice.tone}`} role="status">
+                  {notice.tone === 'success' ? <CheckIcon /> : <AlertIcon />}
+                  <span>{notice.text}</span>
+                </div>
+              ) : null}
+
+              {isInvitedOwner && !wrongNetwork ? (
+                <div className="ct-recovery-box">
+                  <div className="ct-stack--xs">
+                    <p className="ct-recovery-title">
+                      Already submitted or had a transfer interrupted?
+                    </p>
+                    <p className="ct-recovery-copy">
+                      Check your own private status before trying again. Reading never approves
+                      spending or moves funds.
+                    </p>
+                  </div>
+
+                  {privateCheck ? (
+                    <div className="ct-stack--sm">
+                      {!privateCheck.accepted && privateCheck.outstanding > 0n ? (
+                        <div className="ct-notice ct-notice--warning" role="status">
+                          <AlertIcon />
+                          <div>
+                            <strong>
+                              {formatTokenAmount(privateCheck.outstanding)} {TOKEN_SYMBOL} received
+                              did not match your authorized limit.
+                            </strong>{' '}
+                            It was not counted toward the bill. Recover this credit before
+                            submitting a corrected limit before cutoff.
+                          </div>
+                        </div>
+                      ) : privateCheck.accepted ? (
+                        <div className="ct-notice ct-notice--success" role="status">
+                          <CheckIcon />
+                          <span>Your commitment is accepted for this round.</span>
+                        </div>
+                      ) : (
+                        <div className="ct-notice ct-notice--success" role="status">
+                          <CheckIcon />
+                          <span>
+                            {privateCheck.returned > 0n
+                              ? 'Credit returned. You can enter a corrected limit below before the cutoff.'
+                              : 'No held credit found. You can enter your limit below.'}
+                          </span>
+                        </div>
+                      )}
+
+                      {recoverState === 'submitted' ? (
+                        <div className="ct-stack--xs">
+                          <p className="ct-recovery-copy">
+                            <strong>Credit recovery submitted.</strong> Re-check your submission
+                            after confirmation to unlock a corrected limit.
+                          </p>
+                          {recoverTxHash ? (
+                            <p className="ct-muted">
+                              Transaction: <span className="ct-mono">{recoverTxHash}</span>
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
+
+                      <div className="ct-btn-row">
+                        {!privateCheck.accepted &&
+                        privateCheck.outstanding > 0n &&
+                        recoverState !== 'submitted' ? (
+                          <button
+                            ref={recoverBtnRef}
+                            type="button"
+                            className="ct-btn ct-btn--primary ct-btn--sm"
+                            disabled={recoverState === 'submitting'}
+                            onClick={() => {
+                              void handleRecoverMismatch()
+                            }}
+                          >
+                            {recoverState === 'submitting'
+                              ? 'Waiting for wallet...'
+                              : 'Recover credit'}
+                          </button>
+                        ) : null}
+                        <button
+                          ref={recheckBtnRef}
+                          type="button"
+                          className="ct-btn ct-btn--secondary ct-btn--sm"
+                          disabled={privateCheckState === 'loading'}
+                          onClick={() => {
+                            void handleCheckSubmission()
+                          }}
+                        >
+                          <RefreshIcon size={16} />
+                          Re-check my submission
+                        </button>
+                        <button
+                          type="button"
+                          className="ct-btn ct-btn--quiet ct-btn--sm"
+                          onClick={clearPrivateCheck}
+                        >
+                          <EyeOffIcon size={16} />
+                          Hide private status
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="ct-btn-row">
+                      <button
+                        type="button"
+                        className="ct-btn ct-btn--secondary ct-btn--sm"
+                        disabled={privateCheckState === 'loading'}
+                        onClick={() => {
+                          void handleCheckSubmission()
+                        }}
+                      >
+                        <LockIcon size={16} />
+                        {privateCheckState === 'loading' ? 'Checking...' : 'Check my submission'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : null}
+
+              {step === 'entry' ? (
+                <div className="ct-stack--sm">
+                  <MoneyField
+                    id="invite-limit"
+                    label="Your private limit"
+                    value={limitRaw}
+                    onChange={(next) => {
+                      setLimitRaw(next)
+                      setConfirmZero(false)
+                    }}
+                    unit={TOKEN_SYMBOL}
+                    placeholder="300"
+                    hint="Typed exactly with up to six decimals. Never rounded or clamped."
+                    error={parsedLimit.error}
+                  />
+
+                  {isZero ? (
+                    <label className="ct-checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={confirmZero}
+                        onChange={(event) => {
+                          setConfirmZero(event.target.checked)
+                        }}
+                      />
+                      <span>
+                        I confirm my limit is 0 {TOKEN_SYMBOL} for this round. My zero stays
+                        private.
+                      </span>
+                    </label>
+                  ) : null}
+
+                  <dl className="ct-ledger">
+                    <div className="ct-ledger-row">
+                      <dt>Maximum locked</dt>
+                      <dd>{displayMax}</dd>
+                    </div>
+                    <div className="ct-ledger-row">
+                      <dt>Maximum bill charge</dt>
+                      <dd>{displayMax}</dd>
+                    </div>
+                    <div className="ct-ledger-row">
+                      <dt>Unused funds</dt>
+                      <dd>Returned to your wallet</dd>
+                    </div>
+                  </dl>
+
+                  {!wallet.connected ? (
+                    <button
+                      ref={connectBtnRef}
+                      type="button"
+                      className="ct-btn ct-btn--primary"
+                      disabled={busy || !runtime.fundingEnabled}
+                      onClick={() => {
+                        void handleConnect()
+                      }}
+                    >
+                      {busy ? 'Connecting...' : 'Connect wallet'}
+                    </button>
+                  ) : wrongNetwork ? (
+                    <div className="ct-stack--xs">
+                      <div className="ct-notice ct-notice--warning" role="alert">
+                        <AlertIcon />
+                        <span>
+                          Your wallet is on the wrong network (chain {wallet.chainId}). Switch to
+                          BNB Smart Chain testnet (chain 97) to continue.
+                        </span>
+                      </div>
+                      <button
+                        ref={switchBtnRef}
+                        type="button"
+                        className="ct-btn ct-btn--primary"
+                        disabled={busy}
+                        onClick={() => {
+                          void handleSwitchNetwork()
+                        }}
+                      >
+                        {busy ? 'Switching...' : 'Switch to BNB testnet'}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="ct-btn ct-btn--primary"
+                      disabled={!validLimit || cutoffPassed || !runtime.fundingEnabled}
+                      onClick={() => {
+                        void handleReview()
+                      }}
+                    >
+                      Review commitment
+                    </button>
+                  )}
+                </div>
+              ) : null}
+
+              {step === 'review' || step === 'approved' ? (
+                <div className="ct-stack--sm">
+                  <dl className="ct-ledger">
+                    <div className="ct-ledger-row ct-ledger-row--total">
+                      <dt>Maximum locked</dt>
+                      <dd>{displayMax}</dd>
+                    </div>
+                    <div className="ct-ledger-row">
+                      <dt>Token operator spender</dt>
+                      <dd className="ct-mono">{status.round}</dd>
+                    </div>
+                    <div className="ct-ledger-row">
+                      <dt>Approval expiry</dt>
+                      <dd>Up to 5 minutes (capped at funding cutoff)</dd>
+                    </div>
+                    <div className="ct-ledger-row">
+                      <dt>Network cost (caller pays)</dt>
+                      <dd>{fee ? formatFee(fee.fee) : 'Shown in your wallet before signing'}</dd>
+                    </div>
+                    <div className="ct-ledger-row">
+                      <dt>If shortfall or expired</dt>
+                      <dd>Recipient receives 0; deposit owed back</dd>
+                    </div>
+                  </dl>
+
+                  {step === 'review' ? (
+                    <div className="ct-stack--xs">
+                      <p className="ct-muted">
+                        Step 1 of 2: Allow the escrow contract to pull your confidential deposit. An
+                        operator approval is time-limited to 5 minutes and is not capped to your
+                        typed amount by the token contract.
+                      </p>
+                      <div className="ct-btn-row">
+                        <button
+                          ref={approveBtnRef}
+                          type="button"
+                          className="ct-btn ct-btn--primary"
+                          disabled={busy || !runtime.fundingEnabled}
+                          onClick={() => {
+                            void handleApprove()
+                          }}
+                        >
+                          {busy ? 'Waiting for wallet...' : 'Allow token access'}
+                        </button>
+                        <button
+                          type="button"
+                          className="ct-btn ct-btn--secondary"
+                          disabled={busy}
+                          onClick={() => {
+                            setStep('entry')
+                          }}
+                        >
+                          Change limit
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="ct-stack--xs">
+                      <p className="ct-muted">
+                        Step 2 of 2: Encrypt your limit and lock it in escrow. You can revoke
+                        operator access after submitting or right now.
+                      </p>
+                      <div className="ct-btn-row">
+                        <button
+                          ref={commitBtnRef}
+                          type="button"
+                          className="ct-btn ct-btn--primary"
+                          disabled={busy || !runtime.fundingEnabled}
+                          onClick={() => {
+                            void handleCommit()
+                          }}
+                        >
+                          {busy ? 'Encrypting & submitting...' : 'Confirm commitment'}
+                        </button>
+                        <button
+                          type="button"
+                          className="ct-btn ct-btn--secondary"
+                          disabled={busy}
+                          onClick={() => {
+                            void handleRevoke()
+                          }}
+                        >
+                          Revoke token access
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : null}
+
+              {step === 'submitted' ? (
+                <div className="ct-stack--sm">
+                  <div className="ct-notice ct-notice--success" role="status">
+                    <CheckIcon />
+                    <div>
+                      <strong>Commitment submitted.</strong>
+                      <p style={{ margin: '0.25rem 0 0' }}>
+                        Your encrypted deposit is awaiting confirmation on the round status page.
+                      </p>
+                    </div>
+                  </div>
+                  {txHash ? (
+                    <p className="ct-muted">
+                      Transaction: <span className="ct-mono">{txHash}</span>
+                    </p>
+                  ) : null}
+                  <div className="ct-btn-row">
+                    <a className="ct-btn ct-btn--primary" href={`/r/${status.round}/status`}>
+                      View payment status
+                    </a>
+                    <a className="ct-btn ct-btn--secondary" href={`/r/${status.round}/receipt`}>
+                      Open private receipt
+                    </a>
+                  </div>
+                </div>
+              ) : null}
+            </>
+          )}
 
           <details className="ct-details">
             <summary>

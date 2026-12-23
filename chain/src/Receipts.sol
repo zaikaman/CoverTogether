@@ -13,7 +13,7 @@ abstract contract Receipts is PaymentTypes {
         return copy;
     }
 
-    function revise(uint8 i, euint64 due) internal {
+    function revise(uint8 i) internal {
         Slot storage s = slots[i];
         Receipt storage r = s.receipt;
         address owner = bill.owners[i];
@@ -21,7 +21,7 @@ abstract contract Receipts is PaymentTypes {
         r.deposited = disclose(FHE.add(FHE.add(s.backing, s.credit), s.returned), owner);
         r.charged = disclose(s.charge, owner);
         r.returned = disclose(s.returned, owner);
-        r.outstanding = disclose(due, owner);
+        r.outstanding = disclose(s.credit, owner);
         r.accepted = FHE.select(FHE.randEbool(), s.accepted, s.accepted);
         FHE.allowThis(r.accepted);
         FHE.allow(r.accepted, owner);

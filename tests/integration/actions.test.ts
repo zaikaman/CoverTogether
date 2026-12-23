@@ -2,11 +2,19 @@ import { it, expect, vi } from 'vitest'
 import {
   approval,
   feePreview,
+  prepareExpire,
+  prepareRecover,
+  prepareRetry,
   switchNetwork,
   revoke,
   submit,
+  submitRecovery,
 } from '../../apps/web/src/wallet/actions.js'
-import { openPrivateSession, isCurrentSession } from '../../apps/web/src/wallet/session.js'
+import {
+  closePrivateSession,
+  openPrivateSession,
+  isCurrentSession,
+} from '../../apps/web/src/wallet/session.js'
 import {
   decodeFunctionData,
   encodeFunctionData,
@@ -15,8 +23,10 @@ import {
   type WalletClient,
   type PublicClient,
 } from 'viem'
-import { IConfidentialTokenAbi } from '@covertogether/protocol/abi'
+import { FactoryAbi, IConfidentialTokenAbi, RoundAbi } from '@covertogether/protocol/abi'
 import { EXPECTED_TOKEN } from '@covertogether/protocol/preflight'
+import { createNetwork } from '@covertogether/protocol/network'
+import { getStatus } from '@covertogether/protocol/round'
 
 const identity = {
   chainId: 97,
@@ -94,4 +104,107 @@ it('rejects a substituted operator and allows revocation during policy drift', a
   await expect(submit(session, wallet, call, context)).resolves.toBe(zeroHash)
   expect(sendTransaction).toHaveBeenCalledTimes(1)
   expect(context.check).not.toHaveBeenCalled()
+})
+
+function recoveryReader(state: number, outcome: number, time = 1n) {
+  const factory = getAddress('0x' + '99'.repeat(20))
+  const salt = ('0x' + '33'.repeat(32)) as `0x${string}`
+  const call = vi.fn().mockResolvedValue({})
+  const block = { number: 2n, timestamp: time, hash: zeroHash }
+  const client = {
+    getChainId: () => 97,
+    getBlock: () => Promise.resolve(block),
+    call,
+    readContract: ({
+      functionName,
+    }: {
+      functionName: 'terms' | 'snapshot' | 'isRound' | 'pendingProof' | 'organizer'
+    }) =>
+      ({
+        isRound: true,
+        terms: {
+          asset: getAddress(EXPECTED_TOKEN),
+          recipient: factory,
+          owners: [
+            identity.account,
+            getAddress('0x' + '44'.repeat(20)),
+            getAddress('0x' + '55'.repeat(20)),
+            getAddress('0x' + '66'.repeat(20)),
+          ],
+          policyVersion: 1,
+          cutoff: 4,
+          deadline: 8,
+          price: 1n,
+        },
+        snapshot: [salt, zeroHash, state, outcome, 7n, state === 5 ? 1 : 0, state === 5],
+        pendingProof: [0, 7n, zeroHash],
+        organizer: factory,
+      })[functionName],
+  } as unknown as PublicClient
+  return {
+    factory,
+    salt,
+    call,
+    reader: createNetwork({
+      factory,
+      rpcUrl: 'https://example.test',
+      now: () => Number(time) * 1000,
+      client,
+    }),
+  }
+}
+
+it('delegates expire, recover, and retry to protocol recovery and binds recover to session owner', async () => {
+  const { reader, factory, salt } = recoveryReader(0, 0, 4n)
+  const expiring = await getStatus(reader, identity.round)
+  const expireCall = await prepareExpire(reader, expiring)
+  expect(decodeFunctionData({ abi: RoundAbi, data: expireCall.data }).functionName).toBe('expire')
+
+  const retrySetup = recoveryReader(7, 2, 1n)
+  const failed = await getStatus(retrySetup.reader, identity.round)
+  const retryCall = await prepareRetry(retrySetup.reader, failed, factory, salt)
+  expect(decodeFunctionData({ abi: FactoryAbi, data: retryCall.data }).functionName).toBe('retry')
+
+  const recoverSetup = recoveryReader(5, 2, 1n)
+  const returning = await getStatus(recoverSetup.reader, identity.round)
+  const session = openPrivateSession(identity)
+  await expect(prepareRecover(session, recoverSetup.reader, returning, 1, 2n)).rejects.toThrow(
+    'Slot does not match connected wallet.',
+  )
+  const recoverCall = await prepareRecover(session, recoverSetup.reader, returning, 0, 2n)
+  expect(decodeFunctionData({ abi: RoundAbi, data: recoverCall.data }).args).toEqual([0, 2n])
+
+  closePrivateSession(session)
+  await expect(prepareRecover(session, recoverSetup.reader, returning, 0, 2n)).rejects.toThrow()
+})
+
+it('validates wallet identity before submitting recovery and never retries failures', async () => {
+  const recoverSetup = recoveryReader(5, 2, 1n)
+  const returning = await getStatus(recoverSetup.reader, identity.round)
+  const session = openPrivateSession(identity)
+  const recoverCall = await prepareRecover(session, recoverSetup.reader, returning, 0, 2n)
+
+  const sendTransaction = vi.fn().mockRejectedValueOnce(Error('User rejected'))
+  const wrongWallet = {
+    getChainId: () => 97,
+    getAddresses: () => [getAddress('0x' + '44'.repeat(20))],
+    sendTransaction,
+  } as unknown as WalletClient
+  await expect(submitRecovery(session, wrongWallet, recoverCall)).rejects.toThrow('Wallet changed.')
+  expect(sendTransaction).not.toHaveBeenCalled()
+
+  const rightWallet = {
+    getChainId: () => 97,
+    getAddresses: () => [identity.account],
+    sendTransaction,
+  } as unknown as WalletClient
+  await expect(submitRecovery(session, rightWallet, recoverCall)).rejects.toThrow('User rejected')
+  expect(sendTransaction).toHaveBeenCalledTimes(1)
+
+  const badCall = {
+    ...recoverCall,
+    data: encodeFunctionData({ abi: RoundAbi, functionName: 'expire', args: [7n] }),
+  }
+  await expect(submitRecovery(session, rightWallet, badCall)).rejects.toThrow()
+  expect(sendTransaction).toHaveBeenCalledTimes(1)
 })

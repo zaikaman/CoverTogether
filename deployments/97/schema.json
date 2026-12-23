@@ -3,7 +3,7 @@
   "title": "CoverTogether chain 97 public deployment manifest",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "chainId", "factory", "token", "tokenImplementation", "decimals", "paused", "observerCount", "fhe", "relayer", "limits", "release"],
+  "required": ["schemaVersion", "chainId", "factory", "token", "tokenImplementation", "decimals", "paused", "observerCount", "fhe", "relayer", "limits", "release", "deploymentTransaction", "creationBlock", "policyVersion", "abiHash", "factoryCodeHash"],
   "properties": {
     "schemaVersion": { "const": 1 },
     "chainId": { "const": 97 },
@@ -16,6 +16,11 @@
     "fhe": { "type": "object", "required": ["acl", "executor", "inputVerifier", "kmsVerifier"], "additionalProperties": false, "properties": { "acl": { "$ref": "#/$defs/address" }, "executor": { "$ref": "#/$defs/address" }, "inputVerifier": { "$ref": "#/$defs/address" }, "kmsVerifier": { "$ref": "#/$defs/address" } } },
     "relayer": { "type": "object", "required": ["url", "available"], "additionalProperties": false, "properties": { "url": { "type": "string", "format": "uri", "pattern": "^https://" }, "available": { "type": "boolean" } } },
     "limits": { "type": "object", "required": ["hcu", "dependencyDepth", "bytecodeBytes"], "additionalProperties": false, "properties": { "hcu": { "type": "integer", "minimum": 1 }, "dependencyDepth": { "type": "integer", "minimum": 1 }, "bytecodeBytes": { "type": "integer", "minimum": 1 } } },
+    "deploymentTransaction": { "type": "string", "pattern": "^0x[0-9a-f]{64}$" },
+    "creationBlock": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+    "policyVersion": { "const": 1 },
+    "abiHash": { "type": "string", "pattern": "^0x[0-9a-f]{64}$" },
+    "factoryCodeHash": { "type": "string", "pattern": "^0x[0-9a-f]{64}$" },
     "release": { "type": "string", "minLength": 1 }
   },
   "$defs": { "address": { "type": "string", "pattern": "^0x(?!0{40}$)[0-9a-fA-F]{40}$" } }

@@ -1,0 +1,34 @@
+{
+  "chainId": 97,
+  "release": "core-v1",
+  "factory": "0xdd63fCeb5d485292042D22Bd86905FC29F84F545",
+  "deploymentTransaction": "0x76cb0b82bb49724950dd7eedb31b7d92fd89822c348c5d01c804d8ed1b46d8df",
+  "round": "0x190D3a7AC628A30c75Cfc0ce9A8ad9cDE66a49A1",
+  "ownerRead": true,
+  "sameHandle": true,
+  "denial": {
+    "unrelated": "NotEntitledError",
+    "organizer": "NotEntitledError",
+    "provider": "NotEntitledError"
+  },
+  "status": "verified",
+  "method": "Owner and three other signers each authorized a private read of the same receipt field. Only explicit permission denials count. RPC and relayer failures abort the check.",
+  "comparisons": {
+    "paid": {
+      "sameTransactionCount": true,
+      "sameTransitions": true,
+      "differentInputLengths": 0,
+      "differentEventShapes": 0,
+      "differentGasUsed": 8
+    },
+    "short": {
+      "sameTransactionCount": true,
+      "sameTransitions": true,
+      "differentInputLengths": 0,
+      "differentEventShapes": 0,
+      "differentGasUsed": 5
+    }
+  },
+  "observable": "Amounts stay private. Wallets, transaction timing, encrypted handles, exact gas and byte content remain observable. Event shape compares ordered signature topics, topic counts and data lengths.",
+  "reproduce": "Run the access mode with the original signer vault. Run node tests/integration/core-evidence.mjs without CORE_DIR to recheck public traces."
+}
