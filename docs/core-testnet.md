@@ -1,5 +1,35 @@
 # Core testnet rehearsal
 
+## Signer and payment handoff
+
+Use **BSC Testnet, chain 97** with tBNB for gas and six-decimal cUSDCMock for payments. Public funding remains paused. The Phase 6 rehearsal reused all six signers. The original Windows account can access them under `%LOCALAPPDATA%\CoverTogether\testnet-97`.
+
+| Runner index | DPAPI file | Role |
+| --- | --- | --- |
+| 0 | `probe-owner.dpapi` | Funded deployer, organizer and first contributor |
+| 1–3 | `core-one.dpapi`, `core-two.dpapi`, `core-three.dpapi` | Other contributors in roster order |
+| 4 | `core-provider.dpapi` | Invoice recipient |
+| 5 | `core-outsider.dpapi` | Independent access-denial check |
+
+The deployer is `0xF8953c7cd1dbe2fDCE1e23eDBCc3641BaFAe9082`. Check its current gas balance and file availability from the repo root without unlocking any keys.
+
+```powershell
+$vault = Join-Path $env:LOCALAPPDATA 'CoverTogether\testnet-97'
+Get-ChildItem -LiteralPath $vault -Filter '*.dpapi' -Name
+cast balance 0xF8953c7cd1dbe2fDCE1e23eDBCc3641BaFAe9082 --ether --rpc-url https://data-seed-prebsc-1-s1.bnbchain.org:8545
+```
+
+| Release | Local ledger in the vault | Runner selection | Public records |
+| --- | --- | --- | --- |
+| [Core v1](../deployments/97/core.json) | `core-v1.json` | Unset `SAFETY_NET` | [Payment](../evidence/core-paid.json), [shortfall](../evidence/core-short.json), [recovery](../evidence/core-recovery.json) |
+| [Safety Net v2](../deployments/97/safety-net-v2.json) | `safety-net-v2.json` | `$env:SAFETY_NET = '1'` | [Six reconciled rounds and access checks](../evidence/safety-net.json), [expiry and retry](../evidence/safety-net-recovery.json) |
+
+For public verification, leave `CORE_DIR` unset. For [private checks](#repeat-the-private-checks), use the PowerShell pipe below with the selected release. The runner reads the signers in the listed order. Keep keys, ledgers, private totals and `preview.cookies` in the vault. Never paste decrypted values into chat, command arguments, logs or environment files.
+
+All Phase 6 funded scenarios have already run. Check the ledger's `tx` and `rounds` entries against the chain before resuming an interrupted payment. Use a distinct manifest and ledger for a new release. The [v2 instructions](#safety-net-v2-rehearsal) cover the protected preview and public audit.
+
+## Core v1 preview
+
 The [protected preview](https://covertogether-4txkor004-zaikamans-projects.vercel.app) loads the [chain 97 factory](../deployments/97/core.json). Production holds a placeholder. The preview exposes unsigned requests through its rehearsal module. Playwright opens the real preview and checks the resulting status. The local runner compares calldata to an independent encoding, signs locally and checks confirmed transactions. Wallet extension signing through the public controls remains disabled.
 
 ## Recheck public evidence
@@ -42,3 +72,29 @@ For the original deployment, the chain 97 Forge dry run used `chain/script/Deplo
 Use the web workspace and the testnet build command from `apps/web/vercel.json` with the public values in `apps/web/.env.example`. The original preview was uploaded as static prebuilt output. No vault files belong in the upload. The preview session was authorized through Vercel deployment protection. Keep the session cookie outside the repo and send it only to the protected deployment.
 
 The live runner records the expected hash before a broadcast. On interruption, check the transaction hash, current round version and operator status before continuing. Never erase a pending record to force another transfer. The funded rehearsal modes are single-use. Reconciliation and access checks above send no transactions. The mock token and gas balances remain in the dedicated test wallets.
+
+## Safety Net v2 rehearsal
+
+The [v2 manifest](../deployments/97/safety-net-v2.json) identifies a separate factory. The [protected v2 preview](https://covertogether-r7ivtpgu7-zaikamans-projects.vercel.app) uses paired inputs. Public funding stays paused. The core-v1 preview and evidence remain independent.
+
+To verify the [v2 record](../evidence/safety-net.json) without any signer, run the following from the repository root.
+
+```powershell
+forge build --root chain --quiet
+Remove-Item Env:CORE_DIR -ErrorAction SilentlyContinue
+$env:SAFETY_NET = '1'
+try {
+  node tests/integration/core-evidence.mjs
+  if ($LASTEXITCODE) { throw 'Public audit failed' }
+  node tests/integration/core-recovery-audit.mjs
+  if ($LASTEXITCODE) { throw 'Recovery audit failed' }
+} finally {
+  Remove-Item Env:SAFETY_NET
+}
+```
+
+This checks chain 97 receipts, four grants and revocations, the order of encrypted token transfers, event shapes, stage transitions and closure. Each transaction's public executor events are replayed together in one read-only call to the pinned HCU implementation. Gas comes from mined receipts. Elapsed seconds use the first and last blocks, including client and relayer delays. The [synthetic checks](../evidence/safety-net-local.json) use a different token and execution environment.
+
+The [recovery record](../evidence/safety-net-recovery.json) covers the additional cutoff run, duplicate rejection and the retry of the interrupted shortfall. The public audit cannot establish personal amounts or permission denials. The original Windows user can repeat the private checks with the six-wallet function above. Set `SAFETY_NET=1` and `CORE_DIR` as above, then run `Invoke-CoreCheck access` and `Invoke-CoreCheck totals`. These modes read the separate v2 ledger. They check the same encrypted reserve handle across roles and reconcile each closed round against historical balance handles. Clear both variables afterward.
+
+For the v2 preview build, set `VITE_RELEASE=safety-net-v2`, `VITE_CHAIN_ID=97` and `VITE_FACTORY_ADDRESS` from the v2 manifest. Use the testnet build command above. The signing runner uses the separate `SAFETY_NET=1` flag. Its single-use scenarios are `gap`, `sufficient`, `paid`, `short`, `paidResume`, `shortResume` and `expiry`. Never replay a funded scenario to regenerate evidence. With the local v2 ledger and completed access checks, the same exporter can regenerate the redacted record by setting `CORE_DIR` for that invocation.

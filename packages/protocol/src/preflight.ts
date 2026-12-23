@@ -70,6 +70,13 @@ const coreSchema = schema.extend({
   abiHash: digest,
   factoryCodeHash: digest,
 })
+const safetySchema = coreSchema.extend({
+  policyVersion: z.literal(2),
+  release: z.literal('safety-net-v2'),
+})
+export function validateSafetyManifest(input: unknown) {
+  return safetySchema.parse(input)
+}
 export function validateCoreManifest(input: unknown) {
   return coreSchema.parse(input)
 }
@@ -81,7 +88,7 @@ const livePolicy = schema.omit({ limits: true, release: true }).extend({
   bytecodeBytes: limit,
 })
 export function validateManifest(value: unknown): DeploymentManifest {
-  const result = z.union([schema, coreSchema]).safeParse(value)
+  const result = z.union([schema, coreSchema, safetySchema]).safeParse(value)
   if (!result.success) throw new NetworkError('invalid_identifier', 'Invalid deployment manifest.')
   return result.data
 }

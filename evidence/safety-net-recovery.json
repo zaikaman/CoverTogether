@@ -1,0 +1,28 @@
+{
+  "release": "safety-net-v2",
+  "factory": "0x26B0CF57003647Cd5F22d8B2448b81cBda9Cc0F1",
+  "live": {
+    "status": "verified",
+    "chainId": 97,
+    "preview": "https://covertogether-r7ivtpgu7-zaikamans-projects.vercel.app",
+    "references": {
+      "expired": "0x4dfA0A62da57013E6aB3A919E1A58697175f26eB",
+      "original": "0x5e754Af39AaDA0F7819db7E8ED0ea8009Fb668ce",
+      "retry": "0x1D4B35D1433A169cDeAB0EEa2109E796b67b701E",
+      "expiryTransaction": "0x8f5c256c2931a7d3783f0218f6c9f44f6860dbd6c08a27ab86f4c8b0162efde9",
+      "retryTransaction": "0x271c04ba3b66df95519b6daeff3dcb18885dded843ef420e8c05d784365c7981",
+      "commitment": "0xd83315cbbb1e26d4c6d5648dfbb7c85468a0a8c35be74363ddf82813d1907ebb",
+      "closure": "0x25a2669fb0c11d2162f0e5c25d70b13cfe8d424d14ee6fb787117bb6d659314a"
+    },
+    "checks": {
+      "cutoffReleaseByNonOrganizer": true,
+      "closureByNonOrganizer": true,
+      "ownerBalancesReconciled": true,
+      "recipientUnchanged": true,
+      "duplicateCommit": "Original calldata replay rejected by eth_call during collection. State version remained unchanged.",
+      "duplicateRecovery": "Closed escrow rejected eth_call. No duplicate transaction broadcast.",
+      "retry": "Confirmed a new escrow with identical terms and version zero at creation."
+    },
+    "limitations": "Real testnet transfers succeeded. Return failures, partial delivery, and reentry are local injections only. Browser signing remains paused. A local signer submitted the protected preview’s unsigned calls."
+  }
+}

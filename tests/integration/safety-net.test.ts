@@ -3,13 +3,22 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
 import { concatHex, toHex, keccak256, toBytes } from 'viem'
 import { preset, simulate } from '@covertogether/reference'
-import { FactoryAbi, CoreRoundAbi } from '@covertogether/protocol/abi'
+import { validateSafetyManifest } from '@covertogether/protocol/preflight'
+import { FactoryAbi, CoreRoundAbi, RoundAbi } from '@covertogether/protocol/abi'
 
 it('preserves the published core-v1 ABI identity', () => {
   const core = JSON.parse(readFileSync('deployments/97/core.json', 'utf8')) as { abiHash: string }
   expect(keccak256(toBytes(JSON.stringify([FactoryAbi, CoreRoundAbi])))).toBe(core.abiHash)
 })
 
+it('binds the separate v2 release to the paired-input ABI', () => {
+  const manifest = validateSafetyManifest(
+    JSON.parse(readFileSync('deployments/97/safety-net-v2.json', 'utf8')),
+  )
+  expect(keccak256(toBytes(JSON.stringify([FactoryAbi, RoundAbi])))).toBe(manifest.abiHash)
+  expect(() => validateSafetyManifest({ ...manifest, policyVersion: 1 })).toThrow()
+  expect(() => validateSafetyManifest({ ...manifest, release: 'core-v1' })).toThrow()
+})
 type Run = { status: string; decoded_logs: string[]; duration: string }
 it(
   'reconciles both layers with the independent simulator and checks fixed action budgets',
@@ -71,7 +80,7 @@ it(
         mode: 'Local synthetic Forge FHE harness with FaultingToken',
         chainId: 31337,
         policyVersion: 2,
-        liveVerified: false,
+
         publicFundingEnabled: false,
         reconciliation:
           'All four ordinary charges, reserve charges and returns match the bigint simulator. Each round closes with zero escrow balance.',
@@ -82,14 +91,10 @@ it(
         comparisons,
         limitations:
           'Test durations include setup and mock execution. Gas includes harness overhead. Participation, transactions, timing, final outcome and recovery remain observable. Local results cannot rule out live gas or timing differences.',
-        pending: [
-          'T061 browser checks',
-          'Versioned chain 97 release, paired live runs, access checks and core rerun',
-        ],
         reproduce:
           'Set RECORD_SAFETY_NET=1 and run npx vitest run tests/integration/safety-net.test.ts',
       }
-      writeFileSync('evidence/safety-net.json', JSON.stringify(report, null, 2) + '\n')
+      writeFileSync('evidence/safety-net-local.json', JSON.stringify(report, null, 2) + '\n')
     }
   },
 )

@@ -2,8 +2,12 @@ import { readFileSync } from 'node:fs'
 import type { ResolvedConfig } from 'vite'
 
 import { createPublicClient, http, getAddress, keccak256, toBytes } from 'viem'
-import { FactoryAbi, RoundAbi } from '../../packages/protocol/src/generated/abi.js'
-import { validateCoreManifest, EXPECTED_TOKEN } from '../../packages/protocol/src/preflight.js'
+import { FactoryAbi, CoreRoundAbi, RoundAbi } from '../../packages/protocol/src/generated/abi.js'
+import {
+  validateCoreManifest,
+  validateSafetyManifest,
+  EXPECTED_TOKEN,
+} from '../../packages/protocol/src/preflight.js'
 export async function checkTestnet(config: ResolvedConfig) {
   const env: Record<string, unknown> = config.env
   if (
@@ -28,13 +32,17 @@ export async function checkTestnet(config: ResolvedConfig) {
   if (config.mode === 'testnet' && !env.VITE_FACTORY_ADDRESS)
     throw Error('Expected the core factory')
   if (env.VITE_FACTORY_ADDRESS) {
-    const manifest = validateCoreManifest(
-      JSON.parse(readFileSync('../../deployments/97/core.json', 'utf8')),
-    )
+    const safety = env.VITE_RELEASE === 'safety-net-v2'
+    const manifest = safety
+      ? validateSafetyManifest(
+          JSON.parse(readFileSync('../../deployments/97/safety-net-v2.json', 'utf8')),
+        )
+      : validateCoreManifest(JSON.parse(readFileSync('../../deployments/97/core.json', 'utf8')))
     const factory = getAddress(env.VITE_FACTORY_ADDRESS)
     if (
       factory !== getAddress(manifest.factory) ||
-      manifest.abiHash !== keccak256(toBytes(JSON.stringify([FactoryAbi, RoundAbi]))) ||
+      manifest.abiHash !==
+        keccak256(toBytes(JSON.stringify([FactoryAbi, safety ? RoundAbi : CoreRoundAbi]))) ||
       manifest.token.toLowerCase() !== EXPECTED_TOKEN
     )
       throw Error('Unverified factory manifest')

@@ -3,11 +3,18 @@ import process from 'node:process'
 import { join } from 'node:path'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createPublicClient, http, decodeFunctionData, encodeFunctionData } from 'viem'
-import { FactoryAbi, RoundAbi } from '../../packages/protocol/src/generated/abi.ts'
+import {
+  FactoryAbi,
+  CoreRoundAbi,
+  RoundAbi as SafetyRoundAbi,
+} from '../../packages/protocol/src/generated/abi.ts'
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'))
-const core = readJson('deployments/97/core.json')
-const path = 'evidence/core-recovery.json'
-const report = readJson(path)
+const safety = process.env.SAFETY_NET === '1'
+const RoundAbi = safety ? SafetyRoundAbi : CoreRoundAbi
+const core = readJson(safety ? 'deployments/97/safety-net-v2.json' : 'deployments/97/core.json')
+const path = safety ? 'evidence/safety-net-recovery.json' : 'evidence/core-recovery.json'
+const report =
+  safety && process.env.CORE_DIR ? { release: core.release, factory: core.factory } : readJson(path)
 const client = createPublicClient({
   transport: http('https://data-seed-prebsc-1-s1.bnbchain.org:8545'),
 })
@@ -17,7 +24,9 @@ const check = (ok, reason) => {
 const read = (address, functionName, args = [], abi = RoundAbi) =>
   client.readContract({ address, abi, functionName, args })
 const factory = (fn, id) => read(core.factory, fn, [id], FactoryAbi)
-const local = process.env.CORE_DIR ? readJson(join(process.env.CORE_DIR, 'core-v1.json')) : null
+const local = process.env.CORE_DIR
+  ? readJson(join(process.env.CORE_DIR, core.release + '.json'))
+  : null
 const data = local
   ? {
       expired: local.rounds.expiry.address,
@@ -59,6 +68,8 @@ check(
   originalTerms.price === retryTerms.price &&
     originalTerms.cutoff === retryTerms.cutoff &&
     originalTerms.deadline === retryTerms.deadline &&
+    originalTerms.policyVersion === core.policyVersion &&
+    expiryTerms.policyVersion === core.policyVersion &&
     originalTerms.policyVersion === retryTerms.policyVersion &&
     originalTerms.asset === retryTerms.asset &&
     originalTerms.recipient === retryTerms.recipient &&

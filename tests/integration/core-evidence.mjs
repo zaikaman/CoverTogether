@@ -1,6 +1,7 @@
 // Read-only live evidence exporter. Never serialize the private runner ledger.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { receiptMeter } from './receipt-meter.mjs'
 import process from 'node:process'
 import {
   createPublicClient,
@@ -12,18 +13,21 @@ import {
 } from 'viem'
 import {
   FactoryAbi,
-  CoreRoundAbi as RoundAbi,
+  CoreRoundAbi,
+  RoundAbi as SafetyRoundAbi,
   IConfidentialTokenAbi,
 } from '../../packages/protocol/src/generated/abi.ts'
 const json = (p) => JSON.parse(readFileSync(p, 'utf8'))
 const save = (name, record) =>
   writeFileSync('evidence/' + name + '.json', JSON.stringify(record, null, 2) + '\n')
-const core = json('deployments/97/core.json')
+const safety = process.env.SAFETY_NET === '1'
+const RoundAbi = safety ? SafetyRoundAbi : CoreRoundAbi
+const core = json(safety ? 'deployments/97/safety-net-v2.json' : 'deployments/97/core.json')
 const client = createPublicClient({
   transport: http('https://data-seed-prebsc-1-s1.bnbchain.org:8545'),
 })
 const vault = process.env.CORE_DIR
-const local = vault ? json(join(vault, 'core-v1.json')) : null
+const local = vault ? json(join(vault, core.release + '.json')) : null
 const check = (ok, reason) => {
   if (!ok) throw Error(reason)
 }
@@ -34,7 +38,8 @@ check(
     keccak256(await client.getCode({ address: core.factory })) === core.factoryCodeHash,
   'Deployment mismatch',
 )
-const totals = local ? json(join(vault, 'totals.json')) : null
+const totals = local && !safety ? json(join(vault, 'totals.json')) : null
+const measure = safety ? await receiptMeter(client) : undefined
 const traces = {}
 async function audit(run, round, transactions, expected) {
   check(await read(core.factory, 'isRound', [round], FactoryAbi), 'Unknown round')
@@ -44,6 +49,7 @@ async function audit(run, round, transactions, expected) {
   const terms = await read(round, 'terms')
   check(
     terms.price === 1200000000n &&
+      terms.policyVersion === core.policyVersion &&
       terms.asset === core.token &&
       !terms.owners.includes(terms.recipient),
     'Invalid invoice',
@@ -132,7 +138,37 @@ async function audit(run, round, transactions, expected) {
         }
       }
       const shape = receipt.logs.map((l) => [l.topics[0], l.topics.length, (l.data.length - 2) / 2])
+      const transfers = receipt.logs.filter(
+        (l) =>
+          l.address.toLowerCase() === core.token.toLowerCase() &&
+          l.topics[0] === keccak256(toBytes('ConfidentialTransfer(address,address,bytes32)')),
+      )
+      const matches = (topic, address) =>
+        topic.slice(-40).toLowerCase() === address.toLowerCase().slice(2)
+      const pattern = transfers.map((l) => {
+        if (matches(l.topics[1], round)) {
+          if (matches(l.topics[2], terms.recipient)) return 'payment'
+          check(
+            terms.owners.some((x) => matches(l.topics[2], x)),
+            'Unexpected refund',
+          )
+          return 'return'
+        }
+        check(
+          action === 'commit' && matches(l.topics[1], tx.from) && matches(l.topics[2], round),
+          'Unexpected deposit',
+        )
+        return 'deposit'
+      })
+      if (safety && pattern.includes('return')) {
+        check(
+          transfers.length === 4 &&
+            transfers.every((l, i) => matches(l.topics[2], terms.owners[i])),
+          'Return order',
+        )
+      }
       records.push({
+        ...(safety ? { transfers: pattern, ...(await measure(receipt)) } : {}),
         action,
         hash,
         block: String(receipt.blockNumber),
@@ -151,12 +187,30 @@ async function audit(run, round, transactions, expected) {
       steps.at(-1).outcome === expected,
     'Incomplete wallet history',
   )
+  if (safety) {
+    const expectedTransfers = [
+      ...Array(4).fill('deposit'),
+      ...(expected === 1 ? ['payment'] : []),
+      ...Array(4).fill('return'),
+    ]
+    check(
+      JSON.stringify(records.flatMap((r) => r.transfers)) === JSON.stringify(expectedTransfers),
+      'Transfer pattern',
+    )
+    check(
+      steps
+        .filter((s) => s.phase === 2)
+        .map((s) => s.stage)
+        .join(',') === '0,1,2,3',
+      'Computation stages',
+    )
+  }
   const timestamps = await Promise.all(
     [first, last].map(async (blockNumber) =>
       Number((await client.getBlock({ blockNumber })).timestamp),
     ),
   )
-  traces[run] = { steps, records }
+  traces[run] = { steps, records, elapsedChainSeconds: timestamps[1] - timestamps[0] }
   return {
     runId: run,
     round,
@@ -184,9 +238,9 @@ async function one(run, outcome, prior) {
   if (!local) check(JSON.stringify(prior) === JSON.stringify(verified), 'Public record mismatch')
   return verified
 }
-function compare(run) {
+function compare(run, other = run + 'Resume') {
   const a = traces[run],
-    b = traces[run + 'Resume']
+    b = traces[other]
   const diff = (field) => a.records.filter((t, i) => t[field] !== b.records[i]?.[field]).length
   return {
     sameTransactionCount: a.records.length === b.records.length,
@@ -194,6 +248,19 @@ function compare(run) {
     differentInputLengths: diff('inputBytes'),
     differentEventShapes: diff('eventShape'),
     differentGasUsed: diff('gas'),
+    ...(safety
+      ? {
+          sameCalls:
+            a.records.map((t) => t.action).join() === b.records.map((t) => t.action).join(),
+          sameTransfers:
+            JSON.stringify(a.records.map((t) => t.transfers)) ===
+            JSON.stringify(b.records.map((t) => t.transfers)),
+          elapsedChainSeconds: [a.elapsedChainSeconds, b.elapsedChainSeconds],
+          differentHcu: diff('hcu'),
+          differentDepth: diff('dependencyDepth'),
+          totalGas: [a, b].map((t) => t.records.reduce((sum, r) => sum + Number(r.gas), 0)),
+        }
+      : {}),
   }
 }
 const base = {
@@ -202,71 +269,160 @@ const base = {
   factory: core.factory,
   deploymentTransaction: core.deploymentTransaction,
 }
-for (const run of ['paid', 'short']) {
-  const path = 'core-' + run
-  const old = local ? null : json('evidence/' + path + '.json')
-  const outcome = run === 'paid' ? 1 : 2
-  const runs = [
-    await one(run, outcome, old?.runs[0]),
-    await one(run + 'Resume', outcome, old?.runs[1]),
-  ]
-  check(runs[0].round !== runs[1].round, 'Repeated escrow')
-  if (local)
-    for (const r of runs) {
-      const t = totals[r.runId]
-      check(
-        t.round === r.round &&
-          t.recipient === totals[run].recipient &&
-          t.returned === totals[run].returned,
-        'Aggregate reconciliation mismatch',
-      )
-    }
-  if (local)
-    save(path, {
+if (safety) await safetyReport()
+else await coreReport()
+async function coreReport() {
+  for (const run of ['paid', 'short']) {
+    const path = 'core-' + run
+    const old = local ? null : json('evidence/' + path + '.json')
+    const outcome = run === 'paid' ? 1 : 2
+    const runs = [
+      await one(run, outcome, old?.runs[0]),
+      await one(run + 'Resume', outcome, old?.runs[1]),
+    ]
+    check(runs[0].round !== runs[1].round, 'Repeated escrow')
+    if (local)
+      for (const r of runs) {
+        const t = totals[r.runId]
+        check(
+          t.round === r.round &&
+            t.recipient === totals[run].recipient &&
+            t.returned === totals[run].returned,
+          'Aggregate reconciliation mismatch',
+        )
+      }
+    if (local)
+      save(path, {
+        ...base,
+        status: 'verified',
+        preview: local.rounds[run].preview,
+        method:
+          'Protected preview protocol in Chromium, local signing and private wallet reconciliation. The second run reloaded the invitation after funding and during returns.',
+        ownerBalancesReconciled: true,
+        recipientDeltaBaseUnits: totals[run].recipient,
+        returnedBaseUnits: totals[run].returned,
+        runs,
+      })
+  }
+  const comparisons = { paid: compare('paid'), short: compare('short') }
+  if (local) {
+    const access = json(join(vault, 'access-run.json'))
+    check(
+      access.round === local.rounds.paid.address &&
+        access.ownerRead &&
+        access.sameHandle &&
+        ['unrelated', 'provider', 'organizer'].every(
+          (role) => access.denial[role] === 'NotEntitledError',
+        ),
+      'Missing actual access denial',
+    )
+    save('access', {
       ...base,
+      round: access.round,
+      ownerRead: true,
+      sameHandle: true,
+      denial: {
+        unrelated: access.denial.unrelated,
+        organizer: access.denial.organizer,
+        provider: access.denial.provider,
+      },
       status: 'verified',
-      preview: local.rounds[run].preview,
       method:
-        'Protected preview protocol in Chromium, local signing and private wallet reconciliation. The second run reloaded the invitation after funding and during returns.',
-      ownerBalancesReconciled: true,
-      recipientDeltaBaseUnits: totals[run].recipient,
-      returnedBaseUnits: totals[run].returned,
-      runs,
+        'Owner and three other signers each authorized a private read of the same receipt field. Only explicit permission denials count. RPC and relayer failures abort the check.',
+      comparisons,
+      observable:
+        'Amounts stay private. Wallets, transaction timing, encrypted handles, exact gas and byte content remain observable. Event shape compares ordered signature topics, topic counts and data lengths.',
+      reproduce:
+        'Run the access mode with the original signer vault. Run node tests/integration/core-evidence.mjs without CORE_DIR to recheck public traces.',
     })
+  } else
+    check(
+      JSON.stringify(comparisons) === JSON.stringify(json('evidence/access.json').comparisons),
+      'Trace mismatch',
+    )
 }
-const comparisons = { paid: compare('paid'), short: compare('short') }
-if (local) {
-  const access = json(join(vault, 'access-run.json'))
+
+async function safetyReport() {
+  const previous = local ? null : json('evidence/safety-net.json')
+  const runs = []
+  for (const name of ['gap', 'sufficient', 'paid', 'paidResume', 'short', 'shortResume']) {
+    runs.push(
+      await one(
+        name,
+        name.startsWith('short') ? 2 : 1,
+        previous?.live?.runs.find((r) => r.runId === name),
+      ),
+    )
+  }
+  check(new Set(runs.map((r) => r.round)).size === runs.length, 'Repeated escrow')
+  const comparisons = {
+    reservePair: compare('gap', 'sufficient'),
+    zeroReserveControl: compare('sufficient', 'paid'),
+    paid: compare('paid'),
+    short: compare('short'),
+  }
+  for (const pair of Object.values(comparisons))
+    check(
+      pair.sameTransitions &&
+        pair.sameCalls &&
+        pair.sameTransfers &&
+        pair.sameTransactionCount &&
+        !pair.differentEventShapes &&
+        !pair.differentInputLengths,
+      'Observable structural difference',
+    )
+  if (!local) {
+    check(
+      JSON.stringify(previous.live.comparisons) === JSON.stringify(comparisons),
+      'Trace mismatch',
+    )
+    return
+  }
+  const access = json(join(vault, 'safety-access.json'))
   check(
-    access.round === local.rounds.paid.address &&
+    access.round === runs[0].round &&
       access.ownerRead &&
       access.sameHandle &&
       ['unrelated', 'provider', 'organizer'].every(
         (role) => access.denial[role] === 'NotEntitledError',
       ),
-    'Missing actual access denial',
+    'Missing same-handle denials',
   )
-  save('access', {
-    ...base,
-    round: access.round,
-    ownerRead: true,
-    sameHandle: true,
-    denial: {
-      unrelated: access.denial.unrelated,
-      organizer: access.denial.organizer,
-      provider: access.denial.provider,
-    },
-    status: 'verified',
-    method:
-      'Owner and three other signers each authorized a private read of the same receipt field. Only explicit permission denials count. RPC and relayer failures abort the check.',
-    comparisons,
-    observable:
-      'Amounts stay private. Wallets, transaction timing, encrypted handles, exact gas and byte content remain observable. Event shape compares ordered signature topics, topic counts and data lengths.',
-    reproduce:
-      'Run the access mode with the original signer vault. Run node tests/integration/core-evidence.mjs without CORE_DIR to recheck public traces.',
-  })
-} else
   check(
-    JSON.stringify(comparisons) === JSON.stringify(json('evidence/access.json').comparisons),
-    'Trace mismatch',
+    runs.every((r) => local.rounds[r.runId].preview === local.rounds.gap.preview),
+    'Preview mismatch',
   )
+  save('safety-net', {
+    liveVerified: true,
+    publicFundingEnabled: false,
+    localEvidence: 'safety-net-local.json',
+    live: {
+      ...base,
+      policyVersion: 2,
+      contractRevision: '52d4f85cfffb8140123acf5b79300610ecbca160',
+      abiHash: core.abiHash,
+      factoryCodeHash: core.factoryCodeHash,
+      preview: local.rounds.gap.preview,
+      method:
+        'Protected preview in Chromium with local signing. Each owner verified their own ordinary and reserve charges, combined deposit and return, outstanding credit and balance change. Recipient deltas were checked independently.',
+      reconciliation:
+        'Both reserve scenarios and both paid controls closed at the exact invoice. Both short controls paid zero and returned all deposits. The resumed controls reopened the invitation and the returns stage.',
+      access,
+      comparisons,
+      meter: {
+        method:
+          'Read-only eth_call replay of ordered public executor operations in one transient context per receipt. Excludes VerifyInput events. These are derived meter readings, not native receipt fields.',
+        implementation: '0x420e8C868e8B304807e3aee3c78b08c07acf0d58',
+        peakHcu: Math.max(...runs.flatMap((r) => r.transactions.map((t) => t.hcu))),
+        peakDepth: Math.max(...runs.flatMap((r) => r.transactions.map((t) => t.dependencyDepth))),
+        transactionLimit: core.limits.hcu,
+        depthLimit: core.limits.dependencyDepth,
+      },
+      limitations:
+        'Public data confirms transaction structure and closure. Private checks require the original wallets. Addresses, gas, ciphertexts, timing and outcomes are observable. These examples cannot exclude statistical inference. Elapsed block time includes client, relayer and confirmation delays.',
+      reproduce:
+        'Build the chain artifacts with Forge, set SAFETY_NET=1, unset CORE_DIR and run node tests/integration/core-evidence.mjs to verify public records.',
+      runs,
+    },
+  })
+}

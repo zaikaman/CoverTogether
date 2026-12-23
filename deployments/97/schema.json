@@ -18,7 +18,7 @@
     "limits": { "type": "object", "required": ["hcu", "dependencyDepth", "bytecodeBytes"], "additionalProperties": false, "properties": { "hcu": { "type": "integer", "minimum": 1 }, "dependencyDepth": { "type": "integer", "minimum": 1 }, "bytecodeBytes": { "type": "integer", "minimum": 1 } } },
     "deploymentTransaction": { "type": "string", "pattern": "^0x[0-9a-f]{64}$" },
     "creationBlock": { "type": "string", "pattern": "^[1-9][0-9]*$" },
-    "policyVersion": { "const": 1 },
+    "policyVersion": { "enum": [1, 2] },
     "abiHash": { "type": "string", "pattern": "^0x[0-9a-f]{64}$" },
     "factoryCodeHash": { "type": "string", "pattern": "^0x[0-9a-f]{64}$" },
     "release": { "type": "string", "minLength": 1 }

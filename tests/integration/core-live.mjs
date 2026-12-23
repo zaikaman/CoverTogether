@@ -22,7 +22,14 @@ import { bscTestnet } from '@zama-fhe/sdk/chains'
 import { createConfig } from '@zama-fhe/sdk/viem'
 import { node } from '@zama-fhe/sdk/node'
 import { ZamaSDK, MemoryStorage } from '@zama-fhe/sdk'
-import { FactoryAbi, CoreRoundAbi as RoundAbi } from '../../packages/protocol/src/generated/abi.ts'
+import {
+  FactoryAbi,
+  CoreRoundAbi,
+  RoundAbi as SafetyRoundAbi,
+} from '../../packages/protocol/src/generated/abi.ts'
+const safety = process.env.SAFETY_NET === '1'
+const RoundAbi = safety ? SafetyRoundAbi : CoreRoundAbi
+const release = safety ? 'safety-net-v2' : 'core-v1'
 const rpc = 'https://data-seed-prebsc-1-s1.bnbchain.org:8545'
 const transport = http(rpc, { retryCount: 0, timeout: 20000 })
 const client = createPublicClient({ chain, transport, cacheTime: 0, pollingInterval: 750 })
@@ -43,14 +50,14 @@ const abi = parseAbi([
   'function underlying() view returns(address)',
 ])
 const json = (p) => JSON.parse(readFileSync(p, 'utf8'))
-const file = join(process.env.CORE_DIR, 'core-v1.json')
+const file = join(process.env.CORE_DIR, release + '.json')
 const log = existsSync(file) ? json(file) : { tx: {}, rounds: {} }
 const save = () => {
   const tmp = file + '.tmp'
   writeFileSync(tmp, JSON.stringify(log, null, 2))
   renameSync(tmp, file)
 }
-const manifest = 'deployments/97/core.json'
+const manifest = safety ? 'deployments/97/safety-net-v2.json' : 'deployments/97/core.json'
 const mode = process.argv[2]
 const check = (ok, reason) => {
   if (!ok) throw Error('Guard: ' + reason)
@@ -153,7 +160,7 @@ async function deploy() {
   const round = json('chain/out/Round.sol/Round.json')
   check(
     JSON.stringify(round.abi) === JSON.stringify(RoundAbi),
-    'Use the core-v1 build for core deployment',
+    'Build ABI does not match the selected release',
   )
   const artifact = json('chain/out/Factory.sol/Factory.json')
   const dry = json('chain/broadcast/Deploy.s.sol/97/dry-run/run-latest.json')
@@ -220,10 +227,10 @@ async function deploy() {
     },
     relayer: { url: 'https://relayer.testnet.zama.org', available: true },
     limits: { hcu: 20000000, dependencyDepth: 5000000, bytecodeBytes: 24576 },
-    release: 'core-v1',
+    release,
     deploymentTransaction: receipt.transactionHash,
     creationBlock: String(receipt.blockNumber),
-    policyVersion: 1,
+    policyVersion: safety ? 2 : 1,
     abiHash: keccak256(toBytes(JSON.stringify([FactoryAbi, RoundAbi]))),
     factoryCodeHash: keccak256(code),
   }
@@ -239,6 +246,16 @@ async function main() {
     'wallet identities',
   )
   await guard()
+  if (mode === 'readiness') {
+    for (let i = 0; i < 5; i++) {
+      const gas = await client.getBalance({ address: addresses[i] })
+      console.log('wallet', i, 'gas in wei', String(gas))
+      await sdk(i).permits.grantPermit([token])
+      check((await balance(i)) >= (i === 4 ? 0n : 3000000000n), 'funding')
+    }
+    console.log('funding verified')
+    return
+  }
   if (mode === 'deploy') return deploy()
   await rehearse()
 }
@@ -268,6 +285,7 @@ async function rehearse() {
   if (mode === 'access') return checkAccess()
   if (mode === 'totals') return auditTotals()
   if (mode === 'prepare') {
+    check(!safety, 'reuse verified rehearsal wallets')
     for (let i = 1; i <= 4; i++) await send('gas' + i, 0, addresses[i], '0x', 10000000000000000n)
     for (let i = 0; i <= 4; i++) {
       const address = addresses[i],
@@ -323,22 +341,29 @@ async function rounds(core) {
       return
     }
     const run = mode
-    check(['paid', 'short', 'paidResume', 'shortResume', 'expiry'].includes(run), 'unknown case')
+    const reservePair = safety && ['gap', 'sufficient'].includes(run)
+    check(
+      reservePair || ['paid', 'short', 'paidResume', 'shortResume', 'expiry'].includes(run),
+      'unknown case',
+    )
     const interrupted = run.endsWith('Resume'),
-      paid = run.startsWith('paid'),
+      paid = reservePair || run.startsWith('paid'),
       expiry = run === 'expiry'
     const U = 1000000n
     const amounts = (
-      expiry
-        ? [100]
-        : paid
-          ? interrupted
-            ? [200, 100, 900, 600]
-            : [100, 200, 600, 900]
-          : interrupted
-            ? [200, 100, 299, 600]
-            : [100, 200, 600, 299]
+      reservePair
+        ? [100, 200, 300, run === 'gap' ? 450 : 600]
+        : expiry
+          ? [100]
+          : paid
+            ? interrupted
+              ? [200, 100, 900, 600]
+              : [100, 200, 600, 900]
+            : interrupted
+              ? [200, 100, 299, 600]
+              : [100, 200, 600, 299]
     ).map((x) => BigInt(x) * U)
+    const reserves = amounts.map((_, i) => (reservePair && i === 2 ? 250n * U : 0n))
     const tx = (label) => run + '-' + label
     const handles = () =>
       Promise.all(addresses.slice(0, 5).map((a, i) => read(token, 'confidentialBalanceOf', [a], i)))
@@ -358,7 +383,7 @@ async function rounds(core) {
       price: 1200n * U,
       cutoff: r.cutoff,
       deadline: r.cutoff + 900,
-      policyVersion: 1,
+      policyVersion: safety ? 2 : 1,
     }
     async function request(action, args, expected) {
       const result = await page.evaluate(
@@ -429,11 +454,14 @@ async function rounds(core) {
         const s = await state()
         check(s.state === 0 && s.chainTime < BigInt(r.cutoff), 'not collecting')
         const { encryptedValues, inputProof } = await sdk(0).encrypt({
-          values: [{ type: 'euint64', value: amounts[i] }],
+          values: (safety ? [amounts[i], reserves[i]] : [amounts[i]]).map((value) => ({
+            type: 'euint64',
+            value,
+          })),
           contractAddress: a,
           userAddress: addresses[i],
         })
-        const args = [encryptedValues[0], inputProof, 1n, s.termsDigest]
+        const args = [safety ? encryptedValues : encryptedValues[0], inputProof, 1n, s.termsDigest]
         const data = await request(
           'commit',
           [a, s.version, s.termsDigest, ...args.slice(0, 3)],
@@ -516,7 +544,7 @@ async function rounds(core) {
         check(s.canAdvance && s.state !== 5, 'unexpected phase')
         data = await request('advance', [a, s.version], encoded(a, 'advance', [s.version]))
       }
-      await send(tx('step' + s.version), 1, a, data)
+      await send(tx('step' + s.version), safety ? (expiry ? 3 : 2) : 1, a, data)
     }
     const final = await state()
     check(
@@ -535,7 +563,7 @@ async function rounds(core) {
       .waitFor({ timeout: 15000 })
     r.preview = preview
     save()
-    await verifyRound(r, amounts, paid)
+    await verifyRound(r, amounts, paid, reserves)
     if (run === 'shortResume' && !r.retry) {
       const salt = keccak256(toBytes(r.id + 'retry'))
       const data = await request(
@@ -564,7 +592,7 @@ async function rounds(core) {
     await browser.close()
   }
 }
-async function verifyRound(r, amounts, paid) {
+async function verifyRound(r, amounts, paid, reserves) {
   const a = r.address
   await Promise.all(
     addresses.slice(0, 5).map(async (_, i) => {
@@ -577,7 +605,13 @@ async function verifyRound(r, amounts, paid) {
       let receipt
       if (i < 4) {
         receipt = await read(a, 'receiptHandles', [i], i, RoundAbi)
-        for (const field of ['deposited', 'charged', 'returned', 'outstanding'])
+        for (const field of [
+          'deposited',
+          'charged',
+          'returned',
+          'outstanding',
+          ...(safety ? ['ordinaryUsed', 'reserveUsed'] : []),
+        ])
           pairs.push({ contractAddress: a, encryptedValue: receipt[field] })
       }
       const values = await owner.decryption.decryptValues([
@@ -587,8 +621,20 @@ async function verifyRound(r, amounts, paid) {
       const delta = val(r.after[i]) - val(r.before[i])
       if (i === 4) check(delta === (paid ? 1200000000n : 0n), 'recipient delta')
       else {
-        const deposited = amounts[i] ?? 0n
-        const charge = paid && deposited > 450000000n ? 450000000n : paid ? deposited : 0n
+        const normal = amounts[i] ?? 0n
+        const deposited = normal + (reserves[i] ?? 0n)
+        const ordinary = !paid
+          ? 0n
+          : mode.startsWith('paid') && normal > 450000000n
+            ? 450000000n
+            : normal
+        const extra = mode === 'gap' && i === 2 ? 150000000n : 0n
+        const charge = ordinary + extra
+        if (safety)
+          check(
+            val(receipt.ordinaryUsed) === ordinary && val(receipt.reserveUsed) === extra,
+            'owner breakdown',
+          )
         check(
           val(receipt.deposited) === deposited &&
             val(receipt.charged) === charge &&
@@ -619,15 +665,19 @@ async function verifyRound(r, amounts, paid) {
   console.log('owner and provider checks passed', mode)
 }
 async function checkAccess() {
-  const { address, verified } = log.rounds.paid
+  const { address, verified } = safety ? log.rounds.gap : log.rounds.paid
   check(verified, 'paid round unverified')
-  const receipt = await read(address, 'receiptHandles', [1], 1, RoundAbi)
-  const pair = { contractAddress: address, encryptedValue: receipt.charged }
+  const slot = safety ? 2 : 1
+  const receipt = await read(address, 'receiptHandles', [slot], slot, RoundAbi)
+  const pair = {
+    contractAddress: address,
+    encryptedValue: safety ? receipt.reserveUsed : receipt.charged,
+  }
   const grant = async (i) => {
     await sdk(i).permits.grantPermit([address])
   }
-  await grant(1)
-  const ownerValues = await sdk(1).decryption.decryptValues([pair])
+  await grant(slot)
+  const ownerValues = await sdk(slot).decryption.decryptValues([pair])
   check(ownerValues[pair.encryptedValue] !== undefined, 'owner read unavailable')
   const denial = {}
   for (const [role, i] of [
@@ -646,7 +696,7 @@ async function checkAccess() {
     }
   }
   writeFileSync(
-    join(process.env.CORE_DIR, 'access-run.json'),
+    join(process.env.CORE_DIR, safety ? 'safety-access.json' : 'access-run.json'),
     JSON.stringify({ round: address, ownerRead: true, sameHandle: true, denial }),
   )
 }
@@ -655,7 +705,9 @@ async function checkAccess() {
 // No per-wallet values leave this function.
 async function auditTotals() {
   const totals = {}
-  for (const run of ['paid', 'short', 'paidResume', 'shortResume']) {
+  const runs = ['paid', 'short', 'paidResume', 'shortResume']
+  if (safety) runs.push('gap', 'sufficient')
+  for (const run of runs) {
     const r = log.rounds[run]
     check(r.verified, 'unverified round')
     const a = r.address
@@ -669,7 +721,13 @@ async function auditTotals() {
         }))
         const receipt = i === 4 ? null : await read(a, 'receiptHandles', [i], i, RoundAbi)
         if (receipt)
-          for (const key of ['deposited', 'charged', 'returned', 'outstanding'])
+          for (const key of [
+            'deposited',
+            'charged',
+            'returned',
+            'outstanding',
+            ...(safety ? ['ordinaryUsed', 'reserveUsed'] : []),
+          ])
             pairs.push({ contractAddress: a, encryptedValue: receipt[key] })
         const clear = await owner.decryption.decryptValues([
           ...new Map(pairs.map((p) => [p.encryptedValue, p])).values(),
@@ -677,6 +735,16 @@ async function auditTotals() {
         const value = (h) => BigInt(clear[h])
         const delta = value(r.after[i]) - value(r.before[i])
         if (!receipt) return { delta, returned: 0n }
+        if (safety) {
+          check(
+            value(receipt.ordinaryUsed) + value(receipt.reserveUsed) === -delta,
+            'charge breakdown',
+          )
+          check(
+            value(receipt.reserveUsed) === (run === 'gap' && i === 2 ? 150000000n : 0n),
+            'reserve mismatch',
+          )
+        }
         const returned = value(receipt.returned)
         check(
           value(receipt.deposited) === returned - delta &&
@@ -690,14 +758,23 @@ async function auditTotals() {
     const recipient = rows[4].delta,
       returned = rows.reduce((s, row) => s + row.returned, 0n)
     check(rows.reduce((s, row) => s + row.delta, 0n) === 0n, 'conservation')
+    const expectedReturn =
+      run === 'gap'
+        ? 100000000n
+        : run === 'sufficient'
+          ? 250000000n
+          : run.startsWith('paid')
+            ? 600000000n
+            : 1199000000n
     check(
-      run.startsWith('paid')
-        ? recipient === 1200000000n && returned === 600000000n
-        : recipient === 0n && returned === 1199000000n,
+      recipient === (run.startsWith('short') ? 0n : 1200000000n) && returned === expectedReturn,
       'totals',
     )
     totals[run] = { round: a, recipient: String(recipient), returned: String(returned) }
     console.log(run, 'reconciled')
   }
-  writeFileSync(join(process.env.CORE_DIR, 'totals.json'), JSON.stringify(totals))
+  writeFileSync(
+    join(process.env.CORE_DIR, safety ? 'safety-totals.json' : 'totals.json'),
+    JSON.stringify(totals),
+  )
 }

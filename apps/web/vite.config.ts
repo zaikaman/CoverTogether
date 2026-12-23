@@ -26,6 +26,7 @@ function copyEncryptionWorker() {
   }
 }
 
+let deployment = 'core.json'
 export default defineConfig({
   base: '/',
   plugins: [
@@ -33,13 +34,17 @@ export default defineConfig({
       name: 'check-testnet',
       apply: (_, { command, mode }) =>
         command === 'build' && (mode === 'testnet' || process.env.CHECK_TESTNET === '1'),
-      configResolved: checkTestnet,
+      async configResolved(config) {
+        deployment =
+          config.env.VITE_RELEASE === 'safety-net-v2' ? 'safety-net-v2.json' : 'core.json'
+        await checkTestnet(config)
+      },
       generateBundle() {
         if (process.env.VITE_FACTORY_ADDRESS)
           this.emitFile({
             type: 'asset',
-            fileName: 'deployments/97/core.json',
-            source: readFileSync('../../deployments/97/core.json'),
+            fileName: 'deployments/97/' + deployment,
+            source: readFileSync('../../deployments/97/' + deployment),
           })
       },
     },
