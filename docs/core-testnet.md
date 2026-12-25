@@ -2,7 +2,7 @@
 
 ## Signer and payment handoff
 
-Use **BSC Testnet, chain 97** with tBNB for gas and six-decimal cUSDCMock for payments. Public funding remains paused. The Phase 6 rehearsal reused all six signers. The original Windows account can access them under `%LOCALAPPDATA%\CoverTogether\testnet-97`.
+Use **BSC Testnet, chain 97** with tBNB for gas and six-decimal cUSDCMock for payments. See [browser funding](#browser-funding) for the current defaults. The Phase 6 rehearsal reused all six signers. The original Windows account can access them under `%LOCALAPPDATA%\CoverTogether\testnet-97`.
 
 | Runner index | DPAPI file | Role |
 | --- | --- | --- |
@@ -24,14 +24,38 @@ cast balance 0xF8953c7cd1dbe2fDCE1e23eDBCc3641BaFAe9082 --ether --rpc-url https:
 | [Core v1](../deployments/97/core.json) | `core-v1.json` | Unset `SAFETY_NET` and `TIMED_COVERAGE` | [Payment](../evidence/core-paid.json), [shortfall](../evidence/core-short.json), [recovery](../evidence/core-recovery.json) |
 | [Safety Net v2](../deployments/97/safety-net-v2.json) | `safety-net-v2.json` | `$env:SAFETY_NET = '1'` | [Six reconciled rounds and access checks](../evidence/safety-net.json), [expiry and retry](../evidence/safety-net-recovery.json) |
 | [Timed coverage v3](../deployments/97/coverage-v3.json) | `coverage-v3.json` | `$env:TIMED_COVERAGE = '1'` | [Claim and expiry](../evidence/coverage.json) |
+| [Circle v6](../deployments/97/circle-v6.json) | — | Default `VITE_RELEASE=circle-v6` | Deployed on chain 97 at block `150516362`; supports immediate, reserve, timed, ranked menu, sponsor, and Circle |
 
 For public verification, leave `CORE_DIR` unset. For [private checks](#repeat-the-private-checks), use the PowerShell pipe below with the selected release. The runner reads the signers in the listed order. Keep keys, ledgers, private totals and `preview.cookies` in the vault. Never paste decrypted values into chat, command arguments, logs or environment files.
 
 All Phase 6 funded scenarios have already run. Check the ledger's `tx` and `rounds` entries against the chain before resuming an interrupted payment. Use a distinct manifest and ledger for a new release. The [v2 instructions](#safety-net-v2-rehearsal) cover the protected preview and public audit.
 
+## Browser funding
+
+The web build enables chain 97 test payments by default. It publishes through [sponsor-v5](../deployments/97/sponsor-v5.json) and recognizes [coverage-v3](../deployments/97/coverage-v3.json) merchant rounds. For a checked testnet build use `VITE_CHAIN_ID=97`, `VITE_RELEASE=sponsor-v5` and the exact manifest `VITE_FACTORY_ADDRESS`. Set `VITE_LIVE_FUNDING=0` and rebuild to pause new funding. Revocation, expiry and settlement of pending payouts and returns remain available. The separate partner build requires an explicit trusted `VITE_FAMILY_ORIGIN` for invitation links. Neither factory supports Circle publication.
+
+Before funding, the client checks the chain, factory bytecode, token binding, token implementation, pause state, decimals, observer count and relayer. If a transaction is uncertain, check the wallet hash and refresh the round before taking any further action.
+
+The [browser record](../evidence/browser-funding.json) covers a timed claim with reserve, an immediate shortfall and return, a sponsored ranked purchase and a poll without approvals. Chromium used a local wallet adapter with the six test signers. The browser encrypted inputs and submitted public proofs. The private runner checked balances and receipts separately. With the vault pipe below, select only `SPONSOR=1` and run `browser-check` to recheck the saved snapshots in `browser-funding-v5.json`. Keep the journal outside the repository. Never replay funded scenarios to refresh evidence.
+
+## Merchant checkout on coverage v3
+
+The [Phase 11 record](../evidence/merchant.json) uses two distinct 12 cUSDCMock invoices on chain 97. The provider wallet published and claimed each through its checkout. A local Playwright wallet adapter compares the exact sender, destination, calldata and zero native value to the independently prepared request. The shared private runner handles contributor deposits, approval revocation, proof resolution, closure and private balance checks. The browser exports a public receipt signed out.
+
+Run `npm run build:checkout` in PowerShell to generate the two rehearsal builds under `chain/cache`. The command checks the deployed factory and sets `VITE_LIVE_FUNDING=1` for the coverage-v3 checkout builds in its own process. The portal uses loopback port 4711 and the partner uses 4712. This does not deploy the site.
+
+Keep `merchant-v3.json`, `portal.json` and `partner.json` in the vault. To recheck the two original exports without unlocking a wallet, run from the repository root.
+
+```powershell
+$vault = Join-Path $env:LOCALAPPDATA 'CoverTogether\testnet-97'
+node packages/merchant/scripts/check-receipts.ts (Join-Path $vault portal.json) (Join-Path $vault partner.json)
+```
+
+For a fresh signed-out export, open the corresponding invoice in its checkout and enter the payout resolution transaction hash in the optional field. The public RPC can reject event searches even for recent blocks. The claim hash is a different transaction. Recheck both exports together. The runner selects the dedicated journal for `portal`, `partner` and `checkout-ready` with `TIMED_COVERAGE=1`. Never replay funded steps to refresh evidence. Inspect the journal and chain before resuming any incomplete run.
+
 ## Sponsor v5
 
-Use the [v5 manifest](../deployments/97/sponsor-v5.json) and [combined fixture](../evidence/sponsor.json). Run `npm run abi` and `node tests/integration/sponsor-evidence.mjs` for public replay. It checks the transaction sequence and costs and runs the local threshold tests. The private balance and access verdicts come from the six-wallet rehearsal. Public funding stays paused.
+Use the [v5 manifest](../deployments/97/sponsor-v5.json) and [combined fixture](../evidence/sponsor.json). Run `npm run abi` and `node tests/integration/sponsor-evidence.mjs` for public replay. It checks the transaction sequence and costs and runs the local threshold tests. The private balance and access verdicts come from the six-wallet rehearsal. The current web build enables testnet funding.
 
 Signer 5 sponsors this fixture. The other roles stay the same. The private runner selects a separate `sponsor-v5.json` ledger with `SPONSOR=1`. Leave other release flags unset. Do not repeat preparation or funding to refresh evidence. For interrupted work, reconcile transaction hashes, operator expiries and pending proofs before resuming the same round.
 
@@ -120,7 +144,7 @@ For the v2 preview build, set `VITE_RELEASE=safety-net-v2`, `VITE_CHAIN_ID=97` a
 
 ## Timed coverage v3
 
-The [v3 factory](../deployments/97/coverage-v3.json) retains policy 2 paired deposits. It adds a separate timed publication selector and binds the absolute claim expiry into both request ID and terms digest. A zero expiry selects immediate settlement. The original deployment ABIs remain available. Public funding stays disabled.
+The [v3 factory](../deployments/97/coverage-v3.json) retains policy 2 paired deposits. It adds a separate timed publication selector and binds the absolute claim expiry into both request ID and terms digest. A zero expiry selects immediate settlement. The original deployment ABIs remain available. The current web build supports these merchant rounds.
 
 To replay the [public record](../evidence/coverage.json) without keys, run these commands at the repository root.
 

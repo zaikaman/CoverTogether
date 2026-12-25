@@ -36,6 +36,12 @@ import {
 const sponsored = process.env.SPONSOR === '1'
 const discovery = process.env.DISCOVERY === '1'
 const timed = process.env.TIMED_COVERAGE === '1'
+const browserRun = sponsored && process.argv[2]?.startsWith('browser-')
+const checkout =
+  timed &&
+  !discovery &&
+  !sponsored &&
+  ['portal', 'partner', 'checkout-ready'].includes(process.argv[2])
 const FactoryAbi = sponsored
   ? SponsorFactoryAbi
   : discovery
@@ -84,7 +90,13 @@ const abi = parseAbi([
 const json = (p) => JSON.parse(readFileSync(p, 'utf8'))
 const file = join(
   process.env.CORE_DIR,
-  discovery && process.argv[2] === 'gas' ? 'discovery-gas.json' : release + '.json',
+  browserRun
+    ? 'browser-funding-v5.json'
+    : checkout
+      ? 'merchant-v3.json'
+      : discovery && process.argv[2] === 'gas'
+        ? 'discovery-gas.json'
+        : release + '.json',
 )
 const log = existsSync(file) ? json(file) : { tx: {}, rounds: {} }
 const save = () => {
@@ -284,7 +296,7 @@ async function main() {
     'wallet identities',
   )
   await guard()
-  if (mode === 'readiness') {
+  if (mode === 'readiness' || (checkout && mode === 'checkout-ready')) {
     for (let i = 0; i < 5; i++) {
       const gas = await client.getBalance({ address: addresses[i] })
       console.log('wallet', i, 'gas in wei', String(gas))
@@ -296,7 +308,9 @@ async function main() {
             : discovery
               ? 875000000n
               : timed
-                ? [200n, 400n, 1050n, 1350n][i] * 1000000n
+                ? checkout
+                  ? 6000000n
+                  : [200n, 400n, 1050n, 1350n][i] * 1000000n
                 : 3000000000n),
         'funding',
       )
@@ -340,6 +354,25 @@ async function rehearse() {
     keccak256(await client.getCode({ address: core.factory })) === core.factoryCodeHash,
     'factory',
   )
+  if (browserRun) {
+    const { runBrowser } = await import('./browser-funding.mjs')
+    return runBrowser({
+      core,
+      client,
+      mode,
+      log,
+      save,
+      send,
+      call,
+      read,
+      addresses,
+      token,
+      sdk,
+      check,
+      balance,
+      underlying,
+    })
+  }
   if (sponsored) {
     const { runSponsor } = await import('./sponsor-live.mjs')
     return runSponsor({
@@ -391,6 +424,7 @@ async function rehearse() {
       token,
       sdk,
       check,
+      checkout,
       verifyRound,
       rpc,
     })
@@ -732,7 +766,8 @@ async function verifyRound(r, amounts, paid, reserves) {
       ])
       const val = (h) => BigInt(values[h])
       const delta = val(r.after[i]) - val(r.before[i])
-      if (i === 4) check(delta === (paid ? 1200000000n : 0n), 'recipient delta')
+      if (i === 4)
+        check(delta === (paid ? (checkout ? 12000000n : 1200000000n) : 0n), 'recipient delta')
       else {
         const normal = amounts[i] ?? 0n
         const deposited = normal + (reserves[i] ?? 0n)

@@ -1,0 +1,76 @@
+{
+  "chainId": 97,
+  "release": "coverage-v3",
+  "status": "verified",
+  "checkoutParity": {
+    "liveTwoInvoiceParity": "verified",
+    "method": "Two distinct timed invoices issued and claimed in local Chromium builds of /merchant and apps/partner on chain 97. Exact unsigned calls checked before local signing. The rehearsal runner submitted four deposits per round, revoked each operator and resolved proofs. Signed-out browser exports used the payout resolution hash because RPC log search was limited. check-receipts.ts compared both exports together against a second RPC.",
+    "checker": "node packages/merchant/scripts/check-receipts.ts portal.json partner.json",
+    "privateChecks": "Both rounds closed. All four owner receipts and recipient balance changes reconciled independently in each round.",
+    "portal": {
+      "publicationHash": "0x7e13fbd80983133acae2d97a45cb67f5fa532035eeb241333627f8c6ffdbe120",
+      "claimHash": "0xd0f6b2c35316543ef5a70e6914b55ec61921e07bd283df4b4862b419d3728278",
+      "publicReceipt": {
+        "chainId": 97,
+        "factory": "0x3d897f17a4B60B5eE4fC4C23B05472BAd313CCE0",
+        "round": "0x8A8340DCe10ea3c93190a3320e2A08327C804ED8",
+        "requestId": "0x94ccbec2c08058fc747f904cf02ed4989560932337112d12e506f158e9c6bec4",
+        "termsDigest": "0x9e6ebdd735d2dbaadff3d46b3a6ed5f42b101c86219595f9468a034182369718",
+        "recipient": "0xe11FC7Ab788a302A013b6f38bcAd807FB577434a",
+        "asset": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+        "amount": "12000000",
+        "transactionHash": "0x7416500d223f4c0bdce9d2b07fa9bd92902bdcff04c3518d0250ec14ff77e8cb",
+        "blockNumber": "150184689",
+        "blockHash": "0xab2bed25e0d75ed0f84c0790af94773ab585b6d626c28a31929a5dd7c33fcc1c"
+      },
+      "independentObservationBlock": "150185361",
+      "match": true
+    },
+    "partner": {
+      "publicationHash": "0xaf0c0b59470fa97d0bbd4e23198cdaa473cfb528ecad361b0389c5cf34fd0db3",
+      "claimHash": "0xbfac050b2737d5d2fae69ab5eedc82a623417fd95b5f561351dd2f5a18493718",
+      "publicReceipt": {
+        "chainId": 97,
+        "factory": "0x3d897f17a4B60B5eE4fC4C23B05472BAd313CCE0",
+        "round": "0xb7E398bf5278FECB8C10b25EcD6c1D875021aEDA",
+        "requestId": "0xcc14f4e720976152593099ffcc97a1c1cd2ad945f4ecec4fbac90dd44af22946",
+        "termsDigest": "0x02d47077bea858bb5c849d78be439a9d43018196054a208782c21becdd636518",
+        "recipient": "0xe11FC7Ab788a302A013b6f38bcAd807FB577434a",
+        "asset": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+        "amount": "12000000",
+        "transactionHash": "0x513a844fe7c0d8b7c7ff64353c8727a8a7c5f7ee865b5553b1bc2272a594a8ef",
+        "blockNumber": "150185124",
+        "blockHash": "0x6d6a2d3a080e42a004f5a316c48b2a0f3e24f383e19a228a21982ecfe2529c2f"
+      },
+      "independentObservationBlock": "150185361",
+      "match": true
+    }
+  },
+  "localVerification": {
+    "merchantClientTests": "packages/merchant/test/client.test.ts (passed)",
+    "checkoutE2e": "tests/e2e/checkout.spec.ts (desktop & 320 px mobile, 0 axe violations, 0 overflow)",
+    "visualReview": "Captured and inspected merchant portal (1440/768/320 px) and Harbor Home Care partner checkout (1440/768/320 px). Fixed active tab contrast on light surface and datetime-local input width.",
+    "fundingRestriction": "npm run build:checkout enables chain 97 coverage-v3 merchant publication and claim in rehearsal builds. General public funding was disabled during this rehearsal."
+  },
+  "historicalReplay": {
+    "source": "evidence/coverage.json",
+    "scope": "Signed-out read of the existing Phase 7 rounds only. Neither invoice originated from a Phase 11 checkout.",
+    "method": "Merchant export using the payout resolution hash via data-seed-prebsc-1-s1. Independent receipt, transaction, terms, membership and outcome reads via data-seed-prebsc-2-s1 (check-receipts.ts).",
+    "expiredStatus": "expired",
+    "paid": {
+      "chainId": 97,
+      "factory": "0x3d897f17a4B60B5eE4fC4C23B05472BAd313CCE0",
+      "round": "0xc762BB62c057b8Bd29d20BA9782F47AEd0B8a309",
+      "requestId": "0x42cf3c52655823f6d059f442cd1f4efd2d3bf90bdbc721c24cd959cf9ac613b5",
+      "termsDigest": "0x3c52526f25bfe48fe77349906ea6e68c00647a00ff9fe74c7daa7f02319efe9d",
+      "recipient": "0xe11FC7Ab788a302A013b6f38bcAd807FB577434a",
+      "asset": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+      "amount": "1200000000",
+      "transactionHash": "0x209bf2fcd00d68927fff0378658da48b97121e8828357393b35b822e9f198db4",
+      "blockNumber": "150125293",
+      "blockHash": "0x29bbb91c2c501153606e86c7c9cd9185fb9dd868ad60deb63c9a958661ce7547"
+    },
+    "independentObservationBlock": "150182167",
+    "match": true
+  }
+}

@@ -102,7 +102,7 @@ export function CommitmentSummary({
               <dd>Up to 5 minutes (capped at funding cutoff)</dd>
             </div>
             <div className="ct-ledger-row">
-              <dt>Network cost (caller pays)</dt>
+              <dt>Operator approval fee (estimate)</dt>
               <dd>{feeText ?? 'Shown in your wallet before signing'}</dd>
             </div>
             <div className="ct-ledger-row">

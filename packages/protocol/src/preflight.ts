@@ -76,6 +76,10 @@ const safetySchema = coreSchema.extend({
 })
 const coverageSchema = safetySchema.extend({ release: z.literal('coverage-v3') })
 const sponsorSchema = safetySchema.extend({ release: z.literal('sponsor-v5') })
+const circleSchema = safetySchema.extend({ release: z.literal('circle-v6') })
+export function validateCircleManifest(input: unknown) {
+  return circleSchema.parse(input)
+}
 export function validateSponsorManifest(input: unknown) {
   return sponsorSchema.parse(input)
 }

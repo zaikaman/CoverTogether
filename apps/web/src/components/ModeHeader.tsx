@@ -20,7 +20,7 @@ const MODE_COPY: Record<
   },
   live: {
     label: 'Live BNB testnet · Test assets',
-    detail: 'Actual wallet rights on chain 97. Public funding is paused; no simulated roles apply.',
+    detail: 'Your connected wallet determines what you can do on chain 97.',
   },
 }
 

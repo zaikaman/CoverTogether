@@ -1,0 +1,58 @@
+{
+  "chainId": 97,
+  "release": "sponsor-v5",
+  "factory": "0xdb89F665c5AF819de6A0638Bc20ba474DB9dAbd2",
+  "browser": "Chromium with a local EIP-1193 test wallet",
+  "privateChecks": {
+    "walletBalancesReconciled": 6,
+    "receiptsReconciled": 13,
+    "outstandingReturns": 0,
+    "activeRoundOperators": 0,
+    "pollApprovals": 0
+  },
+  "runs": [
+    {
+      "scenario": "Timed coverage with reserve and claim",
+      "round": "0xCFCAbec31a5aFcecA141A9F66f4bD365027B4fa7",
+      "requestId": "0x50d88d559707f1e751bdccb107428d7126bc4e1316b9f326d25507bf31ac5a68",
+      "publication": "0xe32b9f497cb538f0fd08e35f8dca087ba81a56b9997b277ee93bd3fe9c3b6974",
+      "outcome": "Paid",
+      "closureHash": "0x8f0e373a9c3a51d88f63073b9ba96856d65ccf676010ca047cb7b221c547831f",
+      "closureBlock": "150187027",
+      "transactionCount": 23,
+      "claim": "0x13e8055ed2a4c078c98fb4d90ab905adc9f2d1fb9e3298f269f85c69e41649db",
+      "payoutResolution": "0x3638c9179ceb54075da7590f6c27923c2c3942bc18c2eb05dd632466508fba9c"
+    },
+    {
+      "scenario": "Immediate purchase with shortfall",
+      "round": "0xa7a7f1F8fB0473CbA8cb46EA45F552ed6B1a94D3",
+      "requestId": "0x4fa3a1318d33d0b21eca23b7364a06254bc4371547a594486df51a81ee6c2514",
+      "publication": "0x54b7e0358f69845c6969e709725db1cb66927972c7db3ad351e4169f713ab822",
+      "outcome": "Returned",
+      "closureHash": "0x0d275b3743eebe310e5287674a2fa1a95efe07a65eb62e0d000f49a7d54a74a3",
+      "closureBlock": "150187752",
+      "transactionCount": 21
+    },
+    {
+      "scenario": "Sponsored ranked purchase",
+      "round": "0x798FA5275ab913CAE681104594945a58DA0B2dD7",
+      "requestId": "0x495387d71dea657ba28e6de0b15f5711b7c809080c9c2d8f449618f6dd26982f",
+      "publication": "0xae52cb811d372cd61634169c762b8f093ec0fdab9179d23ee23dc749f977e8c3",
+      "outcome": "Paid at rank 1",
+      "closureHash": "0xde649a9cb8d28a709e820572a3d7dabd091ec6168b61013e0b2906fb5ab98f30",
+      "closureBlock": "150188003",
+      "transactionCount": 29,
+      "payoutResolution": "0xedffb513e4f1b976e6e784666606d438df2431c5f4bc04cf20367e01bcb6e7ab"
+    },
+    {
+      "scenario": "Recommendation poll",
+      "round": "0xEBe3b640132D1C21807cfFc13AB57DBaa03fD0c1",
+      "requestId": "0xacb305fb07244d648645c75d2d8a69972c080330b50ee8ce9014f1b23a1c8088",
+      "publication": "0xdcad13902c0925b3a8bd21c2125cc49e0f0936feb63e1e08e00aecf57fc606b4",
+      "outcome": "Recommended rank 1",
+      "closureHash": "0x3ed8703ae26b8c1d3acbf459a86a8beecac614e158f7149f26756330fc1ec9f9",
+      "closureBlock": "150187478",
+      "transactionCount": 9
+    }
+  ]
+}

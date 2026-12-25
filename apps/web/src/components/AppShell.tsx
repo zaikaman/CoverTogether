@@ -56,7 +56,13 @@ export function AppShell({
       </main>
       <footer className="ct-footer">
         <span>CoverTogether · Test assets only on BNB Smart Chain testnet (chain 97).</span>
-        <span>Encrypted amounts protect budgets; wallet addresses and timing remain public.</span>
+        <span className="ct-footer-links">
+          <a href="/circles">Circles</a>
+          <span aria-hidden="true">·</span>
+          <a href="/merchant">Merchant portal</a>
+          <span aria-hidden="true">·</span>
+          <span>Encrypted amounts protect budgets; wallet addresses and timing remain public.</span>
+        </span>
       </footer>
     </div>
   )

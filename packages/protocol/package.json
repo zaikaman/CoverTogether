@@ -8,6 +8,7 @@
   "exports": {
     "./evidence": "./src/evidence.ts",
     ".": "./src/types.ts",
+    "./funding": "./src/funding.ts",
     "./preflight": "./src/preflight.ts",
     "./recovery": "./src/recovery.ts",
     "./circle": "./src/circle.ts",

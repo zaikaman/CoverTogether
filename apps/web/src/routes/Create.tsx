@@ -99,6 +99,8 @@ export function Create() {
   const [announcement, setAnnouncement] = useState('')
   const [publishError, setPublishError] = useState<string | null>(null)
   const [publishing, setPublishing] = useState(false)
+  const [walletBusy, setWalletBusy] = useState(false)
+  const [walletError, setWalletError] = useState<string | null>(null)
   const [published, setPublished] = useState<PublishResult | null>(null)
   const [qrOpen, setQrOpen] = useState(false)
   const [copiedInvite, setCopiedInvite] = useState(false)
@@ -521,7 +523,7 @@ export function Create() {
                 price: result.amount,
                 cutoff: result.cutoff,
                 deadline: result.deadline,
-                policyVersion: 1,
+                policyVersion: 2,
               })
       setPublished(res)
       setStep('published')
@@ -591,6 +593,41 @@ export function Create() {
   }
 
   const filledOwners = owners.map((o) => o.trim()).filter(Boolean)
+  const wrongNetwork = wallet.connected && wallet.chainId !== 97
+
+  const handleConnectWallet = async () => {
+    setWalletBusy(true)
+    setWalletError(null)
+    try {
+      await runtime.connectWallet()
+    } catch (err) {
+      setWalletError(err instanceof Error ? err.message : 'Unable to connect wallet.')
+    } finally {
+      setWalletBusy(false)
+    }
+  }
+
+  const handleSwitchNetwork = async () => {
+    setWalletBusy(true)
+    setWalletError(null)
+    try {
+      await runtime.switchNetwork()
+    } catch (err) {
+      setWalletError(err instanceof Error ? err.message : 'Unable to switch to BNB testnet.')
+    } finally {
+      setWalletBusy(false)
+    }
+  }
+
+  const handleDisconnectWallet = async () => {
+    setWalletBusy(true)
+    setWalletError(null)
+    try {
+      await runtime.disconnectWallet()
+    } finally {
+      setWalletBusy(false)
+    }
+  }
 
   return (
     <div className="ct-stack">
@@ -602,13 +639,87 @@ export function Create() {
         </p>
       </header>
 
+      {step !== 'published' ? (
+        <div
+          className="ct-panel"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            padding: '0.75rem 1rem',
+          }}
+          aria-label="Organizer wallet status"
+        >
+          {wallet.connected && wallet.account ? (
+            <>
+              <span className="ct-muted">
+                Organizer wallet:{' '}
+                <span className="ct-mono">
+                  {wallet.account.slice(0, 6)}…{wallet.account.slice(-4)}
+                </span>{' '}
+                · {wrongNetwork ? `Wrong chain (${String(wallet.chainId)})` : 'BNB testnet (97)'}
+              </span>
+              <div className="ct-btn-row">
+                {wrongNetwork ? (
+                  <button
+                    type="button"
+                    className="ct-btn ct-btn--primary ct-btn--sm"
+                    disabled={walletBusy}
+                    onClick={() => {
+                      void handleSwitchNetwork()
+                    }}
+                  >
+                    {walletBusy ? 'Switching…' : 'Switch to BNB testnet'}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="ct-btn ct-btn--quiet ct-btn--sm"
+                  disabled={walletBusy}
+                  onClick={() => {
+                    void handleDisconnectWallet()
+                  }}
+                >
+                  Disconnect
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <span className="ct-muted">
+                Draft and preview without connecting. Connect a chain 97 wallet when you are ready
+                to publish.
+              </span>
+              <button
+                type="button"
+                className="ct-btn ct-btn--secondary ct-btn--sm"
+                disabled={walletBusy}
+                onClick={() => {
+                  void handleConnectWallet()
+                }}
+              >
+                {walletBusy ? 'Connecting…' : 'Connect wallet'}
+              </button>
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {walletError ? (
+        <div className="ct-notice ct-notice--danger" role="alert">
+          <AlertIcon />
+          <span>{walletError}</span>
+        </div>
+      ) : null}
+
       {!runtime.fundingEnabled ? (
         <div className="ct-notice ct-notice--warning" role="status">
           <AlertIcon />
           <div>
-            <strong>Live testnet funding is paused until Phase 4 recovery checks pass.</strong> You
-            can draft, reorder invitees, and preview frozen terms here; publishing stays disabled
-            until recovery and live reconciliation are verified.
+            <strong>Funding is paused for this deployment.</strong> You can draft, reorder invitees,
+            and preview frozen terms here; publishing stays disabled on this build.
           </div>
         </div>
       ) : null}

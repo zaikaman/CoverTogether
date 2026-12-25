@@ -32,13 +32,16 @@ export async function runCoverage({
   token,
   sdk,
   check,
+  checkout,
   verifyRound,
   rpc,
 }) {
-  const paid = mode === 'claim'
+  const paid = checkout || mode === 'claim'
+  const page = checkout ? (await import('./checkout-live.mjs')).checkoutPage : undefined
   check(paid || mode === 'expire', 'unknown timed scenario')
   check(
-    !log.rounds[mode]?.verified && !Object.values(log.tx).some((t) => t.status !== 'success'),
+    (checkout || !log.rounds[mode]?.verified) &&
+      !Object.values(log.tx).some((t) => t.status !== 'success'),
     'inspect journal before resuming',
   )
   const factory = core.factory
@@ -48,7 +51,9 @@ export async function runCoverage({
   const tx = (label) => mode + '-' + label
   const r = (log.rounds[mode] ??= {
     before: await balances(),
-    cutoff: Number((await client.getBlock()).timestamp) + (paid ? 600 : 220),
+    cutoff: checkout
+      ? Math.ceil(Date.now() / 60000) * 60 + 1800
+      : Number((await client.getBlock()).timestamp) + (paid ? 600 : 220),
     salt: keccak256(toBytes(mode + factory)),
   })
   save()
@@ -56,15 +61,26 @@ export async function runCoverage({
     asset: token,
     recipient: addresses[4],
     owners: addresses.slice(0, 4),
-    price: 1200000000n,
+    price: checkout ? 12000000n : 1200000000n,
     cutoff: r.cutoff,
-    deadline: r.cutoff + 80,
+    deadline: r.cutoff + (checkout ? 600 : 80),
     policyVersion: 2,
   }
-  const claimExpiry = terms.deadline + 40
+  const claimExpiry = terms.deadline + (checkout ? 600 : 40)
+  const draft = { terms, claimExpiry, salt: r.salt }
+  const exportPaid = () =>
+    page(mode, 'export', {
+      round: r.address,
+      confirmation: log.tx[tx('step' + (Number(r.lockVersion) + 1))].hash,
+    })
+  if (checkout && r.verified) return exportPaid()
   if (!r.address) {
     const request = await publishTimed(reader, terms, r.salt, claimExpiry)
-    const receipt = await send(tx('publish'), 0, factory, request.data)
+    const publish = () => send(tx('publish'), checkout ? 4 : 0, factory, request.data)
+    const receipt =
+      checkout && !log.tx[tx('publish')]
+        ? await page(mode, 'publish', draft, request, publish)
+        : await publish()
     const event = parseEventLogs({ abi: factoryAbi, logs: receipt.logs, eventName: 'Published' })[0]
       .args
     Object.assign(r, {
@@ -104,7 +120,7 @@ export async function runCoverage({
     )
     return s
   }
-  const amounts = [100n, 200n, 600n, 900n].map((x) => x * 1000000n)
+  const amounts = (checkout ? [3n, 3n, 3n, 3n] : [100n, 200n, 600n, 900n]).map((x) => x * 1000000n)
   for (const [i, value] of amounts.entries()) {
     const active = () => read(token, 'isOperator', [addresses[i], round])
     if (!log.tx[tx('commit' + i)]) {
@@ -124,7 +140,8 @@ export async function runCoverage({
         inputProof,
         1n,
       )
-      if (!(await active())) await call(tx('grant' + i), i, token, 'setOperator', [round, r.cutoff])
+      const until = checkout ? Math.min(r.cutoff, Number(s.chainTime) + 300) : r.cutoff
+      if (!(await active())) await call(tx('grant' + i), i, token, 'setOperator', [round, until])
       await send(tx('commit' + i), i, round, request.data)
     }
     if (!log.tx[tx('revoke' + i)]) await call(tx('revoke' + i), i, token, 'setOperator', [round, 0])
@@ -135,7 +152,7 @@ export async function runCoverage({
     factory,
     round,
     terms,
-    organizer: addresses[0],
+    organizer: addresses[checkout ? 4 : 0],
     requestId: r.id,
     termsDigest: r.digest,
     version,
@@ -163,15 +180,17 @@ export async function runCoverage({
       )
       r.after ??= await balances()
       save()
-      return verifyRound(
+      await verifyRound(
         r,
         amounts,
         paid,
         amounts.map(() => 0n),
       )
+      if (checkout) await exportPaid()
+      return
     }
     let request,
-      actor = 3
+      actor = checkout ? 0 : 3
     if (s.state === 8) {
       const proof = await verifyCoverage(reader, round, expected)
       if (!r.lockVersion) {
@@ -183,6 +202,12 @@ export async function runCoverage({
       if (paid) {
         actor = 4
         request = await claim(reader, round, expected, addresses[4])
+        if (checkout) {
+          await page(mode, 'claim', { ...draft, round }, request, () =>
+            send(tx('step' + s.version), actor, round, request.data),
+          )
+          continue
+        }
       } else {
         if (s.chainTime < BigInt(claimExpiry)) {
           await wait((claimExpiry - Number(s.chainTime) + 1) * 1000)

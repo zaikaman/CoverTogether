@@ -350,7 +350,7 @@ export function Sponsor({ roundParam }: { roundParam: string }) {
     setBusy(true)
     try {
       await runtime.revokeOperator(session)
-      setStep('review')
+      if (step !== 'submitted') setStep('review')
       setNotice({ tone: 'success', text: 'Token operator access for this round was revoked.' })
       setAnnouncement('Token operator access revoked.')
     } catch (err) {
@@ -822,7 +822,7 @@ export function Sponsor({ roundParam }: { roundParam: string }) {
                         <dd>Up to 5 minutes (capped at cutoff)</dd>
                       </div>
                       <div className="ct-ledger-row">
-                        <dt>Network cost (caller pays)</dt>
+                        <dt>Operator approval fee (estimate)</dt>
                         <dd>{fee ? formatFee(fee.fee) : 'Shown in your wallet before signing'}</dd>
                       </div>
                     </dl>
@@ -896,10 +896,23 @@ export function Sponsor({ roundParam }: { roundParam: string }) {
                   <div className="ct-notice ct-notice--success" role="status">
                     <CheckIcon />
                     <div>
-                      <strong>Sponsor backing submitted.</strong> Once confirmed on chain,
-                      contributors can begin committing their limits.
+                      <strong>Sponsor backing submitted.</strong> Submit the public backing proof on
+                      the <a href={`/r/${status.round}/status`}>payment status page</a> to open
+                      collection.
                     </div>
                   </div>
+                  {
+                    <button
+                      type="button"
+                      className="ct-btn ct-btn--secondary"
+                      disabled={busy}
+                      onClick={() => {
+                        void handleRevoke()
+                      }}
+                    >
+                      Revoke token access
+                    </button>
+                  }
                   {txHash ? (
                     <p className="ct-muted">
                       Transaction: <span className="ct-mono">{txHash}</span>

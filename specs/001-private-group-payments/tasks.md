@@ -248,15 +248,19 @@
 
 ### Tests first
 
-- [ ] T092 [P] [US9] Assert public client validation, canonical QR links, mismatched terms, unauthorized claims, duplicate attempts and paid-only receipt exports in `packages/merchant/test/client.test.ts`.
-- [ ] T093 [P] [US9] Exercise both checkout surfaces, wrong account, RPC outage and receipt parity in `tests/e2e/checkout.spec.ts`.
+- [X] T092 [P] [US9] Assert public client validation, canonical QR links, mismatched terms, unauthorized claims, duplicate attempts and paid-only receipt exports in `packages/merchant/test/client.test.ts`.
+- [X] T093 [P] [US9] Exercise both checkout surfaces, wrong account, RPC outage and receipt parity in `tests/e2e/checkout.spec.ts`.
 
 ### Implementation
 
-- [ ] T094 [US9] Add the workspace in `packages/merchant/package.json` and implement createRequest, invite, getStatus, verifyCoverage, claim and exportReceipt in `packages/merchant/src/index.ts` over the shared protocol reader. Allowlist invoice fields and reject unpaid exports.
-- [ ] T095 [P] [US9] Register and build the portal in `apps/web/src/router.tsx` and `apps/web/src/routes/Merchant.tsx` with creation, share, verification, claim and receipt export.
-- [ ] T096 [P] [US9] Build an independent static checkout in `apps/partner/package.json`, `apps/partner/index.html` and `apps/partner/src/main.tsx` using only the merchant client and the merchant's own wallet.
-- [ ] T097 [US9] Refresh `package-lock.json`, run T092–T093 and compare both live invoices and exports to independent chain reads. Record redacted parity results in `evidence/merchant.json`.
+- [X] T094 [US9] Add the workspace in `packages/merchant/package.json` and implement createRequest, invite, getStatus, verifyCoverage, claim and exportReceipt in `packages/merchant/src/index.ts` over the shared protocol reader. Allowlist invoice fields and reject unpaid exports.
+- [X] T095 [P] [US9] Register and build the portal in `apps/web/src/router.tsx` and `apps/web/src/routes/Merchant.tsx` with creation, share, verification, claim and receipt export.
+- [X] T096 [P] [US9] Build an independent static checkout in `apps/partner/package.json`, `apps/partner/index.html` and `apps/partner/src/main.tsx` using only the merchant client and the merchant's own wallet.
+- [X] T097 [US9] Refresh `package-lock.json`, run T092–T093 and compare both live invoices and exports to independent chain reads. Record redacted parity results in `evidence/merchant.json`.
+
+**Phase 11 status** — T092–T097 are complete. `apps/web/src/routes/Merchant.tsx` (`/merchant` and `/merchant/:round`) uses CoverTogether's folded-bill design system and `@covertogether/merchant` for invoice creation, invite sharing/QR, signed-out coverage verification, recipient-gated claim, and paid-only public receipt export. `apps/partner` (*Harbor Home Care*) is a standalone static checkout using only `@covertogether/merchant` and the merchant's own wallet, with a distinct coastal-slate palette and partner branding kept strictly outside the embedded CoverTogether verification inset. `package-lock.json` is refreshed with both workspace links. T092 (`packages/merchant/test/client.test.ts`), T093 (`tests/e2e/checkout.spec.ts`, 8/8 desktop & 320 px mobile, 0 axe violations, 0 overflow), visual screenshot review across 1440/768/320 px, and read-only historical verification via `node packages/merchant/scripts/check-receipts.ts` (matched at block `150182167`) all pass.
+
+T097 passed on chain 97. Two distinct 12 cUSDCMock invoices were published, claimed and exported from the portal and partner checkout. Both public receipts matched independent reads at block 150185361. Both rounds closed with private reconciliation. See [redacted evidence](../../evidence/merchant.json) and [replay instructions](../../docs/core-testnet.md#merchant-checkout-on-coverage-v3). The subsequent [browser rehearsal](../../evidence/browser-funding.json) verified four additional chain 97 scenarios and enabled funding by default on supported testnet builds.
 
 ## Phase 12 — Polish and cross-cutting submission work
 

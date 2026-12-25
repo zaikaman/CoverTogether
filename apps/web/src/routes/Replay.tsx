@@ -1,4 +1,5 @@
 import { evidenceIds, getEvidence, type EvidenceRecord } from '@covertogether/protocol/evidence'
+import { EXTENSION_EVIDENCE } from '../lib/extension-evidence.js'
 import { AddressDetails } from '../components/AddressDetails.js'
 import { ModeHeader } from '../components/ModeHeader.js'
 import { AlertIcon, CheckIcon, ClockIcon, ExternalLinkIcon, LockIcon } from '../components/Icons.js'
@@ -135,6 +136,36 @@ export function Replay({ runId }: { runId?: string | undefined }) {
             })}
           </ul>
         </div>
+
+        <section className="ct-panel ct-stack--sm" aria-labelledby="ext-replays-heading">
+          <h2 id="ext-replays-heading" className="ct-section-title">
+            Additional recorded release rounds
+          </h2>
+          <ul className="ct-evidence-rows">
+            {EXTENSION_EVIDENCE.filter((entry) => entry.environment === 'chain-97').map((entry) => (
+              <li className="ct-evidence-row" key={entry.id}>
+                <div className="ct-stack--xs">
+                  <p className="ct-evidence-row-title">{entry.title}</p>
+                  <p className="ct-muted">
+                    {entry.release} · {entry.runs.length} recorded run
+                    {entry.runs.length === 1 ? '' : 's'}
+                  </p>
+                  <StatusBadge status={entry.status} />
+                </div>
+                <div className="ct-btn-row">
+                  {entry.runs[0]?.href ? (
+                    <a className="ct-link-btn" href={entry.runs[0].href}>
+                      Inspect round
+                    </a>
+                  ) : null}
+                  <a className="ct-link-btn" href="/evidence">
+                    View summary
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     )
   }

@@ -63,8 +63,8 @@ export function Home() {
         </div>
 
         <p className="ct-hero-footnote ct-enter ct-enter--delay-2">
-          BNB Smart Chain testnet · Test assets only. Public funding is paused; explore the
-          simulator and recorded testnet rounds signed out.
+          BNB Smart Chain testnet · Test assets only. Explore the simulator and recorded testnet
+          rounds signed out.
         </p>
       </section>
 

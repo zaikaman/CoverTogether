@@ -83,3 +83,33 @@ export async function encryptValues(session: PrivateSession, amounts: readonly b
     }
   })
 }
+
+export async function resolvePublicProof(
+  reader: import('@covertogether/protocol/network').SnapshotReader,
+  wallet: import('viem').WalletClient,
+  handle: import('viem').Hex,
+) {
+  const [{ web }, { ZamaSDK, MemoryStorage }, { createConfig }, { bscTestnet }] = await Promise.all(
+    [
+      import('@zama-fhe/sdk/web'),
+      import('@zama-fhe/sdk'),
+      import('@zama-fhe/sdk/viem'),
+      import('@zama-fhe/sdk/chains'),
+    ],
+  )
+  const sdk = new ZamaSDK(
+    createConfig({
+      publicClient: reader.client,
+      walletClient: wallet,
+      chains: [bscTestnet],
+      relayers: { 97: web() },
+      storage: new MemoryStorage(),
+      permitStorage: new MemoryStorage(),
+    }),
+  )
+  try {
+    return await sdk.decryption.decryptPublicValues([handle])
+  } finally {
+    sdk.dispose()
+  }
+}

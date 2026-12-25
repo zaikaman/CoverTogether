@@ -1,0 +1,21 @@
+{
+  "name": "@covertogether/partner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 4174",
+    "build": "vite build",
+    "preview": "vite preview --port 4174"
+  },
+  "dependencies": {
+    "@covertogether/merchant": "*",
+    "@fontsource-variable/dm-sans": "5",
+    "react": "19",
+    "react-dom": "19",
+    "viem": "2"
+  },
+  "devDependencies": {
+    "vite": "8",
+    "@vitejs/plugin-react": "6"
+  }
+}

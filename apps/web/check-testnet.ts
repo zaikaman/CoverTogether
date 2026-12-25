@@ -8,10 +8,14 @@ import {
   RoundAbi,
   DiscoveryFactoryAbi,
   DiscoveryRoundAbi,
+  SponsorFactoryAbi,
+  SponsorRoundAbi,
   TimedFactoryAbi,
   TimedRoundAbi,
 } from '../../packages/protocol/src/generated/abi.js'
 import {
+  validateCircleManifest,
+  validateSponsorManifest,
   validateDiscoveryManifest,
   validateCoreManifest,
   validateCoverageManifest,
@@ -45,19 +49,31 @@ export async function checkTestnet(config: ResolvedConfig) {
     const safety = env.VITE_RELEASE === 'safety-net-v2'
     const timed = env.VITE_RELEASE === 'coverage-v3'
     const discovery = env.VITE_RELEASE === 'discovery-v4'
-    const manifest = discovery
-      ? validateDiscoveryManifest(
-          JSON.parse(readFileSync('../../deployments/97/discovery-v4.json', 'utf8')),
+    const sponsored = env.VITE_RELEASE === 'sponsor-v5'
+    const circled = env.VITE_RELEASE === 'circle-v6'
+    const manifest = circled
+      ? validateCircleManifest(
+          JSON.parse(readFileSync('../../deployments/97/circle-v6.json', 'utf8')),
         )
-      : timed
-        ? validateCoverageManifest(
-            JSON.parse(readFileSync('../../deployments/97/coverage-v3.json', 'utf8')),
+      : sponsored
+        ? validateSponsorManifest(
+            JSON.parse(readFileSync('../../deployments/97/sponsor-v5.json', 'utf8')),
           )
-        : safety
-          ? validateSafetyManifest(
-              JSON.parse(readFileSync('../../deployments/97/safety-net-v2.json', 'utf8')),
+        : discovery
+          ? validateDiscoveryManifest(
+              JSON.parse(readFileSync('../../deployments/97/discovery-v4.json', 'utf8')),
             )
-          : validateCoreManifest(JSON.parse(readFileSync('../../deployments/97/core.json', 'utf8')))
+          : timed
+            ? validateCoverageManifest(
+                JSON.parse(readFileSync('../../deployments/97/coverage-v3.json', 'utf8')),
+              )
+            : safety
+              ? validateSafetyManifest(
+                  JSON.parse(readFileSync('../../deployments/97/safety-net-v2.json', 'utf8')),
+                )
+              : validateCoreManifest(
+                  JSON.parse(readFileSync('../../deployments/97/core.json', 'utf8')),
+                )
     const factory = getAddress(env.VITE_FACTORY_ADDRESS)
     if (
       factory !== getAddress(manifest.factory) ||
@@ -65,11 +81,15 @@ export async function checkTestnet(config: ResolvedConfig) {
         keccak256(
           toBytes(
             JSON.stringify(
-              discovery
-                ? [DiscoveryFactoryAbi, DiscoveryRoundAbi]
-                : timed
-                  ? [TimedFactoryAbi, TimedRoundAbi]
-                  : [FactoryAbi, safety ? RoundAbi : CoreRoundAbi],
+              circled
+                ? [FactoryAbi, RoundAbi]
+                : sponsored
+                  ? [SponsorFactoryAbi, SponsorRoundAbi]
+                  : discovery
+                    ? [DiscoveryFactoryAbi, DiscoveryRoundAbi]
+                    : timed
+                      ? [TimedFactoryAbi, TimedRoundAbi]
+                      : [FactoryAbi, safety ? RoundAbi : CoreRoundAbi],
             ),
           ),
         ) ||

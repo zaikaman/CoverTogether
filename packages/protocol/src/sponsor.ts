@@ -57,7 +57,7 @@ export async function publishSponsored(
   }
 }
 
-export async function sponsorStatus(reader: SnapshotReader, round: Address) {
+export async function optionalSponsorStatus(reader: SnapshotReader, round: Address) {
   const status = await getStatus(reader, round)
   const base = { abi: SponsorRoundAbi, address: round, blockNumber: status.observedBlock } as const
   const [sponsor, eligiblePlans, ready] = await Promise.all([
@@ -65,8 +65,15 @@ export async function sponsorStatus(reader: SnapshotReader, round: Address) {
     reader.client.readContract({ ...base, functionName: 'eligiblePlans' }),
     reader.client.readContract({ ...base, functionName: 'sponsorReady' }),
   ])
+  if (sponsor === zeroAddress) return null
   validateAddress(sponsor)
   return { ...status, sponsor, eligiblePlans, ready }
+}
+
+export async function sponsorStatus(reader: SnapshotReader, round: Address) {
+  const status = await optionalSponsorStatus(reader, round)
+  if (!status) throw Error('This round has no sponsor.')
+  return status
 }
 
 type Review = Awaited<ReturnType<typeof sponsorStatus>>

@@ -72,6 +72,23 @@ function invoiceToneForPhase(phase?: string): InvoiceStatusTone {
 
 export function Circle({ circleParam }: { circleParam: string }) {
   const runtime = usePaymentRuntime()
+  const [liveCircleSupported, setLiveCircleSupported] = useState(false)
+  useEffect(() => {
+    if (runtime.isFixture || !runtime.checkCircleSupported) return
+    let active = true
+    runtime
+      .checkCircleSupported()
+      .then((supported) => {
+        if (active) setLiveCircleSupported(supported)
+      })
+      .catch(() => {
+        if (active) setLiveCircleSupported(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [runtime])
+  const circleEnabled = runtime.fundingEnabled && (runtime.isFixture || liveCircleSupported)
   const wallet = useWalletState()
   const checksummedCircle = tryChecksum(circleParam)
 
@@ -776,7 +793,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
   const canOpenNextCycle =
     isOrganizer &&
     !wrongNetwork &&
-    runtime.fundingEnabled &&
+    circleEnabled &&
     nextTemplateScheduled &&
     allTemplateOwnersActive &&
     parsedOpenCycle > snapshot.lastCycle
@@ -809,13 +826,18 @@ export function Circle({ circleParam }: { circleParam: string }) {
         </div>
       </header>
 
-      {!runtime.fundingEnabled ? (
+      {!circleEnabled ? (
         <div className="ct-notice ct-notice--warning" role="status">
           <AlertIcon />
           <div>
-            <strong>Public browser funding is paused on this build.</strong> No Circle deployment is
-            live yet on chain 97. You can inspect Circle terms, cycle history, and direct lookups;
-            writes stay disabled.
+            <strong>
+              {runtime.fundingEnabled
+                ? 'Circle contracts are not deployed on this factory.'
+                : 'Public browser funding is paused on this build.'}
+            </strong>{' '}
+            {runtime.fundingEnabled
+              ? 'Point VITE_FACTORY_ADDRESS at a Circle-enabled deployment to join, update preferences, or open cycles live.'
+              : 'You can inspect Circle terms, cycle history, and direct lookups; writes stay disabled.'}
           </div>
         </div>
       ) : null}
@@ -960,7 +982,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                       setCycleToOpenRaw(event.target.value)
                       setOpenConfirmOpen(false)
                     }}
-                    disabled={actionBusy || !runtime.fundingEnabled}
+                    disabled={actionBusy || !circleEnabled}
                   />
                   <p className="ct-hint">
                     Must exceed {snapshot.lastCycle.toString()}. Skipped numbers cannot be reopened.
@@ -1050,7 +1072,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                       setTemplateConfirmOpen(false)
                     }}
                     unit={TOKEN_SYMBOL}
-                    disabled={!runtime.fundingEnabled || actionBusy}
+                    disabled={!circleEnabled || actionBusy}
                   />
 
                   <div className="ct-field">
@@ -1066,7 +1088,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                         setTemplateRecipient(event.target.value)
                         setTemplateConfirmOpen(false)
                       }}
-                      disabled={!runtime.fundingEnabled || actionBusy}
+                      disabled={!circleEnabled || actionBusy}
                     />
                   </div>
 
@@ -1088,7 +1110,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                             setTemplateOwners(updated)
                             setTemplateConfirmOpen(false)
                           }}
-                          disabled={!runtime.fundingEnabled || actionBusy}
+                          disabled={!circleEnabled || actionBusy}
                         />
                       </div>
                     ))}
@@ -1108,7 +1130,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                           setTemplateCutoffLocal(event.target.value)
                           setTemplateConfirmOpen(false)
                         }}
-                        disabled={!runtime.fundingEnabled || actionBusy}
+                        disabled={!circleEnabled || actionBusy}
                       />
                     </div>
                     <div className="ct-field">
@@ -1124,7 +1146,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                           setTemplateDeadlineLocal(event.target.value)
                           setTemplateConfirmOpen(false)
                         }}
-                        disabled={!runtime.fundingEnabled || actionBusy}
+                        disabled={!circleEnabled || actionBusy}
                       />
                     </div>
                   </div>
@@ -1140,7 +1162,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                       <button
                         type="button"
                         className="ct-btn ct-btn--secondary"
-                        disabled={!runtime.fundingEnabled || actionBusy}
+                        disabled={!circleEnabled || actionBusy}
                         onClick={() => {
                           const check = validateTemplateForm()
                           if (check.error) {
@@ -1286,7 +1308,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                   <button
                     type="button"
                     className="ct-btn ct-btn--primary"
-                    disabled={!runtime.fundingEnabled || actionBusy}
+                    disabled={!circleEnabled || actionBusy}
                     onClick={() => {
                       void handleJoin()
                     }}
@@ -1297,7 +1319,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                     ref={leaveBtnRef}
                     type="button"
                     className="ct-btn ct-btn--danger ct-btn--sm"
-                    disabled={!runtime.fundingEnabled || actionBusy}
+                    disabled={!circleEnabled || actionBusy}
                     onClick={() => {
                       setLeaveConfirmOpen(true)
                     }}
@@ -1316,7 +1338,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                   <button
                     type="button"
                     className="ct-btn ct-btn--secondary"
-                    disabled={!runtime.fundingEnabled || actionBusy}
+                    disabled={!circleEnabled || actionBusy}
                     onClick={() => {
                       void handlePauseToggle(true)
                     }}
@@ -1327,7 +1349,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                     ref={leaveBtnRef}
                     type="button"
                     className="ct-btn ct-btn--danger ct-btn--sm"
-                    disabled={!runtime.fundingEnabled || actionBusy}
+                    disabled={!circleEnabled || actionBusy}
                     onClick={() => {
                       setLeaveConfirmOpen(true)
                     }}
@@ -1346,7 +1368,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                   <button
                     type="button"
                     className="ct-btn ct-btn--primary"
-                    disabled={!runtime.fundingEnabled || actionBusy}
+                    disabled={!circleEnabled || actionBusy}
                     onClick={() => {
                       void handlePauseToggle(false)
                     }}
@@ -1357,7 +1379,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                     ref={leaveBtnRef}
                     type="button"
                     className="ct-btn ct-btn--danger ct-btn--sm"
-                    disabled={!runtime.fundingEnabled || actionBusy}
+                    disabled={!circleEnabled || actionBusy}
                     onClick={() => {
                       setLeaveConfirmOpen(true)
                     }}
@@ -1423,7 +1445,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
             membership={membership}
             walletConnected={wallet.connected}
             wrongNetwork={wrongNetwork}
-            fundingEnabled={runtime.fundingEnabled}
+            fundingEnabled={circleEnabled}
             viewState={prefView}
             preference={preference}
             errorMessage={prefError}

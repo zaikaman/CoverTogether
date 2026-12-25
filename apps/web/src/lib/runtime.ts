@@ -7,11 +7,21 @@ import {
   type ReactNode,
 } from 'react'
 import { formatAmount } from '@covertogether/reference'
-import type { Address, Hash, RoundPhase } from '@covertogether/protocol'
+import { NetworkError, type Address, type Hash, type RoundPhase } from '@covertogether/protocol'
 import { createNetwork, validateAddress } from '@covertogether/protocol/network'
 import { EXPECTED_TOKEN } from '@covertogether/protocol/preflight'
 import { CircleAbi, CircleFactoryAbi } from '@covertogether/protocol/abi'
-import { circleHistory, lookupCycle } from '@covertogether/protocol/circle'
+import {
+  circleHistory,
+  createCircleCall,
+  isCircleFactorySupported,
+  joinCircleCall,
+  leaveCircleCall,
+  lookupCycle,
+  openCircleCycleCall,
+  pauseCircleCall,
+  updateCircleFutureCall,
+} from '@covertogether/protocol/circle'
 import {
   claim as protocolClaim,
   publishTimed as protocolPublishTimed,
@@ -25,11 +35,19 @@ import {
 } from '@covertogether/protocol/discovery'
 import {
   publishSponsored as protocolPublishSponsored,
+  optionalSponsorStatus,
   sponsorStatus as protocolSponsorStatus,
 } from '@covertogether/protocol/sponsor'
-import { advance, getStatus, type Terms } from '@covertogether/protocol/round'
+import {
+  advance,
+  getStatus,
+  publish,
+  submitProof,
+  type Call,
+  type Terms,
+} from '@covertogether/protocol/round'
 import { reconcile } from '@covertogether/protocol/recovery'
-import { formatEther, getAddress, zeroAddress, type WalletClient } from 'viem'
+import { formatEther, getAddress, parseEventLogs, type WalletClient } from 'viem'
 import {
   closePrivateSession,
   invalidateWalletSession,
@@ -40,7 +58,53 @@ import {
   type PrivateSession,
 } from '../wallet/session.js'
 
-export const LIVE_FUNDING_ENABLED: boolean = false
+import {
+  KNOWN_DEPLOYMENTS,
+  checkFunding,
+  configured,
+  confirmed,
+  fundingFactory,
+  publishRound,
+  randomSalt,
+  release,
+  type KnownDeployment,
+} from '../wallet/funding.js'
+import {
+  authorizeCirclePreference as readCirclePreference,
+  switchNetwork as doSwitch,
+  encryptedCirclePreference,
+  encryptedSponsorFunding,
+  authorizeSponsorReceipt as readSponsorReceipt,
+  prepareSponsorRecover,
+  submitCirclePreference,
+  submitSponsorRecovery,
+  revoke,
+  encryptedResponse,
+  prepareExpire,
+  prepareRecover,
+  submitRecovery,
+  prepareRetry,
+  authorizeReceipt as readReceipt,
+  approval,
+  encryptedSubmission,
+  feePreview,
+  operator,
+  operatorCall,
+  submit,
+  submitPublicCall,
+  submitSponsorCall,
+} from '../wallet/actions.js'
+import { resolvePublicProof } from '../wallet/zama.js'
+export const LIVE_FUNDING_ENABLED: boolean =
+  configured && (import.meta.env.VITE_LIVE_FUNDING ?? '1') === '1'
+
+export function isSettlement(status: Pick<RoundStatusData, 'state' | 'stage' | 'proof'>) {
+  return (
+    (status.state === 4 && status.proof.purpose === 3) ||
+    (status.state === 5 && (status.stage === 1 || status.proof.purpose === 4))
+  )
+}
+
 export const isLiveFundingEnabled = (): boolean => LIVE_FUNDING_ENABLED
 export const TOKEN_SYMBOL = 'cUSDCMock'
 export const BSC_TESTNET_EXPLORER = 'https://testnet.bscscan.com'
@@ -241,6 +305,8 @@ export type PaymentRuntime = {
     status: SponsorStatusData,
     revision: bigint,
   ) => Promise<Hash>
+  checkCircleSupported?: () => Promise<boolean>
+  createCircle?: (initial: Terms) => Promise<{ circle: Address; txHash: Hash }>
   getCircle?: (circle: Address) => Promise<CircleSnapshot>
   getCircleHistory?: (circle: Address, toBlock?: bigint) => Promise<CircleHistoryPage>
   lookupCircleCycle?: (circle: Address, cycle: bigint) => Promise<CircleCycleEntry>
@@ -400,7 +466,7 @@ export function tryChecksum(value: string): Address | null {
 
 export function getEnvFactory(): Address | null {
   const raw = import.meta.env.VITE_FACTORY_ADDRESS as string | undefined
-  if (!raw) return null
+  if (!raw) return fundingFactory
   return safeValidateAddress(raw)
 }
 
@@ -430,22 +496,114 @@ function createLiveRuntime(): PaymentRuntime {
     for (const fn of listeners) fn(next)
   }
 
-  const getReader = () => {
-    const factory = getEnvFactory()
+  // Cache only the immutable factory binding, never a status or authorization.
+  const roundFactories = new Map<string, KnownDeployment>()
+  const getDeploymentForFactory = (factory: Address): KnownDeployment | undefined =>
+    KNOWN_DEPLOYMENTS.find((d) => d.factory.toLowerCase() === factory.toLowerCase())
+  const getReader = (round?: Address) => {
+    const cached = round ? roundFactories.get(round.toLowerCase()) : undefined
+    const factory = cached?.factory ?? getEnvFactory()
     if (!factory) {
       throw new Error('No chain 97 factory manifest is configured for this build.')
     }
     return createNetwork({ rpcUrl: getRpcUrl(), factory })
   }
 
-  const isTimedRelease = () => import.meta.env.VITE_RELEASE === 'coverage-v3'
-  const isSponsorRelease = () => import.meta.env.VITE_RELEASE === 'sponsor-v5'
-
+  async function readRound(round: Address) {
+    const primaryReader = getReader(round)
+    const primaryDeployment = getDeploymentForFactory(primaryReader.factory)
+    try {
+      return await getStatus(
+        primaryReader,
+        round,
+        primaryDeployment ? primaryDeployment.supportsTimed : configured,
+      )
+    } catch (error) {
+      if (!(error instanceof NetworkError) || error.code !== 'unknown_round') throw error
+      for (const deployment of KNOWN_DEPLOYMENTS) {
+        if (deployment.factory.toLowerCase() === primaryReader.factory.toLowerCase()) continue
+        const fallbackReader = createNetwork({ factory: deployment.factory, rpcUrl: getRpcUrl() })
+        try {
+          const status = await getStatus(fallbackReader, round, deployment.supportsTimed)
+          roundFactories.set(round.toLowerCase(), deployment)
+          return status
+        } catch (fallbackError) {
+          if (!(fallbackError instanceof NetworkError) || fallbackError.code !== 'unknown_round') {
+            throw fallbackError
+          }
+        }
+      }
+      throw error
+    }
+  }
+  const isTimedRelease = () => configured
+  const isSponsorRelease = () =>
+    (release.release === 'circle-v6' || release.release === 'sponsor-v5') && configured
+  const requireFunding = () => {
+    if (!isLiveFundingEnabled()) throw Error('Funding is paused for this deployment.')
+  }
+  const requireCircleSupport = async (reader: ReturnType<typeof getReader>) => {
+    if (!(await isCircleFactorySupported(reader))) {
+      throw new Error(
+        'Circle contracts are not deployed on the active factory. Point VITE_FACTORY_ADDRESS at a Circle-enabled deployment.',
+      )
+    }
+  }
+  async function connectWallet() {
+    const config = await getConfig()
+    const { connect, getConnection, watchConnection } = await import('wagmi/actions')
+    const [connector] = config.connectors
+    watchConnection(config, {
+      onChange: (conn) => {
+        notify({
+          connected: conn.isConnected,
+          account: conn.address ?? null,
+          chainId: conn.chainId ?? null,
+        })
+      },
+    })
+    await connect(config, { connector })
+    const conn = getConnection(config)
+    const next: WalletState = {
+      connected: conn.isConnected,
+      account: conn.address ?? null,
+      chainId: conn.chainId ?? null,
+    }
+    notify(next)
+    return next
+  }
+  async function wallet() {
+    const config = await getConfig()
+    const { getWalletClient } = await import('wagmi/actions')
+    if (!cachedState.connected) await connectWallet()
+    if (!cachedState.account || cachedState.chainId !== 97)
+      throw Error('Connect a wallet on chain 97.')
+    const account = cachedState.account
+    const client = (await getWalletClient(config)) as unknown as WalletClient
+    return { client, account }
+  }
+  const contextFor = (reader: ReturnType<typeof getReader>, status: RoundStatusData) => ({
+    reader,
+    version: status.version,
+    digest: status.termsDigest,
+    check: () => {
+      requireFunding()
+      return checkFunding(reader)
+    },
+  })
+  async function publishRequest(
+    prepare: (reader: ReturnType<typeof getReader>, salt: Hash) => Promise<Call>,
+  ) {
+    requireFunding()
+    const reader = getReader()
+    const { client, account } = await wallet()
+    return publishRound(reader, client, account, await prepare(reader, randomSalt()))
+  }
   const normalizeReturns = (value: string): RoundStatusData['returns'] =>
     value === 'closed' ? 'closed' : value === 'outstanding' ? 'outstanding' : 'pending'
 
   return {
-    label: 'BNB testnet · Funding paused',
+    label: LIVE_FUNDING_ENABLED ? 'BNB testnet · Test assets' : 'BNB testnet · Funding paused',
     isFixture: false,
     fundingEnabled: LIVE_FUNDING_ENABLED,
     explorerBaseUrl: BSC_TESTNET_EXPLORER,
@@ -456,29 +614,7 @@ function createLiveRuntime(): PaymentRuntime {
         listeners.delete(listener)
       }
     },
-    connectWallet: async () => {
-      const config = await getConfig()
-      const { connect, getConnection, watchConnection } = await import('wagmi/actions')
-      const [connector] = config.connectors
-      watchConnection(config, {
-        onChange: (conn) => {
-          notify({
-            connected: conn.isConnected,
-            account: conn.address ?? null,
-            chainId: conn.chainId ?? null,
-          })
-        },
-      })
-      await connect(config, { connector })
-      const conn = getConnection(config)
-      const next: WalletState = {
-        connected: conn.isConnected,
-        account: conn.address ?? null,
-        chainId: conn.chainId ?? null,
-      }
-      notify(next)
-      return next
-    },
+    connectWallet,
     disconnectWallet: async () => {
       const config = await getConfig()
       const { disconnect } = await import('wagmi/actions')
@@ -489,13 +625,11 @@ function createLiveRuntime(): PaymentRuntime {
     switchNetwork: async () => {
       const config = await getConfig()
       const { getWalletClient } = await import('wagmi/actions')
-      const { switchNetwork: doSwitch } = await import('../wallet/actions.js')
       const client = (await getWalletClient(config)) as unknown as WalletClient
       await doSwitch(client)
     },
     getStatus: async (round) => {
-      const reader = getReader()
-      const raw = await getStatus(reader, round, isTimedRelease())
+      const raw = await readRound(round)
       return {
         ...raw,
         returns: normalizeReturns(raw.returns),
@@ -504,7 +638,7 @@ function createLiveRuntime(): PaymentRuntime {
     reconcileStatus: async (round, reviewed) => {
       const reader = getReader()
       const raw = isTimedRelease()
-        ? await getStatus(reader, round, true)
+        ? await readRound(round)
         : await reconcile(reader, round, reviewed)
       if (
         isTimedRelease() &&
@@ -528,48 +662,28 @@ function createLiveRuntime(): PaymentRuntime {
         returns: normalizeReturns(raw.returns),
       }
     },
-    publish: () =>
-      Promise.reject(
-        new Error('Live testnet funding is paused until Phase 4 recovery checks pass.'),
-      ),
-    publishTimed: async (terms, claimExpiry) => {
-      if (!isLiveFundingEnabled()) {
-        throw new Error('Public browser funding is paused on this build.')
-      }
-      const reader = getReader()
-      const bytes = new Uint8Array(32)
-      crypto.getRandomValues(bytes)
-      const salt: Hash = `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
-      await protocolPublishTimed(reader, terms, salt, claimExpiry)
-      throw new Error('Timed publishing requires an enabled funding release.')
-    },
-    publishMenu: async (terms, menu) => {
-      if (!isLiveFundingEnabled()) {
-        throw new Error('Public browser funding is paused on this build.')
-      }
-      const reader = getReader()
-      const bytes = new Uint8Array(32)
-      crypto.getRandomValues(bytes)
-      const salt: Hash = `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
-      await protocolPublishMenu(reader, terms, menu, salt)
-      throw new Error('Ranked menu publishing requires an enabled funding release.')
-    },
-    publishSponsored: async (terms, sponsor, eligiblePlans, menu) => {
-      if (!isLiveFundingEnabled()) {
-        throw new Error('Public browser funding is paused on this build.')
-      }
-      const reader = getReader()
-      const bytes = new Uint8Array(32)
-      crypto.getRandomValues(bytes)
-      const salt: Hash = `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
-      await protocolPublishSponsored(reader, terms, salt, sponsor, eligiblePlans, menu)
-      throw new Error('Sponsored publishing requires an enabled funding release.')
-    },
+    publish: (terms) => publishRequest((reader, salt) => publish(reader, terms, salt)),
+    publishTimed: (terms, expiry) =>
+      publishRequest((reader, salt) => protocolPublishTimed(reader, terms, salt, expiry)),
+    publishMenu: (terms, menu) =>
+      !isSponsorRelease()
+        ? Promise.reject(Error('Ranked menus require sponsor-v5.'))
+        : publishRequest((reader, salt) => protocolPublishMenu(reader, terms, menu, salt)),
+    publishSponsored: (terms, sponsor, mask, menu) =>
+      !isSponsorRelease()
+        ? Promise.reject(Error('Sponsorship requires sponsor-v5.'))
+        : publishRequest((reader, salt) =>
+            protocolPublishSponsored(reader, terms, salt, sponsor, mask, menu),
+          ),
     getSponsorStatus: async (round) => {
       if (!isSponsorRelease()) return null
-      const reader = getReader()
-      const raw = await protocolSponsorStatus(reader, round)
-      if (raw.sponsor === zeroAddress) return null
+      const cached = roundFactories.get(round.toLowerCase())
+      if (cached && !cached.supportsSponsor) return null
+      const reader = getReader(round)
+      const deployment = getDeploymentForFactory(reader.factory)
+      if (deployment && !deployment.supportsSponsor) return null
+      const raw = await optionalSponsorStatus(reader, round)
+      if (!raw) return null
       return {
         ...raw,
         returns: normalizeReturns(raw.returns),
@@ -581,31 +695,21 @@ function createLiveRuntime(): PaymentRuntime {
       }
       const config = await getConfig()
       const { getWalletClient } = await import('wagmi/actions')
-      const { encryptedSponsorFunding, submitSponsorCall } = await import('../wallet/actions.js')
       await watchWallet(session, config)
       const client = (await getWalletClient(config)) as unknown as WalletClient
-      const reader = getReader()
-      const context = {
-        reader,
-        version: status.version,
-        digest: status.termsDigest,
-        check: () =>
-          Promise.resolve({
-            fundingReady: isLiveFundingEnabled(),
-            recoveryAvailable: true as const,
-            reasons: [],
-          }),
-      }
+      const reader = getReader(status.round)
+      const context = contextFor(reader, status)
       const call = await encryptedSponsorFunding(session, context, cap, nonce)
-      return submitSponsorCall(session, client, call, context)
+      const hash = await submitSponsorCall(session, client, call, context)
+      await runPrivate(session, () => confirmed(reader, hash))
+      return hash
     },
     authorizeSponsorReceipt: async (session, round) => {
       const config = await getConfig()
       const { getWalletClient } = await import('wagmi/actions')
-      const { authorizeSponsorReceipt: readSponsorReceipt } = await import('../wallet/actions.js')
       await watchWallet(session, config)
       const client = (await getWalletClient(config)) as unknown as WalletClient
-      const reader = getReader()
+      const reader = getReader(round)
       const rawStatus = await protocolSponsorStatus(reader, round)
       const status: SponsorStatusData = {
         ...rawStatus,
@@ -641,9 +745,8 @@ function createLiveRuntime(): PaymentRuntime {
     recoverSponsor: async (session, status, revision) => {
       const config = await getConfig()
       const { getWalletClient } = await import('wagmi/actions')
-      const { prepareSponsorRecover, submitSponsorRecovery } = await import('../wallet/actions.js')
       await watchWallet(session, config)
-      const reader = getReader()
+      const reader = getReader(status.round)
       const call = await prepareSponsorRecover(session, reader, status, revision)
       const client = (await getWalletClient(config)) as unknown as WalletClient
       return submitSponsorRecovery(session, client, call)
@@ -813,36 +916,107 @@ function createLiveRuntime(): PaymentRuntime {
       })
       return parseCircleMembership(raw)
     },
-    authorizeCirclePreference: () =>
-      Promise.reject(
-        new Error('Live Circle preference reading is paused until a Circle release is deployed.'),
-      ),
-    setCirclePreference: () =>
-      Promise.reject(
-        new Error('Public browser funding and Circle writes are paused on this build.'),
-      ),
-    joinCircle: () =>
-      Promise.reject(
-        new Error('Public browser funding and Circle writes are paused on this build.'),
-      ),
-    pauseCircle: () =>
-      Promise.reject(
-        new Error('Public browser funding and Circle writes are paused on this build.'),
-      ),
-    leaveCircle: () =>
-      Promise.reject(
-        new Error('Public browser funding and Circle writes are paused on this build.'),
-      ),
-    updateCircleFuture: () =>
-      Promise.reject(
-        new Error('Public browser funding and Circle writes are paused on this build.'),
-      ),
-    openCircleCycle: () =>
-      Promise.reject(
-        new Error('Public browser funding and Circle writes are paused on this build.'),
-      ),
-    verifyCoverage: async (round, expected) => {
+    checkCircleSupported: async () => {
       const reader = getReader()
+      return isCircleFactorySupported(reader)
+    },
+    createCircle: async (initial) => {
+      requireFunding()
+      const reader = getReader()
+      await requireCircleSupport(reader)
+      const { client, account } = await wallet()
+      const call = await createCircleCall(reader, initial)
+      const txHash = await submitPublicCall(client, account, call)
+      const receipt = await confirmed(reader, txHash)
+      const events = parseEventLogs({
+        abi: CircleFactoryAbi,
+        eventName: 'CircleCreated',
+        logs: receipt.logs,
+      }).filter((e) => !e.removed && e.address.toLowerCase() === reader.factory.toLowerCase())
+      const created = events[0]?.args.circle
+      if (!created) throw new Error('Unconfirmed Circle creation.')
+      return { circle: created, txHash }
+    },
+    authorizeCirclePreference: async (session, circle) => {
+      if (session.identity.round !== circle.toLowerCase()) {
+        throw new Error('Circle session does not match this Circle address.')
+      }
+      const reader = getReader()
+      await requireCircleSupport(reader)
+      const config = await getConfig()
+      const { getWalletClient } = await import('wagmi/actions')
+      await watchWallet(session, config)
+      const client = (await getWalletClient(config)) as unknown as WalletClient
+      return readCirclePreference(session, reader, client)
+    },
+    setCirclePreference: async (session, circle, limit) => {
+      requireFunding()
+      if (session.identity.round !== circle.toLowerCase()) {
+        throw new Error('Circle session does not match this Circle address.')
+      }
+      const reader = getReader()
+      await requireCircleSupport(reader)
+      const config = await getConfig()
+      const { getWalletClient } = await import('wagmi/actions')
+      await watchWallet(session, config)
+      const client = (await getWalletClient(config)) as unknown as WalletClient
+      const call = await encryptedCirclePreference(session, limit)
+      const txHash = await submitCirclePreference(session, client, call)
+      await runPrivate(session, () => confirmed(reader, txHash))
+      return txHash
+    },
+    joinCircle: async (circle) => {
+      requireFunding()
+      const reader = getReader()
+      await requireCircleSupport(reader)
+      const { client, account } = await wallet()
+      const txHash = await submitPublicCall(client, account, joinCircleCall(circle))
+      await confirmed(reader, txHash)
+      return txHash
+    },
+    pauseCircle: async (circle, paused) => {
+      requireFunding()
+      const reader = getReader()
+      await requireCircleSupport(reader)
+      const { client, account } = await wallet()
+      const txHash = await submitPublicCall(client, account, pauseCircleCall(circle, paused))
+      await confirmed(reader, txHash)
+      return txHash
+    },
+    leaveCircle: async (circle) => {
+      requireFunding()
+      const reader = getReader()
+      await requireCircleSupport(reader)
+      const { client, account } = await wallet()
+      const txHash = await submitPublicCall(client, account, leaveCircleCall(circle))
+      await confirmed(reader, txHash)
+      return txHash
+    },
+    updateCircleFuture: async (circle, next) => {
+      requireFunding()
+      const reader = getReader()
+      await requireCircleSupport(reader)
+      const { client, account } = await wallet()
+      const txHash = await submitPublicCall(client, account, updateCircleFutureCall(circle, next))
+      await confirmed(reader, txHash)
+      return txHash
+    },
+    openCircleCycle: async (circle, cycle) => {
+      requireFunding()
+      const reader = getReader()
+      await requireCircleSupport(reader)
+      const { client, account } = await wallet()
+      const txHash = await submitPublicCall(client, account, openCircleCycleCall(circle, cycle))
+      const receipt = await confirmed(reader, txHash)
+      const events = parseEventLogs({
+        abi: CircleAbi,
+        eventName: 'CycleOpened',
+        logs: receipt.logs,
+      }).filter((e) => !e.removed && e.address.toLowerCase() === circle.toLowerCase())
+      return { cycle, round: events[0]?.args.round, txHash }
+    },
+    verifyCoverage: async (round, expected) => {
+      const reader = getReader(round)
       const result = await protocolVerifyCoverage(reader, round, expected)
       if (!('recipient' in result)) {
         return { status: 'unknown', claimable: false }
@@ -868,120 +1042,142 @@ function createLiveRuntime(): PaymentRuntime {
       }
       const config = await getConfig()
       const { getWalletClient } = await import('wagmi/actions')
-      const { submitPublicCall } = await import('../wallet/actions.js')
-      const call = await protocolClaim(getReader(), round, expected, account)
+      await checkFunding(getReader(round))
+      const call = await protocolClaim(getReader(round), round, expected, account)
       const client = (await getWalletClient(config)) as unknown as WalletClient
-      return submitPublicCall(client, account, call)
+      const hash = await submitPublicCall(client, account, call)
+      await confirmed(getReader(round), hash)
+      return hash
     },
-    feePreview: () => Promise.reject(new Error('Fee estimates require a live configured round.')),
-    approveOperator: () =>
-      Promise.reject(
-        new Error('Live testnet funding is paused until Phase 4 recovery checks pass.'),
-      ),
+    feePreview: async (round) => {
+      requireFunding()
+      const reader = getReader(round)
+      const { account } = await wallet()
+      const status = await readRound(round)
+      const until = Math.min(status.terms.cutoff, Number(status.chainTime) + 300)
+      return feePreview(reader.client, account, operatorCall(round, until))
+    },
+    approveOperator: async (session, status, until) => {
+      requireFunding()
+      await watchWallet(session, await getConfig())
+      const { client } = await wallet()
+      const reader = getReader(status.round)
+      const context = contextFor(reader, status)
+      const sponsor = 'sponsor' in status
+      const call = sponsor ? operator(session, until) : await approval(session, context, until)
+      const hash = await (sponsor ? submitSponsorCall : submit)(session, client, call, context)
+      await runPrivate(session, () => confirmed(reader, hash))
+      return hash
+    },
     revokeOperator: async (session) => {
       const config = await getConfig()
       const { getWalletClient } = await import('wagmi/actions')
-      const { revoke, submit } = await import('../wallet/actions.js')
       const client = (await getWalletClient(config)) as unknown as WalletClient
       const reader = getReader()
       const call = revoke(session)
-      return submit(session, client, call, {
+      const hash = await submit(session, client, call, {
         reader,
         version: 0n,
         digest: '0x0000000000000000000000000000000000000000000000000000000000000000',
         check: () =>
           Promise.resolve({ fundingReady: false, recoveryAvailable: true, reasons: ['paused'] }),
       })
+      await runPrivate(session, () => confirmed(reader, hash))
+      return hash
     },
-    commitLimit: () =>
-      Promise.reject(
-        new Error('Live testnet funding is paused until Phase 4 recovery checks pass.'),
-      ),
+    commitLimit: async (session, status, amount, nonce, reserve) => {
+      requireFunding()
+      await watchWallet(session, await getConfig())
+      const { client } = await wallet()
+      const reader = getReader(status.round)
+      const context = contextFor(reader, status)
+      const call = await encryptedSubmission(session, context, amount, nonce, reserve)
+      const hash = await submit(session, client, call, context)
+      await runPrivate(session, () => confirmed(reader, hash))
+      return hash
+    },
     submitDiscoveryResponse: async (session, status, response, nonce) => {
       if (response.mode === 'purchase' && !isLiveFundingEnabled()) {
-        throw new Error('Live testnet funding is paused until Phase 4 recovery checks pass.')
+        throw new Error('Funding is paused for this deployment.')
       }
       const config = await getConfig()
       const { getWalletClient } = await import('wagmi/actions')
-      const { encryptedResponse, submit } = await import('../wallet/actions.js')
       await watchWallet(session, config)
       const client = (await getWalletClient(config)) as unknown as WalletClient
-      const reader = getReader()
-      const context = {
-        reader,
-        version: status.version,
-        digest: status.termsDigest,
-        check: () =>
-          Promise.resolve({
-            fundingReady: response.mode === 'poll' || isLiveFundingEnabled(),
-            recoveryAvailable: true as const,
-            reasons: [],
-          }),
-      }
+      const reader = getReader(status.round)
+      const context = contextFor(reader, status)
       const call = await encryptedResponse(session, context, response, nonce)
-      return submit(session, client, call, context)
+      const hash = await submit(session, client, call, context)
+      await runPrivate(session, () => confirmed(reader, hash))
+      return hash
     },
     advanceRound: async (round, version) => {
-      const reader = getReader()
+      const reader = getReader(round)
       const status = await reconcile(reader, round)
-      const isClosureRecheck = status.state === 5 && status.stage === 1
-      if (!isClosureRecheck && !isLiveFundingEnabled()) {
-        throw new Error('Live testnet transactions are paused until Phase 4 recovery checks pass.')
+      if (!isSettlement(status) && !isLiveFundingEnabled()) {
+        throw new Error('Funding is paused for this deployment.')
       }
-      const config = await getConfig()
-      const { getWalletClient } = await import('wagmi/actions')
-      const { submitPublicCall } = await import('../wallet/actions.js')
-      const call = await advance(reader, round, version)
-      const client = (await getWalletClient(config)) as unknown as WalletClient
-      const [account] = await client.getAddresses()
-      if (!account) throw new Error('Connect a wallet to continue.')
-      return submitPublicCall(client, account, call)
+      if (status.version !== version) throw Error('Refresh the round before continuing.')
+      const { client, account } = await wallet()
+      if (status.state <= 3) await checkFunding(reader)
+      let call: Call
+      if (status.proof.purpose) {
+        const proof = await resolvePublicProof(reader, client, status.proof.handle)
+        call = await submitProof(
+          reader,
+          round,
+          version,
+          status.proof.purpose,
+          proof.abiEncodedClearValues,
+          proof.decryptionProof,
+        )
+      } else call = await advance(reader, round, version)
+      const hash = await submitPublicCall(client, account, call)
+      await confirmed(reader, hash)
+      return hash
     },
     expireRound: async (reviewed) => {
       const config = await getConfig()
       const { getWalletClient } = await import('wagmi/actions')
-      const { prepareExpire, submitPublicCall } = await import('../wallet/actions.js')
-      const reader = getReader()
+      const reader = getReader(reviewed.round)
       const call = await prepareExpire(reader, reviewed)
       const client = (await getWalletClient(config)) as unknown as WalletClient
       const [account] = await client.getAddresses()
       if (!account) throw new Error('Connect a wallet to mark this round expired.')
-      return submitPublicCall(client, account, call)
+      const hash = await submitPublicCall(client, account, call)
+      await confirmed(getReader(reviewed.round), hash)
+      return hash
     },
     recoverCredit: async (session, reviewed, slot, revision) => {
       const config = await getConfig()
       const { getWalletClient } = await import('wagmi/actions')
-      const { prepareRecover, submitRecovery } = await import('../wallet/actions.js')
       await watchWallet(session, config)
-      const reader = getReader()
+      const reader = getReader(reviewed.round)
       const call = await prepareRecover(session, reader, reviewed, slot, revision)
       const client = (await getWalletClient(config)) as unknown as WalletClient
       return submitRecovery(session, client, call)
     },
     retryRound: async (reviewed) => {
       if (!isLiveFundingEnabled()) {
-        throw new Error('Live testnet funding is paused until Phase 4 recovery checks pass.')
+        throw new Error('Funding is paused for this deployment.')
       }
       const config = await getConfig()
       const { getWalletClient } = await import('wagmi/actions')
-      const { prepareRetry, submitPublicCall } = await import('../wallet/actions.js')
       const client = (await getWalletClient(config)) as unknown as WalletClient
       const [account] = await client.getAddresses()
       if (!account) throw new Error('Connect the organizer wallet to start a fresh round.')
       const bytes = new Uint8Array(32)
       crypto.getRandomValues(bytes)
       const salt: Hash = `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
-      const call = await prepareRetry(getReader(), reviewed, account, salt)
-      const txHash = await submitPublicCall(client, account, call)
-      return { txHash }
+      const call = await prepareRetry(getReader(reviewed.round), reviewed, account, salt)
+      return publishRound(getReader(reviewed.round), client, account, call)
     },
     authorizeReceipt: async (session, round) => {
       const config = await getConfig()
       const { getWalletClient } = await import('wagmi/actions')
-      const { authorizeReceipt: readReceipt } = await import('../wallet/actions.js')
       await watchWallet(session, config)
       const client = (await getWalletClient(config)) as unknown as WalletClient
-      const reader = getReader()
+      const reader = getReader(round)
       const rawStatus = await reconcile(reader, round)
       const status: RoundStatusData = {
         ...rawStatus,
@@ -1058,6 +1254,8 @@ type TestBridge = Omit<
   fundSponsor?: PaymentRuntime['fundSponsor']
   authorizeSponsorReceipt?: PaymentRuntime['authorizeSponsorReceipt']
   recoverSponsor?: PaymentRuntime['recoverSponsor']
+  checkCircleSupported?: PaymentRuntime['checkCircleSupported']
+  createCircle?: PaymentRuntime['createCircle']
   getCircle?: PaymentRuntime['getCircle']
   getCircleHistory?: PaymentRuntime['getCircleHistory']
   lookupCircleCycle?: PaymentRuntime['lookupCircleCycle']
@@ -1138,6 +1336,14 @@ export function resolvePaymentRuntime(): PaymentRuntime {
           ? candidate.recoverSponsor(session, status, revision)
           : Promise.reject(new Error('Sponsor recovery is not configured in this fixture.')),
       ),
+    checkCircleSupported: () =>
+      candidate.checkCircleSupported
+        ? candidate.checkCircleSupported()
+        : Promise.resolve(Boolean(candidate.getCircle)),
+    createCircle: (initial) =>
+      candidate.createCircle
+        ? candidate.createCircle(initial)
+        : Promise.reject(new Error('Circle creation is not configured in this fixture.')),
     getCircle: (circle) =>
       candidate.getCircle
         ? candidate.getCircle(circle)

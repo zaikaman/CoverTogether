@@ -102,12 +102,25 @@ export function Live() {
         </div>
       ) : null}
 
-      <div className="ct-notice ct-notice--warning" role="status">
+      <div
+        className={`ct-notice ${runtime.fundingEnabled ? 'ct-notice--success' : 'ct-notice--warning'}`}
+        role="status"
+      >
         <ShieldIcon />
         <div>
-          <strong>Public browser funding is currently paused.</strong> Recorded core-v1 rounds used
-          local signers on a protected preview. You can connect a wallet to verify network state,
-          prepare a fresh draft reference, or inspect existing on-chain rounds directly.
+          {runtime.fundingEnabled ? (
+            <>
+              <strong>Live browser funding is enabled for chain 97 test assets.</strong> Connect a
+              wallet on BNB Smart Chain testnet to create a fresh payment, review invitations, or
+              verify existing rounds across deployed releases.
+            </>
+          ) : (
+            <>
+              <strong>Public browser funding is currently paused.</strong> You can connect a wallet
+              to verify network state, prepare a fresh draft reference, or inspect existing on-chain
+              rounds directly.
+            </>
+          )}
         </div>
       </div>
 
@@ -254,6 +267,15 @@ export function Live() {
           </a>
           <a className="ct-link-btn" href="/evidence/access">
             Receipt access denial proof
+          </a>
+          <a className="ct-link-btn" href="/evidence">
+            All release evidence
+          </a>
+          <a className="ct-link-btn" href="/circles">
+            Recurring Circles
+          </a>
+          <a className="ct-link-btn" href="/merchant">
+            Merchant portal
           </a>
         </div>
       </section>

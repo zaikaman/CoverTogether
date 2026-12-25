@@ -10,12 +10,14 @@ import {
 import { bscTestnet } from 'viem/chains'
 import { discoveryInputs, responseCall, type Response } from '@covertogether/protocol/discovery'
 import {
+  CircleAbi,
   DiscoveryRoundAbi,
   CoreRoundAbi,
   RoundAbi,
   SponsorRoundAbi,
   IConfidentialTokenAbi,
 } from '@covertogether/protocol/abi'
+import { setCirclePreferenceCall } from '@covertogether/protocol/circle'
 import {
   fundSponsor as protocolFundSponsor,
   recoverSponsor as protocolRecoverSponsor,
@@ -117,15 +119,18 @@ export async function feePreview(client: PublicClient, account: Address, call: C
   ])
   return { gas, gasPrice, fee: gas * gasPrice }
 }
-function operator(session: PrivateSession, until: number): Call {
+export function operator(session: PrivateSession, until: number): Call {
   assertCurrentSession(session)
+  return operatorCall(session.identity.round, until)
+}
+export function operatorCall(round: Address, until: number): Call {
   return {
     chainId: 97,
     to: getAddress(EXPECTED_TOKEN),
     data: encodeFunctionData({
       abi: IConfidentialTokenAbi,
       functionName: 'setOperator',
-      args: [session.identity.round, until],
+      args: [round, until],
     }),
   }
 }
@@ -370,6 +375,8 @@ export async function submitSponsorCall(
         throw Error('Refresh the sponsor terms.')
     }
   } else if (to.toLowerCase() === session.identity.round) {
+    if (!(await runPrivate(session, context.check)).fundingReady)
+      throw Error('Funding unavailable.')
     const status = await runPrivate(session, () =>
       protocolSponsorStatus(context.reader, getAddress(session.identity.round)),
     )
@@ -529,6 +536,93 @@ export async function authorizeReceipt(
         outstanding: values[outstanding],
         accepted: values[accepted],
       }
+    } finally {
+      if (session.cleanup.delete(dispose)) dispose()
+    }
+  })
+}
+
+export async function encryptedCirclePreference(
+  session: PrivateSession,
+  limit: bigint,
+): Promise<Call> {
+  assertCurrentSession(session)
+  const circle = getAddress(session.identity.round)
+  const { encryptedValues, inputProof } = await encryptAmount(session, limit)
+  const [encryptedLimit] = encryptedValues
+  if (!encryptedLimit || encryptedValues.length !== 1) throw Error('Encryption unavailable.')
+  return setCirclePreferenceCall(circle, encryptedLimit, inputProof)
+}
+
+export async function submitCirclePreference(
+  session: PrivateSession,
+  wallet: WalletClient,
+  call: Call,
+) {
+  assertCurrentSession(session)
+  if (call.to.toLowerCase() !== session.identity.round) throw Error('Unexpected destination.')
+  const decoded = decodeFunctionData({ abi: CircleAbi, data: call.data })
+  if (decoded.functionName !== 'setPreference') throw Error('Unexpected Circle action.')
+  await checkWallet(session, wallet)
+  return runPrivate(session, () =>
+    wallet.sendTransaction({
+      account: session.identity.account,
+      chain: bscTestnet,
+      to: call.to,
+      data: call.data,
+    }),
+  )
+}
+
+export async function authorizeCirclePreference(
+  session: PrivateSession,
+  reader: SnapshotReader,
+  wallet: WalletClient,
+): Promise<{ limit: bigint | null; hasPreference: boolean }> {
+  return runPrivate(session, async () => {
+    const circle = getAddress(session.identity.round)
+    const handle = await reader.client.readContract({
+      address: circle,
+      abi: CircleAbi,
+      functionName: 'preference',
+      account: session.identity.account,
+    })
+    if (/^0x0{64}$/.test(handle)) {
+      return { limit: null, hasPreference: false }
+    }
+    const [relayer, { ZamaSDK, MemoryStorage }, { createConfig }, { bscTestnet: chain }] =
+      await Promise.all([
+        loadZamaTransport(session),
+        import('@zama-fhe/sdk'),
+        import('@zama-fhe/sdk/viem'),
+        import('@zama-fhe/sdk/chains'),
+      ])
+    await checkWallet(session, wallet)
+    assertCurrentSession(session)
+    const storage = new MemoryStorage()
+    const sdk = new ZamaSDK(
+      createConfig({
+        publicClient: reader.client,
+        walletClient: wallet,
+        chains: [chain],
+        relayers: { 97: relayer },
+        storage,
+        permitStorage: storage,
+      }),
+    )
+    const dispose = () => {
+      sdk.dispose()
+    }
+    session.cleanup.add(dispose)
+    try {
+      await runPrivate(session, () => sdk.permits.grantPermit([circle]))
+      const values = await runPrivate(session, () =>
+        sdk.decryption.decryptValues([{ contractAddress: circle, encryptedValue: handle }]),
+      )
+      const raw = values[handle]
+      if (raw === undefined) throw Error('Incomplete preference.')
+      const limit = typeof raw === 'bigint' ? raw : BigInt(raw)
+      return { limit, hasPreference: true }
     } finally {
       if (session.cleanup.delete(dispose)) dispose()
     }

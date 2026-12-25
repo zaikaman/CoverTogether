@@ -1,5 +1,6 @@
 import { evidenceIds, getEvidence, type EvidenceRecord } from '@covertogether/protocol/evidence'
 import accessReport from '../../../../evidence/access.json'
+import { EXTENSION_EVIDENCE } from '../lib/extension-evidence.js'
 import { ModeHeader } from '../components/ModeHeader.js'
 import {
   AlertIcon,
@@ -12,29 +13,12 @@ import {
 
 const UNTESTED_CAPABILITIES = [
   {
-    name: 'Safety Net reserve (live testnet)',
-    detail: 'Tested in synthetic playground only. On-chain reserve contract deferred past core-v1.',
-  },
-  {
-    name: 'Timed coverage verifier (live testnet)',
+    name: 'Live two-cycle Circle rehearsal on chain 97',
     detail:
-      'Synthetic merchant-timeout preset works in the playground. Live /verify/:round deferred.',
+      'circle-v6 is deployed on chain 97 (0x9dCA615f9dFb562cCD2C03c6F4dda697Ea4E5cf2) with verified isCircle/isRound/token checks; full funded two-cycle live rehearsal has not been run yet (local FHE + E2E verified).',
   },
   {
-    name: 'Affordability Discovery / Plan choice (live testnet)',
-    detail: 'Synthetic 3-option preset works in the playground. On-chain menu voting deferred.',
-  },
-  {
-    name: 'Sponsor backing, Circles & partner checkout (live)',
-    detail: 'Sponsor policy is simulated in the playground. Live P3 extensions remain untested.',
-  },
-  {
-    name: 'Public browser wallet funding',
-    detail:
-      'Paused (LIVE_FUNDING_ENABLED = false). Recorded runs used local signing on a protected preview.',
-  },
-  {
-    name: 'Testnet HCU & dependency depth telemetry',
+    name: 'Core-v1 HCU & dependency depth telemetry',
     detail: 'Left null in manifest.json until measured directly against relayer/node metrics.',
   },
 ] as const
@@ -90,9 +74,9 @@ export function Evidence({ runId }: { runId?: string | undefined }) {
         <header className="ct-page-head">
           <h1 className="ct-page-title">Payment evidence</h1>
           <p className="ct-lead">
-            Redacted verification records for CoverTogether core-v1. Verified checks, local
-            injections, and untested capabilities are listed separately—nothing is claimed without
-            matching evidence.
+            Redacted verification records for core-v1 and subsequent chain 97 releases. Verified
+            checks, local injections, and untested capabilities are listed separately—nothing is
+            claimed without matching evidence.
           </p>
         </header>
 
@@ -137,6 +121,69 @@ export function Evidence({ runId }: { runId?: string | undefined }) {
             </ul>
           </section>
         ))}
+
+        {/* Additional release & extension evidence */}
+        <section className="ct-panel ct-stack--sm" aria-labelledby="extensions-heading">
+          <div className="ct-pg-panel-head">
+            <h2 id="extensions-heading" className="ct-section-title">
+              Additional releases &amp; extension evidence
+            </h2>
+            <p className="ct-muted">
+              Redacted summaries imported directly from the release JSON artifacts for Safety Net,
+              timed coverage, ranked plan choice, sponsor matching, merchant checkout parity, and
+              browser funding.
+            </p>
+          </div>
+          <ul className="ct-evidence-rows">
+            {EXTENSION_EVIDENCE.map((entry) => (
+              <li className="ct-evidence-row" key={entry.id}>
+                <div className="ct-stack--xs">
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: '0.5rem',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <span className="ct-evidence-row-title">{entry.title}</span>
+                    <VerdictBadge status={entry.status} />
+                  </div>
+                  <p className="ct-muted" style={{ margin: 0 }}>
+                    {entry.release} ·{' '}
+                    {entry.environment === 'chain-97' ? 'Chain 97 testnet' : 'Local harness only'}
+                    {entry.factory ? (
+                      <>
+                        {' '}
+                        · Factory{' '}
+                        <span className="ct-mono">
+                          {entry.factory.slice(0, 6)}…{entry.factory.slice(-4)}
+                        </span>
+                      </>
+                    ) : null}
+                  </p>
+                  <p className="ct-muted" style={{ margin: 0 }}>
+                    {entry.summary}
+                  </p>
+                  <div className="ct-btn-row" style={{ marginTop: '0.25rem' }}>
+                    {entry.runs.slice(0, 4).map((run) =>
+                      run.href ? (
+                        <a className="ct-link-btn" key={`${entry.id}-${run.label}`} href={run.href}>
+                          {run.label}
+                          {run.txCount !== null ? ` (${String(run.txCount)} tx)` : ''}
+                        </a>
+                      ) : (
+                        <span className="ct-muted" key={`${entry.id}-${run.label}`}>
+                          {run.label}: {run.outcome}
+                        </span>
+                      ),
+                    )}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         {/* Honest Untested / Deferred list */}
         <section className="ct-panel ct-stack--sm" aria-labelledby="untested-heading">

@@ -10,6 +10,7 @@ import {
   classifyDiscoveryResult,
   formatTokenAmount,
   isConflictError,
+  isSettlement,
   isUserRejection,
   tryChecksum,
   usePaymentRuntime,
@@ -270,10 +271,11 @@ export function Status({ roundParam }: { roundParam: string }) {
   const handleAdvance = async () => {
     if (!status || wrongNetwork) return
     const isClosureRecheck = status.state === 5 && status.stage === 1
-    if (!isClosureRecheck && !runtime.fundingEnabled) return
+    if (!isSettlement(status) && !runtime.fundingEnabled) return
     setActionNotice(null)
     setBusyAction('advance')
     try {
+      if (!wallet.connected && !runtime.isFixture) await runtime.connectWallet()
       const hash = await runtime.advanceRound(status.round, status.version)
       setTxHash(hash)
       setActionNotice({
@@ -678,10 +680,18 @@ export function Status({ roundParam }: { roundParam: string }) {
           </div>
         ) : null}
 
-        {status.canAdvance && !payoutUnconfirmed ? (
+        {(status.canAdvance && !payoutUnconfirmed) ||
+        (status.proof.purpose > 0 &&
+          !canExpire &&
+          (runtime.fundingEnabled || isSettlement(status)) &&
+          status.state !== 6) ? (
           <div className="ct-recovery-box">
             <p className="ct-recovery-title">
-              {isClosureRecheck ? 'Recheck return closure' : 'Ready to advance'}
+              {status.proof.purpose
+                ? 'Public proof pending'
+                : isClosureRecheck
+                  ? 'Recheck return closure'
+                  : 'Ready to advance'}
             </p>
             <p className="ct-recovery-copy">
               {isClosureRecheck
@@ -706,7 +716,9 @@ export function Status({ roundParam }: { roundParam: string }) {
                   ref={advanceBtnRef}
                   type="button"
                   className="ct-btn ct-btn--primary"
-                  disabled={busyAction !== null || (!isClosureRecheck && !runtime.fundingEnabled)}
+                  disabled={
+                    busyAction !== null || (!isSettlement(status) && !runtime.fundingEnabled)
+                  }
                   onClick={() => {
                     void handleAdvance()
                   }}
@@ -715,7 +727,9 @@ export function Status({ roundParam }: { roundParam: string }) {
                     ? 'Submitting...'
                     : isClosureRecheck
                       ? 'Recheck return closure'
-                      : 'Advance round'}
+                      : status.proof.purpose
+                        ? 'Submit public proof'
+                        : 'Advance round'}
                 </button>
               )}
             </div>
@@ -730,9 +744,7 @@ export function Status({ roundParam }: { roundParam: string }) {
               fresh consent and funding. Returns from this round remain independent.
             </p>
             {!runtime.fundingEnabled ? (
-              <p className="ct-hint">
-                Live testnet funding is paused until Phase 4 recovery checks pass.
-              </p>
+              <p className="ct-hint">Funding is paused for this deployment.</p>
             ) : null}
             <div className="ct-btn-row">
               {wrongNetwork ? (

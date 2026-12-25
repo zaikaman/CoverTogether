@@ -138,7 +138,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
     try {
       const data = await runtime.reconcileStatus(checksummedRound)
       const sponsorData = runtime.getSponsorStatus
-        ? await runtime.getSponsorStatus(checksummedRound).catch(() => null)
+        ? await runtime.getSponsorStatus(checksummedRound)
         : null
       setStatus(data)
       setSponsorInfo(sponsorData)
@@ -162,7 +162,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
       .reconcileStatus(checksummedRound)
       .then(async (data) => {
         const sponsorData = runtime.getSponsorStatus
-          ? await runtime.getSponsorStatus(checksummedRound).catch(() => null)
+          ? await runtime.getSponsorStatus(checksummedRound)
           : null
         if (!active) return
         setStatus(data)
@@ -607,7 +607,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
     setBusy(true)
     try {
       await runtime.revokeOperator(session)
-      setStep('review')
+      if (step !== 'submitted') setStep('review')
       setAnnouncement('Token operator access revoked.')
       setNotice({ tone: 'success', text: 'Token operator access for this round was revoked.' })
     } catch (err) {
@@ -719,7 +719,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
             <p style={{ margin: 0 }}>{loadError ?? 'Unable to verify this payment request.'}</p>
             {!runtime.fundingEnabled ? (
               <p className="ct-hint" style={{ marginTop: '0.5rem' }}>
-                Live testnet funding is paused until Phase 4 recovery checks pass.
+                Funding is paused for this deployment.
               </p>
             ) : null}
           </div>
@@ -779,9 +779,8 @@ export function Invite({ roundParam }: { roundParam: string }) {
         <div className="ct-notice ct-notice--warning" role="status">
           <AlertIcon />
           <div>
-            <strong>Live testnet funding is paused until Phase 4 recovery checks pass.</strong> You
-            can inspect the terms and preview your limit below; approvals and deposits remain
-            disabled.
+            <strong>Funding is paused for this deployment.</strong> You can inspect the terms and
+            preview your limit below; approvals and deposits remain disabled.
           </div>
         </div>
       ) : null}
@@ -1486,6 +1485,18 @@ export function Invite({ roundParam }: { roundParam: string }) {
 
               {step === 'submitted' ? (
                 <div className="ct-stack--sm">
+                  {!isPollRound && (
+                    <button
+                      type="button"
+                      className="ct-btn ct-btn--secondary"
+                      disabled={busy}
+                      onClick={() => {
+                        void handleRevoke()
+                      }}
+                    >
+                      Revoke token access
+                    </button>
+                  )}
                   <div className="ct-notice ct-notice--success" role="status">
                     <CheckIcon />
                     <div>

@@ -546,13 +546,20 @@ test('receipt masks private values, handles denial, and wipes cleanly on account
   await assertEmptyBrowserStorage(page)
 })
 
-test('live funding remains disabled by default without a test fixture', async ({ page }) => {
+test('default browser funding offers publication but fails closed on unavailable RPC', async ({
+  page,
+}) => {
+  await page.route('https://data-seed-prebsc-1-s1.bnbchain.org:8545/**', (route) => route.abort())
   await page.goto('/create')
-  await expect(page.getByText(/paused until Phase 4/i)).toBeVisible()
+  await page.locator('#create-recipient').fill(RECIPIENT)
+  await page.locator('#create-amount').fill('1')
+  for (const [index, owner] of OWNERS.entries())
+    await page.locator('#create-owner-' + String(index + 1)).fill(owner)
+  await page.getByRole('button', { name: /Preview frozen terms/i }).click()
+  await expect(page.getByRole('button', { name: 'Publish request' })).toBeEnabled()
   await assertNoOverflow(page)
-
   await page.goto(`/r/${ROUND}`)
-  await expect(page.getByRole('heading', { level: 1, name: /Payment invitation/i })).toBeVisible()
-  await expect(page.getByText(/paused until Phase 4/i)).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Allow token access' })).toHaveCount(0)
   await assertNoOverflow(page)
 })
