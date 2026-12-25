@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { AddressDetails } from './AddressDetails.js'
 import { Deadline } from './Deadline.js'
 import { AlertIcon, CheckIcon, ClockIcon, LockIcon } from './Icons.js'
@@ -24,6 +25,7 @@ export function InvoiceSheet({
   explorerBaseUrl,
   variant = 'full',
   paid = false,
+  children,
 }: {
   kicker: string
   amount: string
@@ -44,6 +46,7 @@ export function InvoiceSheet({
   explorerBaseUrl?: string
   variant?: 'hero' | 'full'
   paid?: boolean
+  children?: ReactNode
 }) {
   const StatusIcon =
     statusTone === 'positive'
@@ -200,6 +203,7 @@ export function InvoiceSheet({
           ) : null}
         </dl>
       ) : null}
+      {children}
     </section>
   )
 }

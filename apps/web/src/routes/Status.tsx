@@ -4,6 +4,7 @@ import { InvoiceSheet, type InvoiceStatusTone } from '../components/InvoiceSheet
 import { DiscoveryModeBanner, PlanChoiceResult } from '../components/PlanChoice.js'
 import { NeutralGroupMotif } from '../components/GroupArt.js'
 import { Deadline } from '../components/Deadline.js'
+import { LifecycleStepper } from '../components/Stepper.js'
 import { AlertIcon, CheckIcon, ExternalLinkIcon, RefreshIcon } from '../components/Icons.js'
 import {
   TOKEN_SYMBOL,
@@ -586,6 +587,8 @@ export function Status({ roundParam }: { roundParam: string }) {
         </div>
 
         <div className="ct-status-split">
+          <LifecycleStepper phase={status.phase} isPoll={isPollRound} isTimed={isTimed} />
+
           <div className="ct-status-pair">
             <div
               className={`ct-status-cell${status.phase === 'paid' ? ' ct-status-cell--positive' : status.phase === 'unknown' ? ' ct-status-cell--attention' : ''}`}

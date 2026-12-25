@@ -246,6 +246,34 @@ export function Replay({ runId }: { runId?: string | undefined }) {
         </div>
       </div>
 
+      {/* Fold-style numeric summary strip */}
+      <div className="ct-metric-strip" aria-label="Recorded round metrics">
+        <div className="ct-metric-tile">
+          <span className="ct-metric-tile-label">Transactions</span>
+          <strong className="ct-metric-tile-val ct-num">{record.transactions.length}</strong>
+        </div>
+        <div className="ct-metric-tile">
+          <span className="ct-metric-tile-label">Total gas</span>
+          <strong className="ct-metric-tile-val ct-num">
+            {formatNumber(record.measurements.gas)}
+          </strong>
+        </div>
+        <div className="ct-metric-tile">
+          <span className="ct-metric-tile-label">Elapsed time</span>
+          <strong className="ct-metric-tile-val ct-num">
+            {record.measurements.elapsedChainSeconds !== null
+              ? `${record.measurements.elapsedChainSeconds} s`
+              : '—'}
+          </strong>
+        </div>
+        <div className="ct-metric-tile">
+          <span className="ct-metric-tile-label">Release</span>
+          <strong className="ct-metric-tile-val ct-mono" style={{ fontSize: '1.1rem' }}>
+            {record.release}
+          </strong>
+        </div>
+      </div>
+
       {/* Measurements & Identity */}
       <div className="ct-split">
         <section className="ct-panel ct-stack--sm" aria-labelledby="replay-facts-heading">

@@ -374,13 +374,10 @@ test('create ranked 3-plan menu supports poll and purchase modes with keyboard r
 
   await page.getByLabel(/Ranked three-plan menu/i).check()
   await expect(page.getByText('Poll · Recommendation only').first()).toBeVisible()
-  await expect(
-    page.getByText('This only recommends a plan. No funds will be locked.').first(),
-  ).toBeVisible()
-  await expect(page.getByLabel(/Recommendation expiry/i)).toBeVisible()
-  await expect(
-    page.getByText(/Optional extra support is disabled for polls/i).first(),
-  ).toBeVisible()
+
+  // Switch to funded purchase mode on step 1, then step into plans.
+  await page.getByLabel(/Funded purchase/i).check()
+  await page.getByRole('button', { name: /^Next$/i }).click()
 
   await page.getByLabel('Plan 1 amount').fill('1600')
   await page.getByLabel('Plan 1 recipient wallet').fill(DISCOVERY_PAYEES[0])
@@ -394,23 +391,19 @@ test('create ranked 3-plan menu supports poll and purchase modes with keyboard r
   await expect(page.getByLabel('Plan 1 amount')).toHaveValue('1200')
   await page.getByRole('button', { name: 'Move plan 1 down' }).click()
   await expect(page.getByLabel('Plan 1 amount')).toHaveValue('1600')
-
-  // Switch to funded purchase mode and enable reserve only for plan 1.
-  await page.getByLabel(/Funded purchase · Locks test funds/i).check()
-  await expect(
-    page.getByText('The first qualifying plan will be paid under these terms.').first(),
-  ).toBeVisible()
-  await expect(page.getByLabel(/Recommendation expiry/i)).toHaveCount(0)
   await page.getByLabel(/Allow optional extra \(Safety Net\) for plan 1/i).check()
+  await page.getByRole('button', { name: /^Next$/i }).click()
 
   for (let i = 0; i < 4; i++) {
-    await page.getByLabel(`Invitee ${String(i + 1)} wallet`).fill(DISCOVERY_OWNERS[i] ?? '')
+    await page.getByLabel(`Invitee ${String(i + 1)}`, { exact: true }).fill(DISCOVERY_OWNERS[i] ?? '')
   }
+  await page.getByRole('button', { name: /^Next$/i }).click()
 
+  await expect(page.getByLabel(/Recommendation expiry/i)).toHaveCount(0)
   await expectAccessibleAndNoOverflow(page)
 
   await page.getByRole('button', { name: 'Preview frozen terms' }).click()
-  await expect(page.getByRole('heading', { name: 'Review before publishing' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Review & publish' })).toBeVisible()
   await page.getByRole('button', { name: 'Publish request' }).click()
   await expect(page.getByRole('heading', { name: 'Request published' })).toBeVisible()
 

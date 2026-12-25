@@ -3,6 +3,7 @@ import { CommitmentSummary } from '../components/CommitmentSummary.js'
 import { Deadline } from '../components/Deadline.js'
 import { InvoiceSheet, type InvoiceStatusTone } from '../components/InvoiceSheet.js'
 import { MoneyField, validateMoneyInput } from '../components/MoneyField.js'
+import { JourneyBar } from '../components/Stepper.js'
 import {
   DiscoveryModeBanner,
   PlanChoicePreview,
@@ -1056,6 +1057,26 @@ export function Invite({ roundParam }: { roundParam: string }) {
             </div>
           ) : (
             <>
+              <JourneyBar
+                steps={
+                  isPollRound
+                    ? ['Review plans', 'Vote privately', 'Result']
+                    : ['Set limit', 'Allow access', 'Confirm', 'Receipt']
+                }
+                currentIndex={
+                  isPollRound
+                    ? step === 'submitted'
+                      ? 2
+                      : 1
+                    : step === 'submitted'
+                      ? 3
+                      : step === 'approved'
+                        ? 2
+                        : step === 'review'
+                          ? 1
+                          : 0
+                }
+              />
               <div>
                 <h2 className="ct-section-title" id="commit-heading">
                   {isPollRound
@@ -1410,6 +1431,13 @@ export function Invite({ roundParam }: { roundParam: string }) {
 
                   {step === 'review' ? (
                     <div className="ct-stack--xs">
+                      <div className="ct-preflight-cue" role="note">
+                        <LockIcon size={15} />
+                        <span>
+                          <strong>Before your wallet opens:</strong> You are signing a 5-minute
+                          operator approval for the escrow contract. No funds move in this step.
+                        </span>
+                      </div>
                       <p className="ct-muted">
                         Step 1 of 2: Allow the escrow contract to pull your confidential deposit. An
                         operator approval is time-limited to 5 minutes and is not capped to your
@@ -1447,6 +1475,13 @@ export function Invite({ roundParam }: { roundParam: string }) {
                     </div>
                   ) : (
                     <div className="ct-stack--xs">
+                      <div className="ct-preflight-cue ct-preflight-cue--safe" role="note">
+                        <ShieldIcon size={15} />
+                        <span>
+                          <strong>Before your wallet opens:</strong> Your limit is encrypted locally
+                          before submission. Only your maximum locked amount moves into escrow.
+                        </span>
+                      </div>
                       <p className="ct-muted">
                         Step 2 of 2: Encrypt your limit and lock it in escrow. You can revoke
                         operator access after submitting or right now.

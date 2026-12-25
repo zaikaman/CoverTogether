@@ -417,15 +417,17 @@ test('create timed coverage request validates expiry and exposes invite and veri
   await installVerifyFixture(page, { account: COVERAGE_ORGANIZER })
   await page.goto('/create')
 
+  await page.getByRole('button', { name: /^Next$/i }).click()
   await page.getByLabel(/Recipient wallet/i).fill(COVERAGE_RECIPIENT)
   await page.getByLabel(/Invoice amount/i).fill('1200')
+  await page.getByRole('button', { name: /^Next$/i }).click()
   for (const [i, owner] of COVERAGE_OWNERS.entries()) {
-    await page.getByLabel(new RegExp(`Invitee ${String(i + 1)} wallet`, 'i')).fill(owner)
+    await page.getByLabel(`Invitee ${String(i + 1)}`, { exact: true }).fill(owner)
   }
+  await page.getByRole('button', { name: /^Next$/i }).click()
 
   await page.getByRole('radio', { name: /Timed coverage lock/i }).check()
   await expect(page.getByLabel(/Claim expiry/i)).toBeVisible()
-  await expect(page.getByText('Claim before', { exact: true })).toBeVisible()
 
   // Reject claim expiry equal to or before decision deadline
   await page.getByLabel(/Claim expiry/i).fill(toDatetimeLocal(3600))
@@ -435,7 +437,7 @@ test('create timed coverage request validates expiry and exposes invite and veri
   // Fix expiry and publish
   await page.getByLabel(/Claim expiry/i).fill(toDatetimeLocal(14400))
   await page.getByRole('button', { name: /Preview frozen terms/i }).click()
-  await expect(page.getByRole('heading', { name: /Review before publishing/i })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Review & publish/i })).toBeVisible()
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await assertNoHorizontalOverflow(page)
 

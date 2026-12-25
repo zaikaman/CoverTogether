@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { evidenceIds, getEvidence, type EvidenceRecord } from '@covertogether/protocol/evidence'
 import accessReport from '../../../../evidence/access.json'
 import { EXTENSION_EVIDENCE } from '../lib/extension-evidence.js'
@@ -66,7 +67,24 @@ function VerdictBadge({ status }: { status: EvidenceRecord['status'] }) {
 }
 
 export function Evidence({ runId }: { runId?: string | undefined }) {
+  const [filter, setFilter] = useState<'all' | 'verified' | 'local' | 'untested'>('all')
+
   if (!runId) {
+    const coreRecords = evidenceIds.map((id) => getEvidence(id))
+    const verifiedChainCount =
+      coreRecords.filter((r) => r.status === 'verified' && r.environment !== 'local-injection')
+        .length +
+      EXTENSION_EVIDENCE.filter((e) => e.environment === 'chain-97' && e.status === 'verified')
+        .length
+    const localCount =
+      coreRecords.filter((r) => r.environment === 'local-injection').length +
+      EXTENSION_EVIDENCE.filter((e) => e.environment !== 'chain-97').length
+    const untestedCount = UNTESTED_CAPABILITIES.length
+
+    const showCore = filter === 'all' || filter === 'verified' || filter === 'local'
+    const showExtensions = filter === 'all' || filter === 'verified' || filter === 'local'
+    const showUntested = filter === 'all' || filter === 'untested'
+
     return (
       <div className="ct-stack">
         <ModeHeader mode="replay" identifier="core-v1" identifierLabel="Release" />
@@ -80,143 +98,210 @@ export function Evidence({ runId }: { runId?: string | undefined }) {
           </p>
         </header>
 
-        {EVIDENCE_GROUPS.map((group) => (
-          <section key={group.heading} className="ct-panel ct-stack--sm">
-            <h2 className="ct-section-title">{group.heading}</h2>
-            <ul className="ct-evidence-rows">
-              {group.ids
+        {/* Fold-style crisp metric summary strip */}
+        <div className="ct-metric-strip" aria-label="Evidence summary">
+          <div className="ct-metric-tile">
+            <span className="ct-metric-tile-label">Verified on chain 97</span>
+            <strong className="ct-metric-tile-val ct-num">{verifiedChainCount}</strong>
+          </div>
+          <div className="ct-metric-tile">
+            <span className="ct-metric-tile-label">Local fault checks</span>
+            <strong className="ct-metric-tile-val ct-num">{localCount}</strong>
+          </div>
+          <div className="ct-metric-tile">
+            <span className="ct-metric-tile-label">Untested / deferred</span>
+            <strong className="ct-metric-tile-val ct-num">{untestedCount}</strong>
+          </div>
+          <div className="ct-metric-tile">
+            <span className="ct-metric-tile-label">Core records</span>
+            <strong className="ct-metric-tile-val ct-num">{coreRecords.length}</strong>
+          </div>
+        </div>
+
+        {/* Verdict filter pills */}
+        <div className="ct-filter-bar" role="group" aria-label="Filter evidence by category">
+          {(
+            [
+              { id: 'all', label: 'All checks' },
+              { id: 'verified', label: 'Chain 97 verified' },
+              { id: 'local', label: 'Local harness' },
+              { id: 'untested', label: 'Untested' },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`ct-filter-pill${filter === item.id ? ' ct-filter-pill--active' : ''}`}
+              aria-pressed={filter === item.id}
+              onClick={() => {
+                setFilter(item.id)
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {showCore
+          ? EVIDENCE_GROUPS.map((group) => {
+              const filteredIds = group.ids
                 .filter((id) => evidenceIds.includes(id))
-                .map((id) => {
+                .filter((id) => {
                   const rec = getEvidence(id)
-                  return (
-                    <li className="ct-evidence-row" key={id}>
-                      <div className="ct-stack--xs">
-                        <div
-                          style={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            gap: '0.5rem',
-                            alignItems: 'center',
-                          }}
-                        >
-                          <span className="ct-evidence-row-title ct-mono">{rec.runId}</span>
-                          <VerdictBadge status={rec.status} />
-                        </div>
-                        <p className="ct-muted">
-                          {rec.environment} · Expected: {rec.expected} · Observed:{' '}
-                          {rec.observed ?? 'None'}
-                        </p>
-                      </div>
-                      <div className="ct-btn-row">
-                        <a className="ct-link-btn" href={`/evidence/${rec.runId}`}>
-                          Evidence details
-                        </a>
-                        <a className="ct-link-btn" href={`/replay/${rec.runId}`}>
-                          Open replay
-                        </a>
-                      </div>
-                    </li>
-                  )
-                })}
-            </ul>
-          </section>
-        ))}
+                  if (filter === 'verified') return rec.environment !== 'local-injection'
+                  if (filter === 'local') return rec.environment === 'local-injection'
+                  return true
+                })
+              if (filteredIds.length === 0) return null
+              return (
+                <section key={group.heading} className="ct-panel ct-stack--sm">
+                  <h2 className="ct-section-title">{group.heading}</h2>
+                  <ul className="ct-evidence-rows">
+                    {filteredIds.map((id) => {
+                      const rec = getEvidence(id)
+                      return (
+                        <li className="ct-evidence-row" key={id}>
+                          <div className="ct-stack--xs">
+                            <div
+                              style={{
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                gap: '0.5rem',
+                                alignItems: 'center',
+                              }}
+                            >
+                              <span className="ct-evidence-row-title ct-mono">{rec.runId}</span>
+                              <VerdictBadge status={rec.status} />
+                            </div>
+                            <p className="ct-muted">
+                              {rec.environment} · Expected: {rec.expected} · Observed:{' '}
+                              {rec.observed ?? 'None'}
+                            </p>
+                          </div>
+                          <div className="ct-btn-row">
+                            <a className="ct-link-btn" href={`/evidence/${rec.runId}`}>
+                              Evidence details
+                            </a>
+                            <a className="ct-link-btn" href={`/replay/${rec.runId}`}>
+                              Open replay
+                            </a>
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </section>
+              )
+            })
+          : null}
 
         {/* Additional release & extension evidence */}
-        <section className="ct-panel ct-stack--sm" aria-labelledby="extensions-heading">
-          <div className="ct-pg-panel-head">
-            <h2 id="extensions-heading" className="ct-section-title">
-              Additional releases &amp; extension evidence
-            </h2>
-            <p className="ct-muted">
-              Redacted summaries imported directly from the release JSON artifacts for Safety Net,
-              timed coverage, ranked plan choice, sponsor matching, merchant checkout parity, and
-              browser funding.
-            </p>
-          </div>
-          <ul className="ct-evidence-rows">
-            {EXTENSION_EVIDENCE.map((entry) => (
-              <li className="ct-evidence-row" key={entry.id}>
-                <div className="ct-stack--xs">
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: '0.5rem',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <span className="ct-evidence-row-title">{entry.title}</span>
-                    <VerdictBadge status={entry.status} />
+        {showExtensions ? (
+          <section className="ct-panel ct-stack--sm" aria-labelledby="extensions-heading">
+            <div className="ct-pg-panel-head">
+              <h2 id="extensions-heading" className="ct-section-title">
+                Additional releases &amp; extension evidence
+              </h2>
+              <p className="ct-muted">
+                Redacted summaries imported directly from the release JSON artifacts for Safety Net,
+                timed coverage, ranked plan choice, sponsor matching, merchant checkout parity, and
+                browser funding.
+              </p>
+            </div>
+            <ul className="ct-evidence-rows">
+              {EXTENSION_EVIDENCE.filter((entry) => {
+                if (filter === 'verified') return entry.environment === 'chain-97'
+                if (filter === 'local') return entry.environment !== 'chain-97'
+                return true
+              }).map((entry) => (
+                <li className="ct-evidence-row" key={entry.id}>
+                  <div className="ct-stack--xs">
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '0.5rem',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <span className="ct-evidence-row-title">{entry.title}</span>
+                      <VerdictBadge status={entry.status} />
+                    </div>
+                    <p className="ct-muted" style={{ margin: 0 }}>
+                      {entry.release} ·{' '}
+                      {entry.environment === 'chain-97' ? 'Chain 97 testnet' : 'Local harness only'}
+                      {entry.factory ? (
+                        <>
+                          {' '}
+                          · Factory{' '}
+                          <span className="ct-mono">
+                            {entry.factory.slice(0, 6)}…{entry.factory.slice(-4)}
+                          </span>
+                        </>
+                      ) : null}
+                    </p>
+                    <p className="ct-muted" style={{ margin: 0 }}>
+                      {entry.summary}
+                    </p>
+                    <div className="ct-btn-row" style={{ marginTop: '0.25rem' }}>
+                      {entry.runs.slice(0, 4).map((run) =>
+                        run.href ? (
+                          <a
+                            className="ct-link-btn"
+                            key={`${entry.id}-${run.label}`}
+                            href={run.href}
+                          >
+                            {run.label}
+                            {run.txCount !== null ? ` (${String(run.txCount)} tx)` : ''}
+                          </a>
+                        ) : (
+                          <span className="ct-muted" key={`${entry.id}-${run.label}`}>
+                            {run.label}: {run.outcome}
+                          </span>
+                        ),
+                      )}
+                    </div>
                   </div>
-                  <p className="ct-muted" style={{ margin: 0 }}>
-                    {entry.release} ·{' '}
-                    {entry.environment === 'chain-97' ? 'Chain 97 testnet' : 'Local harness only'}
-                    {entry.factory ? (
-                      <>
-                        {' '}
-                        · Factory{' '}
-                        <span className="ct-mono">
-                          {entry.factory.slice(0, 6)}…{entry.factory.slice(-4)}
-                        </span>
-                      </>
-                    ) : null}
-                  </p>
-                  <p className="ct-muted" style={{ margin: 0 }}>
-                    {entry.summary}
-                  </p>
-                  <div className="ct-btn-row" style={{ marginTop: '0.25rem' }}>
-                    {entry.runs.slice(0, 4).map((run) =>
-                      run.href ? (
-                        <a className="ct-link-btn" key={`${entry.id}-${run.label}`} href={run.href}>
-                          {run.label}
-                          {run.txCount !== null ? ` (${String(run.txCount)} tx)` : ''}
-                        </a>
-                      ) : (
-                        <span className="ct-muted" key={`${entry.id}-${run.label}`}>
-                          {run.label}: {run.outcome}
-                        </span>
-                      ),
-                    )}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         {/* Honest Untested / Deferred list */}
-        <section className="ct-panel ct-stack--sm" aria-labelledby="untested-heading">
-          <div className="ct-pg-panel-head">
-            <h2 id="untested-heading" className="ct-section-title">
-              Untested &amp; deferred checks
-            </h2>
-            <p className="ct-muted">
-              Synthetic examples in the playground remain clearly labeled and do not represent live
-              verified contracts.
-            </p>
-          </div>
-          <ul className="ct-evidence-rows">
-            {UNTESTED_CAPABILITIES.map((item) => (
-              <li className="ct-evidence-row" key={item.name}>
-                <div className="ct-stack--xs">
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: '0.5rem',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <span className="ct-evidence-row-title">{item.name}</span>
-                    <VerdictBadge status="untested" />
+        {showUntested ? (
+          <section className="ct-panel ct-stack--sm" aria-labelledby="untested-heading">
+            <div className="ct-pg-panel-head">
+              <h2 id="untested-heading" className="ct-section-title">
+                Untested &amp; deferred checks
+              </h2>
+              <p className="ct-muted">
+                Synthetic examples in the playground remain clearly labeled and do not represent
+                live verified contracts.
+              </p>
+            </div>
+            <ul className="ct-evidence-rows">
+              {UNTESTED_CAPABILITIES.map((item) => (
+                <li className="ct-evidence-row" key={item.name}>
+                  <div className="ct-stack--xs">
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '0.5rem',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <span className="ct-evidence-row-title">{item.name}</span>
+                      <VerdictBadge status="untested" />
+                    </div>
+                    <p className="ct-muted">{item.detail}</p>
                   </div>
-                  <p className="ct-muted">{item.detail}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <div className="ct-btn-row">
           <a className="ct-btn ct-btn--primary" href="/playground">

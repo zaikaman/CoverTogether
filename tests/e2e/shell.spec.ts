@@ -19,3 +19,43 @@ test('a direct receipt link stays private on reload', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Private receipt' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'CoverTogether' })).toHaveAttribute('href', '/')
 })
+
+test('client-side navigation switches routes without full-page reloads', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => {
+    ;(window as { __ctSpaAlive?: boolean }).__ctSpaAlive = true
+  })
+
+  await page.getByRole('link', { name: 'Try an example' }).click()
+  await expect(page).toHaveURL(/\/playground$/)
+  await expect(page.getByRole('heading', { name: 'Example invoice' })).toBeVisible()
+  expect(await page.evaluate(() => (window as { __ctSpaAlive?: boolean }).__ctSpaAlive)).toBe(true)
+
+  const openMenuIfCollapsed = async () => {
+    const menuBtn = page.getByRole('button', { name: 'Open workspace menu' })
+    if (await menuBtn.isVisible()) {
+      await menuBtn.click()
+    }
+  }
+
+  await openMenuIfCollapsed()
+  await page.getByRole('link', { name: 'Circles' }).click()
+  await expect(page).toHaveURL(/\/circles$/)
+  await expect(page.getByRole('complementary', { name: 'Mobile workspace menu' })).toHaveCount(0)
+  expect(await page.evaluate(() => (window as { __ctSpaAlive?: boolean }).__ctSpaAlive)).toBe(true)
+
+  await openMenuIfCollapsed()
+  await page.getByRole('link', { name: 'Home', exact: true }).click()
+  await expect(page).toHaveURL(/\/app$/)
+  await expect(page.getByText('Your bills are ready.')).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Mobile workspace menu' })).toHaveCount(0)
+  expect(await page.evaluate(() => (window as { __ctSpaAlive?: boolean }).__ctSpaAlive)).toBe(true)
+
+  await page.goBack()
+  await expect(page).toHaveURL(/\/circles$/)
+  expect(await page.evaluate(() => (window as { __ctSpaAlive?: boolean }).__ctSpaAlive)).toBe(true)
+
+  await page.goForward()
+  await expect(page).toHaveURL(/\/app$/)
+  expect(await page.evaluate(() => (window as { __ctSpaAlive?: boolean }).__ctSpaAlive)).toBe(true)
+})

@@ -667,6 +667,39 @@ export function Verify({ roundParam }: { roundParam: string }) {
                   explorerBaseUrl={runtime.explorerBaseUrl}
                 />
 
+                {/* Fold-inspired verification checklist */}
+                <section className="ct-panel ct-stack--xs" aria-label="Verification checks">
+                  <h2 className="ct-subsection-title" style={{ margin: 0 }}>
+                    Live verification checklist
+                  </h2>
+                  <ul className="ct-check-list">
+                    <li>
+                      <CheckIcon size={16} />
+                      <span>BNB Smart Chain testnet (chain 97) matched</span>
+                    </li>
+                    <li>
+                      <CheckIcon size={16} />
+                      <span>Issuing factory &amp; request digest verified</span>
+                    </li>
+                    <li>
+                      <CheckIcon size={16} />
+                      <span>Recipient and exact token amount matched</span>
+                    </li>
+                    <li>
+                      {clockExpired || ui.effectiveStatus === 'expired' ? (
+                        <ClockIcon size={16} />
+                      ) : (
+                        <CheckIcon size={16} />
+                      )}
+                      <span>
+                        {clockExpired || ui.effectiveStatus === 'expired'
+                          ? 'Claim deadline passed — proof no longer claimable'
+                          : `Fresh canonical block verified · State v${ui.result.version.toString()}`}
+                      </span>
+                    </li>
+                  </ul>
+                </section>
+
                 <section
                   className={`ct-verify-outcome ct-verify-outcome--${desc.tone}`}
                   aria-live="polite"

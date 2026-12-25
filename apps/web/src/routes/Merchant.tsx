@@ -448,6 +448,8 @@ export function Merchant({ initialRound }: { initialRound?: string | undefined }
   const [exportError, setExportError] = useState<string | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [qrOpen, setQrOpen] = useState(false)
+  const [showSampleInvoices, setShowSampleInvoices] = useState(false)
+  const [merchantStep, setMerchantStep] = useState<0 | 1 | 2>(0)
 
   const pinnedRef = useRef<CoverageTerms | null>(null)
   const trackSeqRef = useRef(0)
@@ -527,7 +529,7 @@ export function Merchant({ initialRound }: { initialRound?: string | undefined }
         setTrack({
           kind: 'error',
           message: isConflictError(err)
-            ? 'This round is not a valid timed-lock invoice (policy v2) on the configured deployment.'
+            ? 'This round is not a valid held invoice on the configured network.'
             : err instanceof Error
               ? err.message
               : 'Unable to reach BNB Smart Chain testnet right now. Coverage is cleared until refreshed.',
@@ -1017,11 +1019,7 @@ export function Merchant({ initialRound }: { initialRound?: string | undefined }
                   }}
                 />
                 <p className="ct-hint">
-                  Policy v2 timed-lock escrow on factory{' '}
-                  <span className="ct-mono">
-                    {factoryAddress.slice(0, 6)}…{factoryAddress.slice(-4)}
-                  </span>
-                  .
+                  Paste the invoice round address to check its live payment status.
                 </p>
               </div>
               <div className="ct-field">
@@ -1052,29 +1050,49 @@ export function Merchant({ initialRound }: { initialRound?: string | undefined }
                 <RefreshIcon size={18} />
                 {trackBusy ? 'Verifying...' : 'Load & verify invoice'}
               </button>
-              <button
-                type="button"
-                className="ct-btn ct-btn--secondary ct-btn--sm"
-                onClick={() => {
-                  setRoundInput(RECORDED_PAID_ROUND)
-                  setConfirmationInput(RECORDED_PAID_TX)
-                  void loadRound(RECORDED_PAID_ROUND, { resetPin: true, announce: true })
-                }}
-              >
-                Load recorded paid invoice
-              </button>
-              <button
-                type="button"
-                className="ct-btn ct-btn--quiet ct-btn--sm"
-                onClick={() => {
-                  setRoundInput(RECORDED_EXPIRED_ROUND)
-                  setConfirmationInput('')
-                  void loadRound(RECORDED_EXPIRED_ROUND, { resetPin: true, announce: true })
-                }}
-              >
-                Load recorded expired lock
-              </button>
             </div>
+
+            <details
+              className="ct-details"
+              style={{ marginTop: '0.25rem' }}
+              onToggle={(event) => {
+                setShowSampleInvoices(event.currentTarget.open)
+              }}
+            >
+              <summary>Try a sample invoice (optional)</summary>
+              {showSampleInvoices ? (
+                <div className="ct-details-body">
+                  <p className="ct-muted">
+                    No real invoice handy? Load a past test invoice to preview the verification and
+                    receipt export flow.
+                  </p>
+                  <div className="ct-btn-row">
+                    <button
+                      type="button"
+                      className="ct-btn ct-btn--secondary ct-btn--sm"
+                      onClick={() => {
+                        setRoundInput(RECORDED_PAID_ROUND)
+                        setConfirmationInput(RECORDED_PAID_TX)
+                        void loadRound(RECORDED_PAID_ROUND, { resetPin: true, announce: true })
+                      }}
+                    >
+                      Load sample paid invoice
+                    </button>
+                    <button
+                      type="button"
+                      className="ct-btn ct-btn--quiet ct-btn--sm"
+                      onClick={() => {
+                        setRoundInput(RECORDED_EXPIRED_ROUND)
+                        setConfirmationInput('')
+                        void loadRound(RECORDED_EXPIRED_ROUND, { resetPin: true, announce: true })
+                      }}
+                    >
+                      Load sample expired lock
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </details>
           </form>
 
           {track.kind === 'error' ? (
@@ -1432,209 +1450,299 @@ export function Merchant({ initialRound }: { initialRound?: string | undefined }
               </div>
             ) : null}
 
-            <fieldset className="ct-fieldset">
-              <legend className="ct-legend">1. Invoice details</legend>
-              <div className="ct-field">
-                <label htmlFor="merchant-recipient" className="ct-label">
-                  Recipient wallet address
-                </label>
-                <input
-                  id="merchant-recipient"
-                  className="ct-input ct-input--mono"
-                  type="text"
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="0x..."
-                  value={recipientInput}
-                  aria-invalid={createErrors.recipient ? 'true' : undefined}
-                  onChange={(event) => {
-                    setRecipientInput(event.target.value)
-                    setReviewInvoice(null)
-                  }}
-                />
-                {createErrors.recipient ? (
-                  <p className="ct-error">{createErrors.recipient}</p>
-                ) : (
-                  <p className="ct-hint">
-                    Only this wallet can claim locked funds before the claim expiry.
-                  </p>
-                )}
+            <div className="ct-dash-sec-head" style={{ marginBottom: '0.25rem' }}>
+              <span className="ct-create-step-kicker">Step {merchantStep + 1} of 3</span>
+              <div className="ct-inline-wizard-dashes" aria-hidden="true">
+                {[0, 1, 2].map((i) => (
+                  <span
+                    key={i}
+                    className={`ct-guided-dash${i < merchantStep ? ' ct-guided-dash--done' : i === merchantStep ? ' ct-guided-dash--active' : ''}`}
+                  />
+                ))}
               </div>
+            </div>
 
-              <MoneyField
-                id="merchant-amount"
-                label="Invoice amount"
-                unit={TOKEN_SYMBOL}
-                value={amountInput}
-                onChange={(val) => {
-                  setAmountInput(val)
-                  setReviewInvoice(null)
-                }}
-                error={createErrors.amount ?? null}
-                hint="Six-decimal cUSDCMock on BNB Smart Chain testnet (chain 97)."
-              />
-            </fieldset>
-
-            <fieldset className="ct-fieldset">
-              <legend className="ct-legend">2. Four invited wallets (rounding order)</legend>
-              <p className="ct-hint">
-                Leftover smallest units follow this frozen order, skipping anyone already at their
-                private limit.
-              </p>
-              {ownersInput.map((ownerVal, index) => (
-                <div className="ct-merchant-owner-row" key={`owner-${String(index)}`}>
-                  <div className="ct-field" style={{ flex: 1 }}>
-                    <label htmlFor={`merchant-owner-${String(index)}`} className="ct-label">
-                      Wallet {index + 1}
-                    </label>
-                    <input
-                      id={`merchant-owner-${String(index)}`}
-                      className="ct-input ct-input--mono"
-                      type="text"
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="0x..."
-                      value={ownerVal}
-                      aria-invalid={createErrors.owners?.[index] ? 'true' : undefined}
-                      onChange={(event) => {
-                        const next = event.target.value
-                        setOwnersInput((prev) => {
-                          const copy: [string, string, string, string] = [...prev]
-                          copy[index] = next
-                          return copy
-                        })
-                        setReviewInvoice(null)
-                      }}
-                    />
-                    {createErrors.owners?.[index] ? (
-                      <p className="ct-error">{createErrors.owners[index]}</p>
-                    ) : null}
-                  </div>
-                  <div className="ct-merchant-owner-controls">
-                    <button
-                      type="button"
-                      className="ct-btn ct-btn--secondary ct-btn--icon"
-                      aria-label={`Move wallet ${String(index + 1)} up`}
-                      disabled={index === 0}
-                      onClick={() => {
-                        moveOwner(index, -1)
-                      }}
-                    >
-                      <ArrowUpIcon size={16} />
-                    </button>
-                    <button
-                      type="button"
-                      className="ct-btn ct-btn--secondary ct-btn--icon"
-                      aria-label={`Move wallet ${String(index + 1)} down`}
-                      disabled={index === 3}
-                      onClick={() => {
-                        moveOwner(index, 1)
-                      }}
-                    >
-                      <ArrowDownIcon size={16} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </fieldset>
-
-            <fieldset className="ct-fieldset">
-              <legend className="ct-legend">3. Deadlines &amp; uniqueness</legend>
-              <div className="ct-merchant-times">
+            {merchantStep === 0 ? (
+              <fieldset className="ct-fieldset ct-step-enter">
+                <legend className="ct-legend">1. Invoice details</legend>
                 <div className="ct-field">
-                  <label htmlFor="merchant-cutoff" className="ct-label">
-                    Funding cutoff (local)
+                  <label htmlFor="merchant-recipient" className="ct-label">
+                    Recipient wallet address
                   </label>
                   <input
-                    id="merchant-cutoff"
-                    className="ct-input"
-                    type="datetime-local"
-                    value={cutoffInput}
-                    aria-invalid={createErrors.cutoff ? 'true' : undefined}
-                    onChange={(event) => {
-                      setCutoffInput(event.target.value)
-                      setReviewInvoice(null)
-                    }}
-                  />
-                  {createErrors.cutoff ? <p className="ct-error">{createErrors.cutoff}</p> : null}
-                </div>
-                <div className="ct-field">
-                  <label htmlFor="merchant-deadline" className="ct-label">
-                    Decision deadline (local)
-                  </label>
-                  <input
-                    id="merchant-deadline"
-                    className="ct-input"
-                    type="datetime-local"
-                    value={deadlineInput}
-                    aria-invalid={createErrors.deadline ? 'true' : undefined}
-                    onChange={(event) => {
-                      setDeadlineInput(event.target.value)
-                      setReviewInvoice(null)
-                    }}
-                  />
-                  {createErrors.deadline ? (
-                    <p className="ct-error">{createErrors.deadline}</p>
-                  ) : null}
-                </div>
-                <div className="ct-field">
-                  <label htmlFor="merchant-claim-expiry" className="ct-label">
-                    Claim expiry (local)
-                  </label>
-                  <input
-                    id="merchant-claim-expiry"
-                    className="ct-input"
-                    type="datetime-local"
-                    value={claimExpiryInput}
-                    aria-invalid={createErrors.claimExpiry ? 'true' : undefined}
-                    onChange={(event) => {
-                      setClaimExpiryInput(event.target.value)
-                      setReviewInvoice(null)
-                    }}
-                  />
-                  {createErrors.claimExpiry ? (
-                    <p className="ct-error">{createErrors.claimExpiry}</p>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="ct-field">
-                <label htmlFor="merchant-salt" className="ct-label">
-                  Publication salt
-                </label>
-                <div className="ct-merchant-salt-row">
-                  <input
-                    id="merchant-salt"
+                    id="merchant-recipient"
                     className="ct-input ct-input--mono"
                     type="text"
                     autoComplete="off"
                     spellCheck={false}
-                    value={saltInput}
-                    aria-invalid={createErrors.salt ? 'true' : undefined}
+                    placeholder="0x..."
+                    value={recipientInput}
+                    aria-invalid={createErrors.recipient ? 'true' : undefined}
                     onChange={(event) => {
-                      setSaltInput(event.target.value)
+                      setRecipientInput(event.target.value)
                       setReviewInvoice(null)
                     }}
                   />
-                  <button
-                    type="button"
-                    className="ct-btn ct-btn--secondary ct-btn--sm"
-                    onClick={() => {
-                      setSaltInput(randomSalt())
-                      setReviewInvoice(null)
-                    }}
-                  >
-                    New salt
-                  </button>
+                  {createErrors.recipient ? (
+                    <p className="ct-error">{createErrors.recipient}</p>
+                  ) : (
+                    <p className="ct-hint">
+                      Only this wallet can claim locked funds before the claim expiry.
+                    </p>
+                  )}
                 </div>
-                {createErrors.salt ? <p className="ct-error">{createErrors.salt}</p> : null}
-              </div>
-            </fieldset>
 
-            <div className="ct-btn-row">
-              <button type="submit" className="ct-btn ct-btn--primary">
-                Review invoice terms
-              </button>
+                <MoneyField
+                  id="merchant-amount"
+                  label="Invoice amount"
+                  unit={TOKEN_SYMBOL}
+                  value={amountInput}
+                  onChange={(val) => {
+                    setAmountInput(val)
+                    setReviewInvoice(null)
+                  }}
+                  error={createErrors.amount ?? null}
+                  hint="Six-decimal cUSDCMock on BNB Smart Chain testnet (chain 97)."
+                />
+              </fieldset>
+            ) : null}
+
+            {merchantStep === 1 ? (
+              <fieldset className="ct-fieldset ct-step-enter">
+                <legend className="ct-legend">2. Four invited wallets (rounding order)</legend>
+                <p className="ct-hint">
+                  Leftover smallest units follow this frozen order, skipping anyone already at their
+                  private limit.
+                </p>
+                {ownersInput.map((ownerVal, index) => (
+                  <div className="ct-merchant-owner-row" key={`owner-${String(index)}`}>
+                    <div className="ct-field" style={{ flex: 1 }}>
+                      <label htmlFor={`merchant-owner-${String(index)}`} className="ct-label">
+                        Wallet {index + 1}
+                      </label>
+                      <input
+                        id={`merchant-owner-${String(index)}`}
+                        className="ct-input ct-input--mono"
+                        type="text"
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="0x..."
+                        value={ownerVal}
+                        aria-invalid={createErrors.owners?.[index] ? 'true' : undefined}
+                        onChange={(event) => {
+                          const next = event.target.value
+                          setOwnersInput((prev) => {
+                            const copy: [string, string, string, string] = [...prev]
+                            copy[index] = next
+                            return copy
+                          })
+                          setReviewInvoice(null)
+                        }}
+                      />
+                      {createErrors.owners?.[index] ? (
+                        <p className="ct-error">{createErrors.owners[index]}</p>
+                      ) : null}
+                    </div>
+                    <div className="ct-merchant-owner-controls">
+                      <button
+                        type="button"
+                        className="ct-btn ct-btn--secondary ct-btn--icon"
+                        aria-label={`Move wallet ${String(index + 1)} up`}
+                        disabled={index === 0}
+                        onClick={() => {
+                          moveOwner(index, -1)
+                        }}
+                      >
+                        <ArrowUpIcon size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        className="ct-btn ct-btn--secondary ct-btn--icon"
+                        aria-label={`Move wallet ${String(index + 1)} down`}
+                        disabled={index === 3}
+                        onClick={() => {
+                          moveOwner(index, 1)
+                        }}
+                      >
+                        <ArrowDownIcon size={16} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </fieldset>
+            ) : null}
+
+            {merchantStep === 2 ? (
+              <fieldset className="ct-fieldset ct-step-enter">
+                <legend className="ct-legend">3. Deadlines &amp; uniqueness</legend>
+                <div className="ct-merchant-times">
+                  <div className="ct-field">
+                    <label htmlFor="merchant-cutoff" className="ct-label">
+                      Funding cutoff (local)
+                    </label>
+                    <input
+                      id="merchant-cutoff"
+                      className="ct-input"
+                      type="datetime-local"
+                      value={cutoffInput}
+                      aria-invalid={createErrors.cutoff ? 'true' : undefined}
+                      onChange={(event) => {
+                        setCutoffInput(event.target.value)
+                        setReviewInvoice(null)
+                      }}
+                    />
+                    {createErrors.cutoff ? <p className="ct-error">{createErrors.cutoff}</p> : null}
+                  </div>
+                  <div className="ct-field">
+                    <label htmlFor="merchant-deadline" className="ct-label">
+                      Decision deadline (local)
+                    </label>
+                    <input
+                      id="merchant-deadline"
+                      className="ct-input"
+                      type="datetime-local"
+                      value={deadlineInput}
+                      aria-invalid={createErrors.deadline ? 'true' : undefined}
+                      onChange={(event) => {
+                        setDeadlineInput(event.target.value)
+                        setReviewInvoice(null)
+                      }}
+                    />
+                    {createErrors.deadline ? (
+                      <p className="ct-error">{createErrors.deadline}</p>
+                    ) : null}
+                  </div>
+                  <div className="ct-field">
+                    <label htmlFor="merchant-claim-expiry" className="ct-label">
+                      Claim expiry (local)
+                    </label>
+                    <input
+                      id="merchant-claim-expiry"
+                      className="ct-input"
+                      type="datetime-local"
+                      value={claimExpiryInput}
+                      aria-invalid={createErrors.claimExpiry ? 'true' : undefined}
+                      onChange={(event) => {
+                        setClaimExpiryInput(event.target.value)
+                        setReviewInvoice(null)
+                      }}
+                    />
+                    {createErrors.claimExpiry ? (
+                      <p className="ct-error">{createErrors.claimExpiry}</p>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="ct-field">
+                  <label htmlFor="merchant-salt" className="ct-label">
+                    Publication salt
+                  </label>
+                  <div className="ct-merchant-salt-row">
+                    <input
+                      id="merchant-salt"
+                      className="ct-input ct-input--mono"
+                      type="text"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={saltInput}
+                      aria-invalid={createErrors.salt ? 'true' : undefined}
+                      onChange={(event) => {
+                        setSaltInput(event.target.value)
+                        setReviewInvoice(null)
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="ct-btn ct-btn--secondary ct-btn--sm"
+                      onClick={() => {
+                        setSaltInput(randomSalt())
+                        setReviewInvoice(null)
+                      }}
+                    >
+                      New salt
+                    </button>
+                  </div>
+                  {createErrors.salt ? <p className="ct-error">{createErrors.salt}</p> : null}
+                </div>
+              </fieldset>
+            ) : null}
+
+            <div className="ct-create-actions">
+              {merchantStep > 0 ? (
+                <button
+                  type="button"
+                  className="ct-btn ct-btn--secondary ct-btn--sm"
+                  onClick={() => {
+                    setMerchantStep((prev) => (prev - 1) as 0 | 1 | 2)
+                  }}
+                >
+                  Back
+                </button>
+              ) : (
+                <span />
+              )}
+
+              {merchantStep < 2 ? (
+                <button
+                  type="button"
+                  className="ct-btn ct-btn--primary"
+                  onClick={() => {
+                    if (merchantStep === 0) {
+                      const nextErrors: CreateErrors = {}
+                      if (!tryChecksum(recipientInput.trim())) {
+                        nextErrors.recipient =
+                          'Enter a valid nonzero checksummed recipient address.'
+                      }
+                      try {
+                        const p = parseAmount(amountInput.trim().replace(/,/g, ''))
+                        if (p <= 0n || p > MAX_AMOUNT_BASE_UNITS) {
+                          nextErrors.amount = 'Enter a positive amount within supported bounds.'
+                        }
+                      } catch {
+                        nextErrors.amount = 'Enter up to six decimal places.'
+                      }
+                      setCreateErrors(nextErrors)
+                      if (nextErrors.recipient || nextErrors.amount) return
+                      setMerchantStep(1)
+                    } else {
+                      const ownerErrors: (string | undefined)[] = [
+                        undefined,
+                        undefined,
+                        undefined,
+                        undefined,
+                      ]
+                      const seen = new Map<string, number[]>()
+                      ownersInput.forEach((v, idx) => {
+                        const c = tryChecksum(v.trim())
+                        if (!c) ownerErrors[idx] = 'Enter a valid nonzero checksummed address.'
+                        else {
+                          const k = c.toLowerCase()
+                          seen.set(k, [...(seen.get(k) ?? []), idx])
+                        }
+                      })
+                      for (const idxs of seen.values()) {
+                        if (idxs.length > 1) {
+                          for (const i of idxs) {
+                            ownerErrors[i] = 'Each of the four invited wallets must be distinct.'
+                          }
+                        }
+                      }
+                      if (ownerErrors.some(Boolean)) {
+                        setCreateErrors({ owners: ownerErrors })
+                        return
+                      }
+                      setCreateErrors({})
+                      setMerchantStep(2)
+                    }
+                  }}
+                >
+                  Next
+                </button>
+              ) : (
+                <button type="submit" className="ct-btn ct-btn--primary">
+                  Review invoice terms
+                </button>
+              )}
             </div>
           </form>
 
@@ -1642,7 +1750,7 @@ export function Merchant({ initialRound }: { initialRound?: string | undefined }
             {reviewInvoice ? (
               <>
                 <InvoiceSheet
-                  kicker="Ready to publish · Policy v2 timed lock"
+                  kicker="Ready to publish · Timed lock"
                   amount={formatTokenAmount(reviewInvoice.terms.price)}
                   unit={TOKEN_SYMBOL}
                   statusLabel="Frozen draft preview"

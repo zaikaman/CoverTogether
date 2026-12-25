@@ -316,41 +316,53 @@ test('create draft validates inline, reorders by keyboard, previews and cancels 
   await installFixture(page, { account: ORGANIZER })
   await page.goto('/create')
 
-  await expect(page.getByRole('heading', { level: 1, name: /Create a payment/i })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 1, name: /What kind of payment is this\?/i }),
+  ).toBeVisible()
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await assertNoOverflow(page)
+  await page.getByRole('button', { name: /^Next$/i }).click()
 
-  // Invalid inputs should show inline errors without silently rounding or clamping
+  // Invalid bill inputs should show inline errors without silently rounding or clamping
   await page.getByLabel(/Recipient wallet/i).fill('0xnotanaddress')
   await page.getByLabel(/Invoice amount/i).fill('1200.1234567')
-  await page.getByLabel(/Invitee 1 wallet/i).fill(OWNERS[0])
-  await page.getByLabel(/Invitee 2 wallet/i).fill(OWNERS[0])
-  await page.getByLabel(/Invitee 3 wallet/i).fill(OWNERS[2])
-  await page.getByLabel(/Invitee 4 wallet/i).fill(OWNERS[3])
-  await page.getByRole('button', { name: /Preview frozen terms/i }).click()
+  await page.getByRole('button', { name: /^Next$/i }).click()
 
   await expect(page.getByText(/valid checksummed/i).first()).toBeVisible()
   await expect(page.getByText(/at most six decimal/i)).toBeVisible()
-  await expect(page.getByText(/Duplicate wallet/i).first()).toBeVisible()
   await expect(page.getByLabel(/Invoice amount/i)).toHaveValue('1200.1234567')
 
-  // Fix inputs and reorder invitee 2 up via keyboard
+  // Fix bill details and move to invitees
   await page.getByLabel(/Recipient wallet/i).fill(RECIPIENT)
   await page.getByLabel(/Invoice amount/i).fill('1200')
-  await page.getByLabel(/Invitee 2 wallet/i).fill(OWNERS[1])
+  await page.getByRole('button', { name: /^Next$/i }).click()
+
+  // Duplicate wallets show inline error
+  await page.getByLabel('Invitee 1', { exact: true }).fill(OWNERS[0])
+  await page.getByLabel('Invitee 2', { exact: true }).fill(OWNERS[0])
+  await page.getByLabel('Invitee 3', { exact: true }).fill(OWNERS[2])
+  await page.getByLabel('Invitee 4', { exact: true }).fill(OWNERS[3])
+  await page.getByRole('button', { name: /^Next$/i }).click()
+  await expect(page.getByText(/Duplicate wallet/i).first()).toBeVisible()
+
+  // Fix duplicate and reorder invitee 2 up via keyboard
+  await page.getByLabel('Invitee 2', { exact: true }).fill(OWNERS[1])
   const moveUp = page.getByRole('button', { name: /Move invitee 2 up/i })
   await moveUp.focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByLabel(/Invitee 1 wallet/i)).toHaveValue(OWNERS[1])
-  await expect(page.getByLabel(/Invitee 2 wallet/i)).toHaveValue(OWNERS[0])
+  await expect(page.getByLabel('Invitee 1', { exact: true })).toHaveValue(OWNERS[1])
+  await expect(page.getByLabel('Invitee 2', { exact: true })).toHaveValue(OWNERS[0])
+  await page.getByRole('button', { name: /^Next$/i }).click()
 
-  // Preview read-only terms and cancel draft
+  // Rules -> Preview -> Cancel draft
   await page.getByRole('button', { name: /Preview frozen terms/i }).click()
-  await expect(page.getByRole('heading', { name: /Review before publishing/i })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Review & publish/i })).toBeVisible()
   await expect(page.getByText(/1,200 cUSDCMock/i).first()).toBeVisible()
 
-  await page.getByRole('button', { name: /Cancel draft/i }).click()
-  await expect(page.getByLabel(/Invoice amount/i)).toHaveValue('')
+  await page.getByRole('button', { name: /^Cancel$/i }).click()
+  await expect(
+    page.getByRole('heading', { level: 1, name: /What kind of payment is this\?/i }),
+  ).toBeVisible()
   await assertEmptyBrowserStorage(page)
 })
 
@@ -360,12 +372,17 @@ test('publishing freezes terms, exposes safe invite link and accessible QR dialo
   await installFixture(page, { account: ORGANIZER })
   await page.goto('/create')
 
+  await page.getByRole('button', { name: /^Next$/i }).click()
   await page.getByLabel(/Recipient wallet/i).fill(RECIPIENT)
   await page.getByLabel(/Invoice amount/i).fill('1200')
-  await page.getByLabel(/Invitee 1 wallet/i).fill(OWNERS[0])
-  await page.getByLabel(/Invitee 2 wallet/i).fill(OWNERS[1])
-  await page.getByLabel(/Invitee 3 wallet/i).fill(OWNERS[2])
-  await page.getByLabel(/Invitee 4 wallet/i).fill(OWNERS[3])
+  await page.getByRole('button', { name: /^Next$/i }).click()
+
+  await page.getByLabel('Invitee 1', { exact: true }).fill(OWNERS[0])
+  await page.getByLabel('Invitee 2', { exact: true }).fill(OWNERS[1])
+  await page.getByLabel('Invitee 3', { exact: true }).fill(OWNERS[2])
+  await page.getByLabel('Invitee 4', { exact: true }).fill(OWNERS[3])
+  await page.getByRole('button', { name: /^Next$/i }).click()
+
   await page.getByRole('button', { name: /Preview frozen terms/i }).click()
   await page.getByRole('button', { name: /Publish request/i }).click()
 
@@ -551,10 +568,13 @@ test('default browser funding offers publication but fails closed on unavailable
 }) => {
   await page.route('https://data-seed-prebsc-1-s1.bnbchain.org:8545/**', (route) => route.abort())
   await page.goto('/create')
+  await page.getByRole('button', { name: /^Next$/i }).click()
   await page.locator('#create-recipient').fill(RECIPIENT)
   await page.locator('#create-amount').fill('1')
+  await page.getByRole('button', { name: /^Next$/i }).click()
   for (const [index, owner] of OWNERS.entries())
     await page.locator('#create-owner-' + String(index + 1)).fill(owner)
+  await page.getByRole('button', { name: /^Next$/i }).click()
   await page.getByRole('button', { name: /Preview frozen terms/i }).click()
   await expect(page.getByRole('button', { name: 'Publish request' })).toBeEnabled()
   await assertNoOverflow(page)

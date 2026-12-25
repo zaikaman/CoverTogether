@@ -832,12 +832,11 @@ export function Circle({ circleParam }: { circleParam: string }) {
           <div>
             <strong>
               {runtime.fundingEnabled
-                ? 'Circle contracts are not deployed on this factory.'
-                : 'Public browser funding is paused on this build.'}
+                ? "Updates aren't available on this network setup."
+                : 'Updates are paused right now.'}
             </strong>{' '}
-            {runtime.fundingEnabled
-              ? 'Point VITE_FACTORY_ADDRESS at a Circle-enabled deployment to join, update preferences, or open cycles live.'
-              : 'You can inspect Circle terms, cycle history, and direct lookups; writes stay disabled.'}
+            You can still review Circle terms, past cycle history, and open receipts for any round
+            you joined.
           </div>
         </div>
       ) : null}

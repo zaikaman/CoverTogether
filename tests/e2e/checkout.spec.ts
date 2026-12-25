@@ -401,16 +401,18 @@ test('create invoice validates terms, keeps paused gate, and publishes when enab
   })
 
   await page.goto('/merchant?tab=create')
-  await page.getByRole('button', { name: 'Review invoice terms' }).click()
+  await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByText('Enter a valid nonzero checksummed recipient address.')).toBeVisible()
 
   await page.getByLabel('Recipient wallet address').fill(RECIPIENT)
   await page.getByLabel('Invoice amount').fill('1200')
+  await page.getByRole('button', { name: 'Next' }).click()
+
   await page.getByRole('textbox', { name: 'Wallet 1' }).fill(OWNERS[0])
   await page.getByRole('textbox', { name: 'Wallet 2' }).fill(OWNERS[0])
   await page.getByRole('textbox', { name: 'Wallet 3' }).fill(OWNERS[2])
   await page.getByRole('textbox', { name: 'Wallet 4' }).fill(OWNERS[3])
-  await page.getByRole('button', { name: 'Review invoice terms' }).click()
+  await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByText('Each of the four invited wallets must be distinct.')).toHaveCount(2)
 
   await page.getByRole('textbox', { name: 'Wallet 2' }).fill(OWNERS[1])
@@ -418,9 +420,10 @@ test('create invoice validates terms, keeps paused gate, and publishes when enab
   await expect(page.getByRole('textbox', { name: 'Wallet 1' })).toHaveValue(OWNERS[1])
   await page.getByRole('button', { name: 'Move wallet 2 up' }).click()
   await expect(page.getByRole('textbox', { name: 'Wallet 1' })).toHaveValue(OWNERS[0])
+  await page.getByRole('button', { name: 'Next' }).click()
 
   await page.getByRole('button', { name: 'Review invoice terms' }).click()
-  await expect(page.getByText('Ready to publish · Policy v2 timed lock')).toBeVisible()
+  await expect(page.getByText('Ready to publish · Timed lock')).toBeVisible()
 
   await page.getByRole('button', { name: 'Connect merchant wallet' }).click()
   await page.getByRole('button', { name: 'Publish timed invoice' }).click()

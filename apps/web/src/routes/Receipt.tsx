@@ -317,7 +317,16 @@ export function Receipt({ roundParam }: { roundParam: string }) {
   }
 
   return (
-    <div className="ct-narrow">
+    <div className="ct-narrow ct-step-enter">
+      {checksummedRound ? (
+        <nav className="ct-breadcrumb" aria-label="Round navigation">
+          <a href={`/r/${checksummedRound}`}>Invitation</a>
+          <span aria-hidden="true">/</span>
+          <a href={`/r/${checksummedRound}/status`}>Status</a>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">Private receipt</span>
+        </nav>
+      ) : null}
       <header>
         <h1 className="ct-page-title">Private receipt</h1>
         <p className="ct-lead">

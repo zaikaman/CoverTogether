@@ -1,20 +1,25 @@
-/* CoverTogether semantic design tokens (Fruitful × Family × Fold) */
+/* CoverTogether semantic design tokens (calm mint, pure white & warm stone) */
 :root {
-  --ct-canvas: #faf9f5;
+  --ct-canvas: #fafaf8;
+  --ct-canvas-warm: #f6f5f2;
   --ct-paper: #ffffff;
-  --ct-ink: #19241f;
+  --ct-ink: #14201b;
   --ct-evergreen: #123f32;
+  --ct-evergreen-deep: #0b2c22;
   --ct-action: #087a50;
   --ct-action-hover: #05613f;
-  --ct-mint: #ddf3e8;
-  --ct-mint-soft: #eef8f2;
-  --ct-muted: #50635a;
-  --ct-rule: #d9e2da;
+  --ct-mint: #d8ece4;
+  --ct-mint-soft: #eef7f3;
+  --ct-muted: #506159;
+  --ct-rule: #dde5e0;
+  --ct-rule-soft: #eaefec;
   --ct-boundary: #72847a;
-  --ct-butter: #f9de83;
+  --ct-butter: #f7e7d2;
+  --ct-butter-soft: #fdf5e8;
   --ct-butter-deep: #e8c75c;
   --ct-peach: #f8c5a7;
   --ct-sky: #b8deef;
+  --ct-sky-soft: #edf6fb;
   --ct-warning: #794500;
   --ct-warning-bg: #fdf4e3;
   --ct-danger: #a43135;
@@ -28,20 +33,36 @@
   --ct-space-2: 0.5rem;
   --ct-space-3: 0.75rem;
   --ct-space-4: 1rem;
+  --ct-space-5: 1.25rem;
   --ct-space-6: 1.5rem;
   --ct-space-8: 2rem;
+  --ct-space-10: 2.5rem;
   --ct-space-12: 3rem;
   --ct-space-16: 4rem;
   --ct-space-24: 6rem;
 
+  --ct-radius-sm: 0.5rem;
   --ct-radius-input: 0.75rem;
   --ct-radius-control: 0.875rem;
   --ct-radius-sheet: 1.25rem;
+  --ct-radius-card: 1.5rem;
   --ct-radius-pill: 999px;
 
-  --ct-shadow-sheet: 0 10px 30px rgba(18, 63, 50, 0.08), 0 1px 2px rgba(18, 63, 50, 0.05);
-  --ct-shadow-dialog: 0 24px 64px rgba(18, 63, 50, 0.22);
+  --ct-shadow-xs: 0 1px 2px rgba(18, 63, 50, 0.03);
+  --ct-shadow-sm: 0 4px 14px rgba(18, 63, 50, 0.05), 0 1px 2px rgba(18, 63, 50, 0.03);
+  --ct-shadow-sheet: 0 14px 36px rgba(18, 63, 50, 0.07), 0 2px 6px rgba(18, 63, 50, 0.03);
+  --ct-shadow-float: 0 20px 50px rgba(18, 63, 50, 0.1), 0 2px 8px rgba(18, 63, 50, 0.04);
+  --ct-shadow-dialog: 0 24px 64px rgba(18, 63, 50, 0.18);
+
+  /* Motion system — tuned for calm, tactile financial transitions */
+  --ct-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ct-ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --ct-ease-inout: cubic-bezier(0.4, 0, 0.2, 1);
+  --ct-dur-fast: 140ms;
+  --ct-dur-base: 220ms;
+  --ct-dur-slow: 340ms;
 
   --ct-max-page: 75rem;
-  --ct-max-narrow: 37.5rem;
+  --ct-max-narrow: 40rem;
+  --ct-max-editorial: 46rem;
 }

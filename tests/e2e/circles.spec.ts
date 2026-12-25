@@ -96,15 +96,6 @@ async function installCirclesLandingFixture(
   )
 }
 
-async function fillValidCreateForm(page: Page) {
-  await page.getByLabel('Recipient wallet').fill(RECIPIENT)
-  await page.getByLabel('Recurring invoice amount').fill('1200')
-  await page.getByLabel('Member 1').fill(OWNERS[0])
-  await page.getByLabel('Member 2').fill(OWNERS[1])
-  await page.getByLabel('Member 3').fill(OWNERS[2])
-  await page.getByLabel('Member 4').fill(OWNERS[3])
-}
-
 test('circles landing passes axe, validates lookup and create forms, and creates a Circle', async ({
   page,
 }) => {
@@ -120,24 +111,38 @@ test('circles landing passes axe, validates lookup and create forms, and creates
   await page.getByRole('button', { name: 'Open Circle' }).click()
   await expect(page.getByText('Enter a valid non-zero checksummed Circle address.')).toBeVisible()
 
-  // Invalid create form rejects empty recipient, duplicate owners
+  // Navigate to the standalone New Circle wizard
+  await page.getByRole('link', { name: 'New Circle' }).click()
+  await expect(page).toHaveURL(/\/circles\/new$/)
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+
+  // Invalid create form rejects empty recipient on step 1
   await page.getByLabel('Recipient wallet').fill('0x0000000000000000000000000000000000000000')
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(
+    page.getByText('Enter a valid checksummed non-zero recipient address.'),
+  ).toBeVisible()
+
+  // Fix step 1 -> step 2 rejects duplicate owners
+  await page.getByLabel('Recipient wallet').fill(RECIPIENT)
+  await page.getByLabel('Recurring invoice amount').fill('1200')
+  await page.getByRole('button', { name: 'Next' }).click()
+
   await page.getByLabel('Member 1').fill(OWNERS[0])
   await page.getByLabel('Member 2').fill(OWNERS[0])
   await page.getByLabel('Member 3').fill(OWNERS[2])
   await page.getByLabel('Member 4').fill(OWNERS[3])
-  await page.getByRole('button', { name: 'Create Circle' }).click()
-  await expect(
-    page.getByText('Enter a valid checksummed non-zero recipient address.'),
-  ).toBeVisible()
+  await page.getByRole('button', { name: 'Next' }).click()
   await expect(
     page.getByText('Each of the four invited wallets must be unique.').first(),
   ).toBeVisible()
 
-  // Connect wallet and submit valid Circle creation
-  await page.getByRole('button', { name: 'Connect wallet' }).click()
+  // Connect wallet, fix duplicate, advance to timing, and create
+  await page.getByRole('button', { name: 'Connect wallet' }).first().click()
   await expect(page.getByText(/Chain 97/)).toBeVisible()
-  await fillValidCreateForm(page)
+  await page.getByLabel('Member 2').fill(OWNERS[1])
+  await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: 'Create Circle' }).click()
 
   await expect(page.getByText(NEW_CIRCLE)).toBeVisible()
@@ -160,21 +165,38 @@ test('circles landing handles wallet rejection cleanly and preserves form inputs
     connected: true,
     rejectCreate: true,
   })
-  await page.goto('/circles')
-  await fillValidCreateForm(page)
+  await page.goto('/circles/new')
+  await page.getByLabel('Recipient wallet').fill(RECIPIENT)
+  await page.getByLabel('Recurring invoice amount').fill('1200')
+  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByLabel('Member 1').fill(OWNERS[0])
+  await page.getByLabel('Member 2').fill(OWNERS[1])
+  await page.getByLabel('Member 3').fill(OWNERS[2])
+  await page.getByLabel('Member 4').fill(OWNERS[3])
+  await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: 'Create Circle' }).click()
 
   await expect(page.getByText('Circle creation cancelled in your wallet.')).toBeVisible()
-  await expect(page.getByLabel('Recipient wallet')).toHaveValue(RECIPIENT)
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
   await expect(page.getByLabel('Member 1')).toHaveValue(OWNERS[0])
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(page.getByLabel('Recipient wallet')).toHaveValue(RECIPIENT)
 })
 
 test('circles landing disables creation when factory lacks Circle support', async ({ page }) => {
   await installCirclesLandingFixture(page, { supported: false, connected: true, chainId: 97 })
-  await page.goto('/circles')
+  await page.goto('/circles/new')
   await expect(
-    page.getByText(/Circle contracts are not deployed on the active chain 97 factory/i),
+    page.getByText(/Creating new Circles isn't available on this network setup yet/i),
   ).toBeVisible()
+  await page.getByLabel('Recipient wallet').fill(RECIPIENT)
+  await page.getByLabel('Recurring invoice amount').fill('1200')
+  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByLabel('Member 1').fill(OWNERS[0])
+  await page.getByLabel('Member 2').fill(OWNERS[1])
+  await page.getByLabel('Member 3').fill(OWNERS[2])
+  await page.getByLabel('Member 4').fill(OWNERS[3])
+  await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('button', { name: 'Create Circle' })).toBeDisabled()
 })
 
@@ -182,8 +204,16 @@ test('circles landing disables creation on wrong chain and offers switch to BNB 
   page,
 }) => {
   await installCirclesLandingFixture(page, { supported: true, connected: true, chainId: 1 })
-  await page.goto('/circles')
+  await page.goto('/circles/new')
   await expect(page.getByText('Wrong chain (1)')).toBeVisible()
+  await page.getByLabel('Recipient wallet').fill(RECIPIENT)
+  await page.getByLabel('Recurring invoice amount').fill('1200')
+  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByLabel('Member 1').fill(OWNERS[0])
+  await page.getByLabel('Member 2').fill(OWNERS[1])
+  await page.getByLabel('Member 3').fill(OWNERS[2])
+  await page.getByLabel('Member 4').fill(OWNERS[3])
+  await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('button', { name: 'Create Circle' })).toBeDisabled()
   await page.getByRole('button', { name: 'Switch to BNB testnet' }).click()
   await expect(page.getByText(/Chain 97/)).toBeVisible()

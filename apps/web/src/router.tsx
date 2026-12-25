@@ -1,5 +1,7 @@
-import { useEffect } from 'react'
+import { Fragment, useEffect, useSyncExternalStore } from 'react'
 import { AppShell } from './components/AppShell.js'
+import { WorkspaceLayout } from './components/WorkspaceLayout.js'
+import { getLocationSnapshot, installLinkInterceptor, subscribeLocation } from './lib/navigation.js'
 import { usePaymentRuntime } from './lib/runtime.js'
 import { Home } from './routes/Home.js'
 import { Playground } from './routes/Playground.js'
@@ -10,21 +12,29 @@ import { Receipt } from './routes/Receipt.js'
 import { Sponsor } from './routes/Sponsor.js'
 import { Circle } from './routes/Circle.js'
 import { Circles } from './routes/Circles.js'
+import { CreateCircle } from './routes/CreateCircle.js'
 import { Replay } from './routes/Replay.js'
 import { Evidence } from './routes/Evidence.js'
 import { Live } from './routes/Live.js'
 import { Merchant } from './routes/Merchant.js'
 import { Verify } from './routes/Verify.js'
+import { Privacy } from './routes/Privacy.js'
+import { AppDashboard } from './routes/AppDashboard.js'
+import { StartFlow } from './routes/StartFlow.js'
 
 type MatchedRoute =
   | { kind: 'home'; title: string }
+  | { kind: 'app'; title: string }
+  | { kind: 'start'; title: string }
   | { kind: 'playground'; title: string }
+  | { kind: 'privacy'; title: string }
   | { kind: 'create'; title: string }
   | { kind: 'invite'; title: string; round: string }
   | { kind: 'status'; title: string; round: string }
   | { kind: 'receipt'; title: string; round: string }
   | { kind: 'sponsor'; title: string; round: string }
   | { kind: 'circles'; title: string }
+  | { kind: 'circles-new'; title: string }
   | { kind: 'circle'; title: string; circle: string }
   | { kind: 'verify'; title: string; round: string }
   | { kind: 'merchant'; title: string; round?: string }
@@ -45,10 +55,14 @@ function safeDecode(segment: string): string {
 function matchRoute(pathname: string): MatchedRoute {
   const path = pathname.replace(/\/+$/, '') || '/'
   if (path === '/') return { kind: 'home', title: 'One bill. Four private limits.' }
+  if (path === '/app') return { kind: 'app', title: 'Your shared bills' }
+  if (path === '/start') return { kind: 'start', title: 'Get started' }
   if (path === '/playground') return { kind: 'playground', title: 'Example invoice' }
+  if (path === '/privacy') return { kind: 'privacy', title: 'Privacy by design' }
   if (path === '/create') return { kind: 'create', title: 'Create a payment' }
   if (path === '/merchant') return { kind: 'merchant', title: 'Merchant portal' }
   if (path === '/circles') return { kind: 'circles', title: 'Recurring Circles' }
+  if (path === '/circles/new') return { kind: 'circles-new', title: 'Create a Circle' }
   if (path === '/live') return { kind: 'live', title: 'Live BNB testnet' }
   if (path === '/replay') return { kind: 'replay', title: 'Recorded testnet replays' }
   if (path === '/evidence') return { kind: 'evidence', title: 'Payment evidence' }
@@ -123,10 +137,29 @@ function matchRoute(pathname: string): MatchedRoute {
   return { kind: 'not-found', title: 'Page not found' }
 }
 
+function timeGreeting(): string {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'Good morning'
+  if (hour < 18) return 'Good afternoon'
+  return 'Good evening'
+}
+
+function formatToday(): string {
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  }).format(new Date())
+}
+
 export function AppRouter() {
   const runtime = usePaymentRuntime()
-  const pathname = window.location.pathname
+  const locationKey = useSyncExternalStore(subscribeLocation, getLocationSnapshot)
+  const qIndex = locationKey.indexOf('?')
+  const pathname = qIndex === -1 ? locationKey : locationKey.slice(0, qIndex)
   const route = matchRoute(pathname)
+
+  useEffect(() => installLinkInterceptor(), [])
 
   useEffect(() => {
     document.title = `${route.title} · CoverTogether`
@@ -135,19 +168,36 @@ export function AppRouter() {
   const headerModeLabel =
     route.kind === 'playground'
       ? 'Example · Invented amounts'
-      : route.kind === 'replay' || route.kind === 'evidence'
-        ? 'Recorded testnet round'
-        : route.kind === 'live' || route.kind === 'verify' || route.kind === 'merchant'
-          ? 'Live BNB testnet · Test assets'
-          : runtime.label
+      : route.kind === 'privacy'
+        ? 'Privacy & design'
+        : route.kind === 'app'
+          ? 'Testnet workspace'
+          : route.kind === 'replay' || route.kind === 'evidence'
+            ? 'Recorded testnet round'
+            : route.kind === 'live' ||
+                route.kind === 'verify' ||
+                route.kind === 'merchant' ||
+                route.kind === 'circles' ||
+                route.kind === 'circle'
+              ? 'Live BNB testnet · Test assets'
+              : runtime.label
 
   let content: React.ReactNode
   switch (route.kind) {
     case 'home':
       content = <Home />
       break
+    case 'app':
+      content = <AppDashboard />
+      break
+    case 'start':
+      content = <StartFlow />
+      break
     case 'playground':
       content = <Playground />
+      break
+    case 'privacy':
+      content = <Privacy />
       break
     case 'create':
       content = <Create />
@@ -166,6 +216,9 @@ export function AppRouter() {
       break
     case 'circles':
       content = <Circles />
+      break
+    case 'circles-new':
+      content = <CreateCircle />
       break
     case 'circle':
       content = <Circle circleParam={route.circle} />
@@ -214,6 +267,75 @@ export function AppRouter() {
       )
   }
 
+  const keyedContent = <Fragment key={locationKey}>{content}</Fragment>
+
+  if (route.kind === 'start' || route.kind === 'create' || route.kind === 'circles-new') {
+    return (
+      <main id="main" tabIndex={-1}>
+        {keyedContent}
+      </main>
+    )
+  }
+
+  const workspaceRoutes = new Set([
+    'app',
+    'playground',
+    'circles',
+    'circle',
+    'merchant',
+    'privacy',
+    'evidence',
+    'replay',
+    'live',
+  ])
+
+  if (workspaceRoutes.has(route.kind)) {
+    const headerMeta: Record<string, { title: string; subtitle: string }> = {
+      app: {
+        title: timeGreeting(),
+        subtitle: formatToday(),
+      },
+      playground: {
+        title: 'Split calculator',
+        subtitle: 'Preview how private limits divide one bill — no wallet needed',
+      },
+      circles: {
+        title: 'Recurring Circles',
+        subtitle: 'Reuse one group across monthly bills with fresh consent each cycle',
+      },
+      circle: {
+        title: 'Circle',
+        subtitle: 'Manage current cycle, rotation order, and future preferences',
+      },
+      merchant: {
+        title: 'Merchant checkout',
+        subtitle: 'Create timed invoices, verify coverage, and export receipts',
+      },
+      privacy: {
+        title: 'Privacy by design',
+        subtitle: 'What encryption protects and what remains visible on chain',
+      },
+      evidence: {
+        title: 'Audits & proofs',
+        subtitle: 'Redacted verification records and honest untested checks',
+      },
+      replay: {
+        title: 'Recorded rounds',
+        subtitle: 'Read-only historical transaction traces',
+      },
+      live: {
+        title: 'Network & wallet',
+        subtitle: 'Check BNB Smart Chain testnet connection and fresh drafts',
+      },
+    }
+    const meta = headerMeta[route.kind] ?? { title: route.title, subtitle: '' }
+    return (
+      <WorkspaceLayout pathname={pathname} title={meta.title} subtitle={meta.subtitle}>
+        {keyedContent}
+      </WorkspaceLayout>
+    )
+  }
+
   return (
     <AppShell
       pathname={pathname}
@@ -221,7 +343,7 @@ export function AppRouter() {
       isFixture={runtime.isFixture}
       homeBackground={route.kind === 'home'}
     >
-      {content}
+      {keyedContent}
     </AppShell>
   )
 }

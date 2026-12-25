@@ -162,6 +162,9 @@ export function Live() {
             <a className="ct-btn ct-btn--primary" href="/create">
               Open draft creator
             </a>
+            <a className="ct-btn ct-btn--secondary" href="/app">
+              Your bills dashboard
+            </a>
           </div>
         </section>
 

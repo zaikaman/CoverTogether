@@ -616,9 +616,8 @@ export function Sponsor({ roundParam }: { roundParam: string }) {
         <div className="ct-notice ct-notice--warning" role="status">
           <AlertIcon />
           <div>
-            <strong>Public browser funding is paused on this build.</strong> You can inspect the
-            frozen sponsor policy and check receipt access below; funding transactions stay
-            disabled.
+            <strong>Sponsor deposits are paused right now.</strong> You can still review the frozen
+            sponsor policy and check receipt access below; deposits stay disabled.
           </div>
         </div>
       ) : null}

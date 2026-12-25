@@ -694,7 +694,7 @@ test('keeps live Circle writes disabled when public funding is paused', async ({
   })
   await page.goto(`/circles/${CIRCLE}`)
 
-  await expect(page.getByText('Public browser funding is paused on this build.')).toBeVisible()
+  await expect(page.getByText('Updates are paused right now.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pause future cycles' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Leave Circle' })).toBeDisabled()
   await expect(page.getByLabel('Update preference for next cycle')).toBeDisabled()

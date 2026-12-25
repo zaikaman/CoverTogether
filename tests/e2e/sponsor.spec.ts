@@ -264,11 +264,14 @@ test('create flow configures sponsor policy, blocks duplicate wallet, and expose
   await installSponsorFixture(page, { account: ORGANIZER })
   await page.goto('/create')
 
+  await page.getByRole('button', { name: /^Next$/i }).click()
   await page.getByLabel('Recipient wallet').fill(RECIPIENT)
   await page.getByLabel('Invoice amount').fill('1200')
+  await page.getByRole('button', { name: /^Next$/i }).click()
   for (const [i, owner] of OWNERS.entries()) {
-    await page.getByLabel(`Invitee ${String(i + 1)} wallet`).fill(owner)
+    await page.getByLabel(`Invitee ${String(i + 1)}`, { exact: true }).fill(owner)
   }
+  await page.getByRole('button', { name: /^Next$/i }).click()
 
   await page.getByLabel(/Add one conditional sponsor/i).check()
   await expect(page.getByText(/840 cUSDCMock/)).toBeVisible()
@@ -283,7 +286,7 @@ test('create flow configures sponsor policy, blocks duplicate wallet, and expose
   // Accept distinct sponsor and publish.
   await page.getByLabel('Sponsor wallet').fill(SPONSOR)
   await page.getByRole('button', { name: 'Preview frozen terms' }).click()
-  await expect(page.getByRole('heading', { name: 'Review before publishing' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Review & publish' })).toBeVisible()
   await expect(page.getByText('Ordinary limits').first()).toBeVisible()
   await expect(page.getByText('Sponsor backing').first()).toBeVisible()
   await expect(page.getByText('Optional extra').first()).toBeVisible()
@@ -490,16 +493,19 @@ test('create flow supports sponsored ranked purchase menu with selected eligible
   await page.goto('/create')
 
   await page.getByLabel(/Ranked three-plan menu/i).check()
-  await page.getByLabel(/Funded purchase · Locks test funds/i).check()
+  await page.getByLabel(/Funded purchase/i).check()
+  await page.getByRole('button', { name: /^Next$/i }).click()
 
   const prices = ['1600', '1200', '900']
   for (let i = 0; i < 3; i++) {
     await page.getByLabel(`Plan ${String(i + 1)} amount`).fill(prices[i] ?? '900')
     await page.getByLabel(`Plan ${String(i + 1)} recipient wallet`).fill(RECIPIENT)
   }
+  await page.getByRole('button', { name: /^Next$/i }).click()
   for (const [i, owner] of OWNERS.entries()) {
-    await page.getByLabel(`Invitee ${String(i + 1)} wallet`).fill(owner)
+    await page.getByLabel(`Invitee ${String(i + 1)}`, { exact: true }).fill(owner)
   }
+  await page.getByRole('button', { name: /^Next$/i }).click()
 
   await page.getByLabel(/Add one conditional sponsor/i).check()
   await page.getByLabel('Sponsor wallet').fill(SPONSOR)

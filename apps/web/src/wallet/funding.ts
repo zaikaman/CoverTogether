@@ -3,6 +3,7 @@ import { FactoryAbi } from '@covertogether/protocol/abi'
 import { type SnapshotReader } from '@covertogether/protocol/network'
 import { checkFunding } from '@covertogether/protocol/funding'
 export { checkFunding }
+import { NetworkError } from '@covertogether/protocol'
 import { getStatus, type Call } from '@covertogether/protocol/round'
 import core from '../../../../deployments/97/core.json'
 import safetyNet from '../../../../deployments/97/safety-net-v2.json'
@@ -115,11 +116,62 @@ export async function confirmed(reader: SnapshotReader, hash: Hash) {
   return receipt
 }
 
+const RETRYABLE_POST_PUBLISH_CODES = new Set([
+  'unknown_round',
+  'stale_snapshot',
+  'inconsistent_snapshot',
+  'conflict',
+  'unavailable',
+  'throttled',
+])
+
+export type ConfirmPublishedOptions = {
+  attempts?: number
+  delayMs?: number
+}
+
+export async function confirmPublishedRound(
+  reader: SnapshotReader,
+  round: Address,
+  minBlock: bigint,
+  txHash: Hash,
+  options: ConfirmPublishedOptions = {},
+) {
+  const attempts = options.attempts ?? 8
+  const delayMs = options.delayMs ?? 1200
+  let lastError: unknown
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const status = await getStatus(reader, round, true)
+      if (status.observedBlock >= minBlock) return status
+      lastError = new NetworkError(
+        'stale_snapshot',
+        'RPC node is still behind the confirmed publication block.',
+      )
+    } catch (error) {
+      if (!(error instanceof NetworkError) || !RETRYABLE_POST_PUBLISH_CODES.has(error.code)) {
+        throw error
+      }
+      lastError = error
+    }
+    if (i + 1 < attempts && delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs))
+    }
+  }
+  const detail = lastError instanceof Error ? lastError.message : 'RPC node lag.'
+  throw new Error(
+    `Transaction succeeded (tx ${txHash}) and escrow ${round} was published at block ${minBlock.toString()}, ` +
+      `but verification timed out while the RPC node catches up (${detail}). ` +
+      `Open /r/${round} instead of publishing again.`,
+  )
+}
+
 export async function publishRound(
   reader: SnapshotReader,
   wallet: WalletClient,
   account: Address,
   call: Call,
+  options?: ConfirmPublishedOptions,
 ) {
   await checkFunding(reader)
   if (call.to !== reader.factory) throw Error('Unexpected factory.')
@@ -134,7 +186,7 @@ export async function publishRound(
   if (!event || events.length !== 1 || event.args.organizer !== account)
     throw Error('Unconfirmed publication.')
   const { round, requestId, termsHash } = event.args
-  const s = await getStatus(reader, round, true)
+  const s = await confirmPublishedRound(reader, round, receipt.blockNumber, txHash, options)
   if (s.requestId !== requestId || s.termsDigest !== termsHash || s.organizer !== account)
     throw Error('Publication does not match this invoice.')
   return { round, requestId, txHash }
