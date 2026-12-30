@@ -149,7 +149,7 @@ export function CreateCircle() {
   const validateStep0 = (): boolean => {
     const nextErrors: CreateErrors = {}
     if (!safeValidateAddress(recipient.trim())) {
-      nextErrors.recipient = 'Enter a valid checksummed non-zero recipient address.'
+      nextErrors.recipient = 'Enter a valid 0x recipient address.'
     }
     const money = validateMoneyInput(amountInput, { allowZero: false })
     if (money.error || money.amount === null) {
@@ -165,7 +165,7 @@ export function CreateCircle() {
     owners.forEach((raw, idx) => {
       const addr = safeValidateAddress(raw.trim())
       if (!addr) {
-        ownerErrors[idx] = 'Enter a valid checksummed non-zero wallet address.'
+        ownerErrors[idx] = 'Enter a valid 0x wallet address.'
       } else {
         const key = addr.toLowerCase()
         seen.set(key, [...(seen.get(key) ?? []), idx])
@@ -200,7 +200,7 @@ export function CreateCircle() {
     const nextErrors: CreateErrors = {}
     const recipientAddr = safeValidateAddress(recipient.trim())
     if (!recipientAddr) {
-      nextErrors.recipient = 'Enter a valid checksummed non-zero recipient address.'
+      nextErrors.recipient = 'Enter a valid 0x recipient address.'
     }
     const money = validateMoneyInput(amountInput, { allowZero: false })
     if (money.error || money.amount === null) {
@@ -212,7 +212,7 @@ export function CreateCircle() {
     owners.forEach((raw, idx) => {
       const addr = safeValidateAddress(raw.trim())
       if (!addr) {
-        ownerErrors[idx] = 'Enter a valid checksummed non-zero wallet address.'
+        ownerErrors[idx] = 'Enter a valid 0x wallet address.'
       } else {
         ownerAddrs.push(addr)
         const key = addr.toLowerCase()
@@ -232,10 +232,10 @@ export function CreateCircle() {
     const deadline = parseLocalDatetimeToUnix(deadlineInput)
     const nowSec = Math.floor(Date.now() / 1000)
     if (cutoff === null || cutoff <= nowSec) {
-      nextErrors.cutoff = 'First cycle cutoff must be in the future.'
+      nextErrors.cutoff = 'First bill cutoff must be in the future.'
     }
     if (deadline === null || (cutoff !== null && deadline <= cutoff)) {
-      nextErrors.deadline = 'First cycle deadline must be strictly after cutoff.'
+      nextErrors.deadline = 'First bill deadline must be strictly after cutoff.'
     }
 
     setErrors(nextErrors)
@@ -256,7 +256,7 @@ export function CreateCircle() {
     }
 
     if (!runtime.createCircle) {
-      setNotice({ tone: 'danger', text: 'Circle creation is not available in this runtime.' })
+      setNotice({ tone: 'danger', text: 'Group creation is not available in this runtime.' })
       return
     }
     setBusy(true)
@@ -275,16 +275,16 @@ export function CreateCircle() {
       setStep('created')
       setNotice({
         tone: 'success',
-        text: 'Circle created on BNB Smart Chain testnet. Each invited wallet must still join and consent fresh per cycle.',
+        text: 'Group created on BNB testnet. Each member must join and approve every bill.',
       })
     } catch (err) {
       setNotice({
         tone: isUserRejection(err) ? 'warning' : 'danger',
         text: isUserRejection(err)
-          ? 'Circle creation cancelled in your wallet.'
+          ? 'Group creation cancelled in your wallet.'
           : err instanceof Error
             ? err.message
-            : 'Could not create Circle.',
+            : 'Could not create group.',
       })
     } finally {
       setBusy(false)
@@ -308,7 +308,7 @@ export function CreateCircle() {
               <ArrowLeftIcon size={18} />
             </button>
           ) : (
-            <a href="/circles" className="ct-circle-back-btn" aria-label="Back to Circles">
+            <a href="/circles" className="ct-circle-back-btn" aria-label="Back to Groups">
               <ArrowLeftIcon size={18} />
             </a>
           )}
@@ -317,7 +317,7 @@ export function CreateCircle() {
         <div
           className="ct-guided-dashes"
           role="progressbar"
-          aria-label="Circle setup progress"
+          aria-label="Group setup progress"
           aria-valuemin={1}
           aria-valuemax={3}
           aria-valuenow={Math.min(3, progressIdx + 1)}
@@ -391,14 +391,14 @@ export function CreateCircle() {
 
         {checkingSupport ? (
           <div className="ct-notice" role="status">
-            <span>Checking Circle availability on this network…</span>
+            <span>Checking group availability on this network…</span>
           </div>
         ) : supported === false ? (
           <div className="ct-notice ct-notice--warning" role="status">
             <AlertIcon />
             <span>
-              <strong>Creating new Circles isn&apos;t available on this network setup yet.</strong>{' '}
-              You can still preview the steps or open an existing Circle from the Circles page.
+              <strong>Creating new groups isn&apos;t available on this network setup yet.</strong>{' '}
+              You can still preview the steps or open an existing group from Groups.
             </span>
           </div>
         ) : null}
@@ -413,13 +413,13 @@ export function CreateCircle() {
         {step === 'created' && createdCircle ? (
           <section className="ct-guided-card ct-create-card ct-step-enter">
             <div className="ct-guided-card-head">
-              <p className="ct-create-step-kicker">Circle ready</p>
-              <h1 className="ct-create-h1">Your recurring Circle is live.</h1>
-              <p>Each member must join and consent fresh on every cycle.</p>
+              <p className="ct-create-step-kicker">Group ready</p>
+              <h1 className="ct-create-h1">Your group is live.</h1>
+              <p>Each member joins and approves each bill separately.</p>
             </div>
             <dl className="ct-ledger">
               <div className="ct-ledger-row">
-                <dt>Circle contract</dt>
+                <dt>Group address</dt>
                 <dd className="ct-mono">{createdCircle.circle}</dd>
               </div>
               <div className="ct-ledger-row">
@@ -429,10 +429,10 @@ export function CreateCircle() {
             </dl>
             <div className="ct-btn-row">
               <a className="ct-btn ct-btn--primary" href={`/circles/${createdCircle.circle}`}>
-                Open new Circle
+                Open new group
               </a>
               <a className="ct-btn ct-btn--secondary" href="/circles">
-                All Circles
+                All groups
               </a>
             </div>
           </section>
@@ -450,10 +450,7 @@ export function CreateCircle() {
                 <div className="ct-guided-card-head">
                   <p className="ct-create-step-kicker">Step 1 of 3</p>
                   <h1 className="ct-create-h1">Set the recurring bill</h1>
-                  <p>
-                    Default amount for future cycles ({TOKEN_SYMBOL}). Nothing is debited
-                    automatically.
-                  </p>
+                  <p>Default amount ({TOKEN_SYMBOL}). No autopay.</p>
                 </div>
 
                 <div className="ct-stack--sm">
@@ -486,7 +483,7 @@ export function CreateCircle() {
                     onChange={setAmountInput}
                     unit={TOKEN_SYMBOL}
                     error={errors.amount ?? null}
-                    hint="Can be adjusted before each new cycle opens."
+                    hint="Can be adjusted before each new bill starts."
                   />
                 </div>
               </>
@@ -497,7 +494,7 @@ export function CreateCircle() {
                 <div className="ct-guided-card-head">
                   <p className="ct-create-step-kicker">Step 2 of 3</p>
                   <h1 className="ct-create-h1">Invite four members</h1>
-                  <p>Initial rounding order. The first slot rotates by one each cycle.</p>
+                  <p>The first rounding slot rotates by 1 each bill.</p>
                 </div>
 
                 {contacts.length > 0 ? (
@@ -556,8 +553,8 @@ export function CreateCircle() {
               <>
                 <div className="ct-guided-card-head">
                   <p className="ct-create-step-kicker">Step 3 of 3</p>
-                  <h1 className="ct-create-h1">Set first cycle timing</h1>
-                  <p>Choose when the first bill stops collecting and resolves.</p>
+                  <h1 className="ct-create-h1">Set first bill timing</h1>
+                  <p>When the first bill stops collecting and settles.</p>
                 </div>
 
                 <div className="ct-quick-durations" aria-label="Quick deadline presets">
@@ -594,7 +591,7 @@ export function CreateCircle() {
                 <div className="ct-form-grid">
                   <div className="ct-field">
                     <label className="ct-label" htmlFor="circle-cutoff">
-                      First cycle cutoff (local time)
+                      First bill cutoff (local time)
                     </label>
                     <input
                       id="circle-cutoff"
@@ -614,7 +611,7 @@ export function CreateCircle() {
                   </div>
                   <div className="ct-field">
                     <label className="ct-label" htmlFor="circle-deadline">
-                      First cycle deadline (local time)
+                      First bill deadline (local time)
                     </label>
                     <input
                       id="circle-deadline"
@@ -664,7 +661,7 @@ export function CreateCircle() {
                   className="ct-btn ct-btn--primary"
                   disabled={busy || !canCreate || wrongNetwork}
                 >
-                  {busy ? 'Creating Circle…' : 'Create Circle'}
+                  {busy ? 'Creating group…' : 'Create group'}
                 </button>
               )}
             </div>

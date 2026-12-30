@@ -309,7 +309,7 @@ test('merchant portal verifies locked invoice signed out, supports QR Escape foc
   await installRpcMock(page, rpc)
 
   await page.goto(`/merchant/${ROUND_PORTAL}`)
-  await expect(page.getByRole('heading', { name: 'Merchant portal' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible()
   await expect(page.getByText('Funds locked').first()).toBeVisible()
   await expect(page.getByText('1,200')).toBeVisible()
   await expect(page.getByText('Claim before', { exact: true })).toBeVisible()
@@ -354,7 +354,7 @@ test('wrong account, wrong network, paused build gate, and authorized claim on m
   await page.goto(`/merchant/${ROUND_PORTAL}`)
   await expect(page.getByText('Funds locked').first()).toBeVisible()
 
-  await page.getByRole('button', { name: 'Connect merchant wallet' }).click()
+  await page.getByRole('button', { name: 'Connect wallet' }).click()
   await expect(page.getByText(/Wrong account connected/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Claim invoice' })).toHaveCount(0)
 
@@ -402,7 +402,7 @@ test('create invoice validates terms, keeps paused gate, and publishes when enab
 
   await page.goto('/merchant?tab=create')
   await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByText('Enter a valid nonzero checksummed recipient address.')).toBeVisible()
+  await expect(page.getByText('Enter a valid 0x recipient address.')).toBeVisible()
 
   await page.getByLabel('Recipient wallet address').fill(RECIPIENT)
   await page.getByLabel('Invoice amount').fill('1200')
@@ -425,9 +425,9 @@ test('create invoice validates terms, keeps paused gate, and publishes when enab
   await page.getByRole('button', { name: 'Review invoice terms' }).click()
   await expect(page.getByText('Ready to publish · Timed lock')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Connect merchant wallet' }).click()
+  await page.getByRole('button', { name: 'Connect wallet' }).click()
   await page.getByRole('button', { name: 'Publish timed invoice' }).click()
-  await expect(page.getByRole('tab', { name: 'Track & verify' })).toHaveAttribute(
+  await expect(page.getByRole('tab', { name: 'Check & claim' })).toHaveAttribute(
     'aria-selected',
     'true',
   )

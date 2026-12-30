@@ -72,31 +72,44 @@ export function AppShell({
   const isCreate = pathname === '/create'
 
   return (
-    <div className="ct-shell">
-      <a className="skip" href="#main">
+    <div className={homeBackground ? 'ct-shell landing' : 'ct-shell'}>
+      <a className="skip" href="#main" inert={menuOpen}>
         Skip to content
       </a>
 
       <header className={`ct-header-wrap${scrolled ? ' ct-header-wrap--scrolled' : ''}`}>
-        <div className="ct-header">
+        <div className="ct-header" inert={menuOpen}>
           <a className="ct-brand" href="/">
             <FoldMark size={24} />
             <span>CoverTogether</span>
           </a>
 
-          <nav className="ct-nav-center" aria-label="Primary">
-            <a href="/app" aria-current={isAppArea ? 'page' : undefined}>
-              Your bills
-            </a>
-            <a href="/playground" aria-current={isPlayground ? 'page' : undefined}>
-              How it works
-            </a>
-            <a href="/privacy" aria-current={isPrivacy ? 'page' : undefined}>
-              Privacy
-            </a>
-          </nav>
+          {homeBackground ? (
+            <nav className="ct-nav-center" aria-label="Primary">
+              <a href="#how-it-works">How it works</a>
+              <a href="#privacy">Privacy</a>
+              <a href="#faq">FAQ</a>
+            </nav>
+          ) : (
+            <nav className="ct-nav-center" aria-label="Primary">
+              <a href="/app" aria-current={isAppArea ? 'page' : undefined}>
+                Your bills
+              </a>
+              <a href="/playground" aria-current={isPlayground ? 'page' : undefined}>
+                How it works
+              </a>
+              <a href="/privacy" aria-current={isPrivacy ? 'page' : undefined}>
+                Privacy
+              </a>
+            </nav>
+          )}
 
           <div className="ct-header-right">
+            {homeBackground && (
+              <a className="landing-bills" href="/app">
+                Your bills
+              </a>
+            )}
             {isEvidenceArea ? (
               <span className="ct-env-pill ct-env-pill--replay" aria-label="Environment">
                 <span className="ct-env-dot" aria-hidden="true" />
@@ -114,7 +127,7 @@ export function AppShell({
               href="/create"
               aria-current={isCreate ? 'page' : undefined}
             >
-              Create a payment
+              {homeBackground ? 'Get started' : 'Create a payment'}
             </a>
 
             <button
@@ -139,6 +152,7 @@ export function AppShell({
               type="button"
               className="ct-mobile-menu-dismiss"
               aria-label="Close navigation menu"
+              tabIndex={-1}
               onClick={closeMenu}
             />
             <div
@@ -184,17 +198,39 @@ export function AppShell({
                 <a href="/app" aria-current={isAppArea ? 'page' : undefined}>
                   Your bills
                 </a>
-                <a href="/playground" aria-current={isPlayground ? 'page' : undefined}>
+                <a
+                  href={homeBackground ? '#how-it-works' : '/playground'}
+                  onClick={() => {
+                    setMenuOpenForPath(null)
+                  }}
+                  aria-current={isPlayground ? 'page' : undefined}
+                >
                   How it works
                 </a>
-                <a href="/privacy" aria-current={isPrivacy ? 'page' : undefined}>
+                <a
+                  href={homeBackground ? '#privacy' : '/privacy'}
+                  onClick={() => {
+                    setMenuOpenForPath(null)
+                  }}
+                  aria-current={isPrivacy ? 'page' : undefined}
+                >
                   Privacy
                 </a>
+                {homeBackground && (
+                  <a
+                    href="#faq"
+                    onClick={() => {
+                      setMenuOpenForPath(null)
+                    }}
+                  >
+                    FAQ
+                  </a>
+                )}
                 <a href="/circles" aria-current={isCirclesArea ? 'page' : undefined}>
-                  Circles
+                  Groups
                 </a>
                 <a href="/merchant" aria-current={isMerchantArea ? 'page' : undefined}>
-                  Merchant portal
+                  Invoices
                 </a>
                 <a href="/evidence" aria-current={isEvidenceArea ? 'page' : undefined}>
                   Verification &amp; audits
@@ -209,21 +245,18 @@ export function AppShell({
         ) : null}
       </header>
 
-      <main id="main" tabIndex={-1} className="ct-main">
+      <main id="main" tabIndex={-1} className="ct-main" inert={menuOpen}>
         {children}
       </main>
 
-      <footer className="ct-footer">
+      <footer className="ct-footer" inert={menuOpen}>
         <div className="ct-footer-grid">
           <div className="ct-footer-brand">
             <span className="ct-brand">
               <FoldMark size={22} />
               <span>CoverTogether</span>
             </span>
-            <p className="ct-footer-note">
-              Four people covering one bill in private. Test assets only on BNB Smart Chain testnet
-              (chain 97).
-            </p>
+            <p className="ct-footer-note">Split one bill in private. Testnet assets only.</p>
           </div>
 
           <div className="ct-footer-col">
@@ -236,10 +269,10 @@ export function AppShell({
                 <a href="/create">Create a payment</a>
               </li>
               <li>
-                <a href="/circles">Circles</a>
+                <a href="/circles">Groups</a>
               </li>
               <li>
-                <a href="/merchant">Merchant portal</a>
+                <a href="/merchant">Invoices</a>
               </li>
             </ul>
           </div>
@@ -264,10 +297,8 @@ export function AppShell({
         </div>
 
         <div className="ct-footer-bottom">
-          <span>
-            Encrypted amounts protect budgets; wallet addresses, timestamps, and gas remain public.
-          </span>
-          <span>BNB Smart Chain testnet · cUSDCMock test assets</span>
+          <span>Limits stay private; addresses, timing, and gas stay public.</span>
+          <span>BNB testnet · cUSDCMock</span>
         </div>
       </footer>
     </div>

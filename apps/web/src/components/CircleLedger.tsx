@@ -118,17 +118,16 @@ export function CircleDateSlip({
     return (
       <section className="ct-circle-dateslip ct-circle-dateslip--empty" aria-label="Next due date">
         <div className="ct-circle-dateslip-head">
-          <span className="ct-circle-scope">Applies next cycle</span>
+          <span className="ct-circle-scope">Applies next bill</span>
         </div>
         <div className="ct-circle-dateslip-empty">
           <ClockIcon size={20} />
           <div>
             <p className="ct-subsection-title" style={{ margin: 0 }}>
-              No next cycle scheduled
+              No next bill scheduled
             </p>
             <p className="ct-muted" style={{ marginTop: '0.25rem' }}>
-              The organizer must publish a future template with a due date later than the last
-              opened cycle before a new round can start.
+              The organizer must set a future template before starting another bill.
             </p>
           </div>
         </div>
@@ -139,10 +138,10 @@ export function CircleDateSlip({
   const parts = formatDateSlipParts(dueUnixSeconds)
 
   return (
-    <section className="ct-circle-dateslip" aria-label="Next cycle due date">
+    <section className="ct-circle-dateslip" aria-label="Next bill due date">
       <div className="ct-circle-dateslip-head">
-        <span className="ct-circle-scope">Applies next cycle</span>
-        <span className="ct-muted ct-num">Cycle {nextCycle.toString()}</span>
+        <span className="ct-circle-scope">Applies next bill</span>
+        <span className="ct-muted ct-num">Bill #{nextCycle.toString()}</span>
       </div>
 
       <div className="ct-circle-dateslip-body">
@@ -162,10 +161,7 @@ export function CircleDateSlip({
         </div>
       </div>
 
-      <p className="ct-hint">
-        Upcoming estimate only. No money is locked or requested until this cycle opens and each
-        member submits fresh consent.
-      </p>
+      <p className="ct-hint">Estimate only. Nothing locks until members approve this bill.</p>
     </section>
   )
 }
@@ -195,7 +191,7 @@ export function CircleRotationStrip({
         <p className="ct-label" style={{ margin: 0 }}>
           {label}
         </p>
-        <span className="ct-hint">Cycle {cycle.toString()}</span>
+        <span className="ct-hint">Bill #{cycle.toString()}</span>
       </div>
       <ol className="ct-circle-rotation-list">
         {ordered.map((owner, index) => {
@@ -228,10 +224,7 @@ export function CircleRotationStrip({
           )
         })}
       </ol>
-      <p className="ct-hint">
-        Each new cycle rotates the first rounding position by one slot so no single wallet carries
-        leftover smallest units every month.
-      </p>
+      <p className="ct-hint">Rotates by 1 each bill to share rounding remainders fairly.</p>
     </div>
   )
 }
@@ -291,7 +284,7 @@ export function CirclePreferenceCard({
     <section className="ct-panel ct-stack--sm" aria-labelledby="circle-pref-heading">
       <div className="ct-circle-section-head">
         <div>
-          <span className="ct-circle-scope">Applies next cycle</span>
+          <span className="ct-circle-scope">Applies next bill</span>
           <h2
             id="circle-pref-heading"
             className="ct-subsection-title"
@@ -314,8 +307,7 @@ export function CirclePreferenceCard({
       </div>
 
       <p className="ct-muted">
-        Only your wallet can read or update this encrypted note. Saving a limit here{' '}
-        <strong>never approves spending, funds a round, or enables autopay</strong>.
+        Only you can read this. Saving here <strong>never moves funds or turns on autopay</strong>.
       </p>
 
       {!walletConnected ? (
@@ -346,16 +338,14 @@ export function CirclePreferenceCard({
         <div className="ct-notice" role="status">
           <LockIcon size={18} />
           <span>
-            This wallet is not on the upcoming Circle roster. You can still inspect past rounds you
-            funded and claim any remaining returns from their receipts.
+            This wallet is not in this group. You can still inspect past rounds you funded and claim
+            any returns from their receipts.
           </span>
         </div>
       ) : membership === 'invited' ? (
         <div className="ct-notice" role="status">
           <ClockIcon size={18} />
-          <span>
-            Accept your invitation below before saving a private preference for upcoming cycles.
-          </span>
+          <span>Accept your invite below before saving a limit for future bills.</span>
         </div>
       ) : (
         <div className="ct-stack--sm">
@@ -387,10 +377,7 @@ export function CirclePreferenceCard({
           {viewState === 'denied' ? (
             <div className="ct-notice ct-notice--danger" role="alert">
               <AlertIcon />
-              <span>
-                Permission denied. Only the owner of this membership slot can decrypt its saved
-                preference.
-              </span>
+              <span>Permission denied. Only this member can read their saved limit.</span>
             </div>
           ) : null}
 
@@ -423,7 +410,7 @@ export function CirclePreferenceCard({
           <div className="ct-stack--sm">
             <MoneyField
               id="circle-future-limit"
-              label="Update preference for next cycle"
+              label="Update limit for next bill"
               value={draftValue}
               onChange={(next) => {
                 onDraftChange(next)
@@ -540,11 +527,10 @@ export function CircleHistoryTable({
       <div className="ct-circle-history-head">
         <div>
           <h2 id="circle-history-heading" className="ct-section-title" style={{ margin: 0 }}>
-            Past cycles &amp; history
+            Past bills &amp; history
           </h2>
           <p className="ct-muted" style={{ marginTop: '0.25rem' }}>
-            Public outcomes only. Personal charges and returns stay inside each cycle&apos;s private
-            receipt—even after you leave or someone replaces your spot.
+            Public outcomes only. Personal charges and returns stay inside each bill&apos;s receipt.
           </p>
         </div>
         <button
@@ -579,12 +565,12 @@ export function CircleHistoryTable({
           // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- WCAG scrollable table region
           tabIndex={0}
           role="region"
-          aria-label="Circle cycle history"
+          aria-label="Group bill history"
         >
           <table className="ct-table ct-circle-table">
             <thead>
               <tr>
-                <th scope="col">Cycle</th>
+                <th scope="col">Bill</th>
                 <th scope="col">Date</th>
                 <th scope="col" className="num">
                   Invoice
@@ -603,8 +589,8 @@ export function CircleHistoryTable({
                   entry.owners?.some((o) => o.toLowerCase() === connectedAccount.toLowerCase())
                 return (
                   <tr key={`${entry.cycle.toString()}-${entry.round}`}>
-                    <td data-label="Cycle">
-                      <strong className="ct-num">Cycle {entry.cycle.toString()}</strong>
+                    <td data-label="Bill">
+                      <strong className="ct-num">Bill #{entry.cycle.toString()}</strong>
                       {entry.deadline ? (
                         <span className="ct-circle-sub">{formatMonthYear(entry.deadline)}</span>
                       ) : null}
@@ -663,7 +649,7 @@ export function CircleHistoryTable({
             disabled={loading}
             onClick={onLoadMore}
           >
-            Load older cycles
+            Load older bills
           </button>
         </div>
       ) : null}
@@ -673,7 +659,7 @@ export function CircleHistoryTable({
       <form className="ct-circle-lookup" onSubmit={submitLookup} noValidate>
         <div className="ct-field">
           <label className="ct-label" htmlFor="circle-lookup-input">
-            Look up a cycle directly
+            Look up a bill directly
           </label>
           <div className="ct-circle-lookup-row">
             <input
@@ -691,11 +677,11 @@ export function CircleHistoryTable({
               }}
             />
             <button type="submit" className="ct-btn ct-btn--secondary" disabled={lookupBusy}>
-              {lookupBusy ? 'Checking...' : 'Find cycle'}
+              {lookupBusy ? 'Checking...' : 'Find bill'}
             </button>
           </div>
           <p className="ct-hint" id="circle-lookup-hint">
-            Queries the Circle contract directly—works even when event logs are unavailable.
+            Works even if history fails to load.
           </p>
           {inputError ? (
             <p className="ct-error" id="circle-lookup-error" role="alert">
@@ -715,7 +701,7 @@ export function CircleHistoryTable({
       {lookupResult ? (
         <div className="ct-recovery-box ct-recovery-box--positive" role="status">
           <p className="ct-recovery-title">
-            Found Cycle {lookupResult.cycle.toString()} ·{' '}
+            Found Bill #{lookupResult.cycle.toString()} ·{' '}
             {circleOutcomeBadge(lookupResult.phase).label}
           </p>
           <p className="ct-recovery-copy">

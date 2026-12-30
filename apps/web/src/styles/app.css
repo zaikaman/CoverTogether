@@ -24,14 +24,7 @@ body {
 }
 
 .ct-body-home {
-  background:
-    radial-gradient(
-      ellipse 90% 52% at 50% 0%,
-      #ddf3e8 0%,
-      rgba(221, 243, 232, 0.45) 45%,
-      #faf9f5 78%
-    ),
-    var(--ct-canvas);
+  background: white;
 }
 
 a {
@@ -271,69 +264,10 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
-/* Home opening */
 .ct-table .ct-sheet-status,
-.ct-mini-sheet-head .ct-sheet-status,
 .ct-evidence-row .ct-sheet-status,
 .ct-page-head .ct-sheet-status {
   margin-top: 0;
-}
-
-.ct-hero {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--ct-space-3);
-  padding-top: clamp(0.25rem, 1.5vh, 1.25rem);
-}
-
-.ct-hero-copy {
-  max-width: 56rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--ct-space-4);
-}
-
-.ct-hero-stage {
-  width: 100%;
-  max-width: 70rem;
-  margin-top: var(--ct-space-2);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 26rem) minmax(0, 1fr);
-  align-items: end;
-  gap: clamp(0.75rem, 2vw, 2rem);
-}
-
-.ct-hero-art-side {
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  min-width: 0;
-}
-
-.ct-hero-art-compact {
-  display: none;
-  width: 100%;
-  max-width: 22rem;
-  margin: 0 auto;
-}
-
-.ct-hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: var(--ct-space-3) var(--ct-space-4);
-  margin-top: var(--ct-space-3);
-}
-
-.ct-hero-footnote {
-  font-size: 0.9rem;
-  color: var(--ct-muted);
-  margin: var(--ct-space-1) 0 0;
-  max-width: 56ch;
 }
 
 /* Buttons */
@@ -1436,20 +1370,6 @@ textarea {
   .ct-split--invite {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .ct-hero-stage {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 26rem;
-    gap: var(--ct-space-3);
-  }
-
-  .ct-hero-art-side {
-    display: none;
-  }
-
-  .ct-hero-art-compact {
-    display: block;
-  }
 }
 
 @media (max-width: 640px) {
@@ -1464,16 +1384,6 @@ textarea {
 
   .ct-btn-row > .ct-btn {
     width: 100%;
-  }
-
-  .ct-hero-actions {
-    width: 100%;
-    flex-direction: column;
-  }
-
-  .ct-hero-actions .ct-btn {
-    width: 100%;
-    max-width: 22rem;
   }
 }
 
@@ -1537,199 +1447,26 @@ textarea {
   animation-delay: 110ms;
 }
 
-.ct-group-svg {
-  width: 100%;
-  max-width: 15.625rem;
+.person-0 {
+  --tint: #a4e6c1;
+}
+.person-1 {
+  --tint: #ffe391;
+}
+.person-2 {
+  --tint: #a9d7fa;
+}
+.person-3 {
+  --tint: #ffc3cf;
+}
+.portrait {
+  width: 2.5rem;
   height: auto;
-  display: block;
-}
-
-.ct-hero-art-compact .ct-group-svg {
-  max-width: 21rem;
-  margin-inline: auto;
-}
-
-.ct-portrait-svg {
   flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
   border-radius: 50%;
-  border: 1px solid var(--ct-rule);
 }
-
-.ct-sheet-link {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-  border-radius: var(--ct-radius-sheet);
-}
-
-.ct-sheet-link:hover .ct-sheet {
-  transform: translateY(-2px);
-}
-
-.ct-sheet-link:focus-visible {
-  outline: 3px solid var(--ct-focus);
-  outline-offset: 4px;
-}
-
-/* Home narrative bands */
-.ct-home-flow {
-  display: grid;
-  gap: clamp(3.25rem, 7vw, 6.25rem);
-}
-
-.ct-story-band {
-  width: 100%;
-}
-
-.ct-story-head {
-  max-width: 44rem;
-}
-
-.ct-story-split {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: clamp(1.5rem, 4vw, 3.5rem);
-  align-items: center;
-}
-
-.ct-mini-sheet-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--ct-space-2);
-}
-
-/* Evergreen privacy band (Fruitful contrast shift) */
-.ct-evergreen-band {
-  background: var(--ct-evergreen);
-  color: var(--ct-canvas);
-  border-radius: var(--ct-radius-sheet);
-  padding: clamp(1.75rem, 4.5vw, 3.5rem);
-}
-
-.ct-evergreen-inner {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: clamp(1.5rem, 4vw, 3rem);
-  align-items: center;
-}
-
-.ct-evergreen-title {
-  font-size: clamp(1.5rem, 3vw, 2.25rem);
-  line-height: 1.12;
-  letter-spacing: -0.03em;
-  font-weight: 650;
-  color: #faf9f5;
-  margin: 0;
-}
-
-.ct-evergreen-lead {
-  color: #dcebe3;
-  font-size: 1.0625rem;
-  line-height: 1.55;
-  margin: 0;
-  max-width: 46ch;
-}
-
-.ct-toggle-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ct-space-2);
-  margin-top: var(--ct-space-2);
-}
-
-.ct-toggle-btn {
-  min-height: 2.75rem;
-  padding: 0.55rem 1rem;
-  border-radius: var(--ct-radius-control);
-  border: 1.5px solid #8dbca6;
-  background: transparent;
-  color: #faf9f5;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.ct-toggle-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.ct-toggle-btn--active {
-  background: #faf9f5;
-  color: var(--ct-evergreen);
-  border-color: #faf9f5;
-}
-
-.ct-evergreen-band :focus-visible {
-  outline: 3px solid var(--ct-butter);
-  outline-offset: 2px;
-}
-
-.ct-evergreen-card {
-  background: rgba(250, 249, 245, 0.08);
-  border: 1px solid rgba(250, 249, 245, 0.22);
-  border-radius: var(--ct-radius-sheet);
-  padding: clamp(1.25rem, 2.5vw, 1.75rem);
-  display: grid;
-  gap: var(--ct-space-4);
-}
-
-.ct-evergreen-card-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--ct-space-2);
-  font-size: 0.875rem;
-  color: #d7ebe0;
-}
-
-.ct-evergreen-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.25rem 0.65rem;
-  border-radius: var(--ct-radius-pill);
-  background: rgba(221, 243, 232, 0.16);
-  color: #faf9f5;
-  font-weight: 600;
-}
-
-.ct-evergreen-ledger {
-  margin: 0;
-  display: grid;
-  gap: var(--ct-space-3);
-}
-
-.ct-evergreen-ledger > div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--ct-space-2);
-  padding-bottom: var(--ct-space-3);
-  border-bottom: 1px solid rgba(250, 249, 245, 0.16);
-}
-
-.ct-evergreen-ledger > div:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.ct-evergreen-ledger dt {
-  color: #d7ebe0;
-  font-size: 0.9375rem;
-}
-
-.ct-evergreen-ledger dd {
-  margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 650;
-  color: #faf9f5;
-  font-variant-numeric: tabular-nums;
+.ct-sc-person .portrait {
+  width: 2.75rem;
 }
 
 /* Evidence row list (Fold quiet ledger) */
@@ -1869,7 +1606,7 @@ textarea {
     background-color 140ms ease-out;
 }
 
-.ct-preset-btn:hover {
+.ct-preset-btn:hover:not(.ct-preset-btn--active) {
   border-color: var(--ct-evergreen);
   background: var(--ct-mint-soft);
 }
@@ -2131,8 +1868,6 @@ textarea {
 }
 
 @media (max-width: 960px) {
-  .ct-story-split,
-  .ct-evergreen-inner,
   .ct-pg-grid {
     grid-template-columns: minmax(0, 1fr);
   }

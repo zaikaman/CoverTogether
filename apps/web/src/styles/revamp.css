@@ -553,7 +553,7 @@
     border-color var(--ct-dur-fast) var(--ct-ease-out);
 }
 
-.ct-chip-btn:hover {
+.ct-chip-btn:hover:not(.ct-chip-btn--active) {
   background: var(--ct-mint);
   border-color: var(--ct-evergreen);
 }
@@ -1102,7 +1102,7 @@
     color var(--ct-dur-fast) var(--ct-ease-out);
 }
 
-.ct-filter-pill:hover {
+.ct-filter-pill:hover:not(.ct-filter-pill--active) {
   border-color: var(--ct-evergreen);
   background: var(--ct-mint-soft);
 }
@@ -2609,7 +2609,7 @@
     color var(--ct-dur-fast) var(--ct-ease-out);
 }
 
-.ct-calc-pill:hover {
+.ct-calc-pill:hover:not(.ct-calc-pill--active) {
   border-color: var(--ct-evergreen);
   background: var(--ct-mint-soft);
 }
@@ -2618,6 +2618,11 @@
   background: var(--ct-evergreen);
   border-color: var(--ct-evergreen);
   color: #faf9f5;
+}
+
+.ct-calc-pill--active:hover {
+  background: var(--ct-evergreen-deep);
+  border-color: var(--ct-evergreen-deep);
 }
 
 .ct-calc-pill--active .ct-preset-dot--paid {
@@ -2830,6 +2835,305 @@
   background: #ffffff;
   color: var(--ct-evergreen);
   box-shadow: var(--ct-shadow-xs);
+}
+
+/* ==========================================================================
+   Ultra-Calm Single-Card Calculator (/playground)
+   One folded white card inside the dashboard shell: scenario dropdown,
+   big bill total, 4 sleek limit rows with inline outcome, and collapsible
+   "Who sees what" / "Bill & extras" drawers.
+   ========================================================================== */
+.ct-sc {
+  width: 100%;
+  max-width: 49rem;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.ct-sc-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+  padding: clamp(16px, 2.4vw, 22px) clamp(16px, 2.8vw, 28px);
+}
+
+.ct-sc-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding-right: 2.25rem;
+  min-width: 0;
+}
+
+.ct-sc-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.ct-sc-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ct-sc-select {
+  min-height: 2.15rem;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--ct-radius-pill);
+  border: 1px solid var(--ct-rule);
+  background: var(--ct-canvas);
+  color: var(--ct-evergreen);
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ct-sc-select:hover {
+  border-color: var(--ct-evergreen);
+}
+
+.ct-sc-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.15rem;
+  padding: 0 0.7rem;
+  border-radius: var(--ct-radius-pill);
+  border: 1px solid var(--ct-rule);
+  background: #ffffff;
+  color: var(--ct-muted);
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex: none;
+  transition:
+    color var(--ct-dur-fast) var(--ct-ease-out),
+    border-color var(--ct-dur-fast) var(--ct-ease-out);
+}
+
+.ct-sc-reset:hover {
+  color: var(--ct-evergreen);
+  border-color: var(--ct-evergreen);
+}
+
+.ct-sc-hero {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.35rem;
+  padding: 0 0 0.65rem;
+  border-bottom: 1px solid var(--ct-rule-soft);
+}
+
+.ct-sc-amount {
+  margin: 0;
+  font-size: clamp(2.15rem, 4.4vw, 2.85rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+  color: var(--ct-evergreen);
+}
+
+.ct-sc-summary {
+  margin: 0.1rem 0 0;
+  max-width: 48ch;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--ct-muted);
+}
+
+.ct-sc-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.ct-sc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 7.25rem) minmax(0, 1fr) minmax(0, 5.75rem);
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.45rem;
+  border-radius: 0.85rem;
+  min-width: 0;
+  transition: background-color 180ms var(--ct-ease-out);
+}
+
+.ct-sc-row + .ct-sc-row {
+  border-top: 1px solid var(--ct-rule-soft);
+}
+
+.ct-sc-row--sponsor {
+  background: var(--ct-canvas);
+}
+
+.ct-sc-person {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.ct-sc-name {
+  display: block;
+  font-size: 0.96875rem;
+  font-weight: 650;
+  color: var(--ct-evergreen);
+  line-height: 1.2;
+}
+
+.ct-sc-sub {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--ct-muted);
+}
+
+.ct-sc-limit {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.ct-sc-money {
+  min-height: 2.3rem;
+  background: var(--ct-canvas);
+}
+
+.ct-sc-money .ct-money-input--compact {
+  min-height: 2.1rem;
+  padding-block: 0.2rem;
+}
+
+.ct-sc-outcome {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+  gap: 0.08rem;
+  white-space: nowrap;
+}
+
+.ct-sc-outcome strong {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ct-evergreen);
+}
+
+.ct-sc-outcome span {
+  font-size: 0.78rem;
+  color: var(--ct-muted);
+}
+
+.ct-sc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--ct-rule-soft);
+}
+
+.ct-sc-meta {
+  font-size: 0.82rem;
+  color: var(--ct-muted);
+}
+
+.ct-sc-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.ct-sc-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0 0.75rem;
+  border-radius: var(--ct-radius-pill);
+  border: 1px solid var(--ct-rule);
+  background: #ffffff;
+  color: var(--ct-evergreen);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--ct-dur-fast) var(--ct-ease-out),
+    border-color var(--ct-dur-fast) var(--ct-ease-out);
+}
+
+.ct-sc-toggle:hover:not(.ct-sc-toggle--active) {
+  background: var(--ct-mint-soft);
+  border-color: var(--ct-evergreen);
+  color: var(--ct-evergreen);
+}
+
+.ct-sc-toggle--active {
+  background: var(--ct-evergreen);
+  border-color: var(--ct-evergreen);
+  color: #faf9f5;
+}
+
+.ct-sc-toggle--active:hover {
+  background: var(--ct-evergreen-deep);
+  border-color: var(--ct-evergreen-deep);
+  color: #faf9f5;
+}
+
+.ct-sc-drawer {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--ct-canvas);
+  border: 1px solid var(--ct-rule-soft);
+}
+
+.ct-sc-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 600px) {
+  .ct-sc-top {
+    padding-right: 0;
+  }
+
+  .ct-sc-controls {
+    width: 100%;
+  }
+
+  .ct-sc-select {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .ct-sc-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.45rem 0.75rem;
+    padding: 0.7rem 0.15rem;
+  }
+
+  .ct-sc-limit {
+    grid-column: 1 / -1;
+    order: 3;
+  }
 }
 
 .ct-calc-foot {

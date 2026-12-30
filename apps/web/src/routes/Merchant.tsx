@@ -33,9 +33,9 @@ import {
   ShieldIcon,
 } from '../components/Icons.js'
 import { InvoiceSheet, type InvoiceStatusTone } from '../components/InvoiceSheet.js'
-import { ModeHeader } from '../components/ModeHeader.js'
 import { MoneyField } from '../components/MoneyField.js'
 import { QrCode } from '../components/QrCode.js'
+import { WorkspaceLayout } from '../components/WorkspaceLayout.js'
 import {
   LIVE_FUNDING_ENABLED,
   BSC_TESTNET_EXPLORER,
@@ -205,7 +205,7 @@ function describeMerchantPhase(phase: string): {
       return {
         label: 'Unable to verify',
         tone: 'danger',
-        summary: 'Current state could not be verified from a fresh canonical block.',
+        summary: 'Current state could not be verified live on chain.',
       }
   }
 }
@@ -476,7 +476,7 @@ export function Merchant({ initialRound }: { initialRound?: string | undefined }
       if (!checksummed) {
         setTrack({
           kind: 'error',
-          message: 'Enter a valid nonzero checksummed round address on chain 97.',
+          message: 'Enter a valid 0x round address.',
         })
         setReceipt(null)
         return
@@ -750,7 +750,7 @@ export function Merchant({ initialRound }: { initialRound?: string | undefined }
 
     const recipient = tryChecksum(recipientInput.trim())
     if (!recipient) {
-      errors.recipient = 'Enter a valid nonzero checksummed recipient address.'
+      errors.recipient = 'Enter a valid 0x recipient address.'
     }
 
     let price = 0n
@@ -768,7 +768,7 @@ export function Merchant({ initialRound }: { initialRound?: string | undefined }
     const seen = new Map<string, number[]>()
     parsedOwners.forEach((addr, idx) => {
       if (!addr) {
-        ownerErrors[idx] = 'Enter a valid checksummed wallet address.'
+        ownerErrors[idx] = 'Enter a valid 0x wallet address.'
       } else {
         const key = addr.toLowerCase()
         const list = seen.get(key) ?? []
@@ -800,7 +800,7 @@ export function Merchant({ initialRound }: { initialRound?: string | undefined }
 
     const saltTrimmed = saltInput.trim()
     if (!isHash(saltTrimmed) || /^0x0+$/.test(saltTrimmed)) {
-      errors.salt = 'Enter a nonzero 32-byte hex salt.'
+      errors.salt = 'Enter a valid 32-byte hex ID.'
     }
 
     setCreateErrors(errors)
@@ -883,128 +883,117 @@ export function Merchant({ initialRound }: { initialRound?: string | undefined }
   const wrongNetwork = wallet.connected && wallet.chainId !== 97
   const phaseInfo = track.kind === 'loaded' ? describeMerchantPhase(track.effectivePhase) : null
 
+  const walletHeaderControl = !wallet.connected ? (
+    <button
+      type="button"
+      className="ct-btn ct-btn--secondary ct-btn--sm"
+      onClick={() => {
+        void connectWallet()
+      }}
+    >
+      Connect wallet
+    </button>
+  ) : (
+    <div className="ct-wallet-chip">
+      <span className={`ct-env-dot${wrongNetwork ? ' ct-env-dot--warn' : ''}`} aria-hidden="true" />
+      <span className="ct-mono">
+        {wallet.account?.slice(0, 6)}…{wallet.account?.slice(-4)}
+      </span>
+      {wrongNetwork ? (
+        <button
+          type="button"
+          className="ct-chip-btn"
+          onClick={() => {
+            void switchToTestnet()
+          }}
+        >
+          Switch to BNB testnet
+        </button>
+      ) : (
+        <span className="ct-wallet-net">BNB testnet</span>
+      )}
+      <button type="button" className="ct-btn ct-btn--quiet ct-btn--sm" onClick={disconnectWallet}>
+        Disconnect
+      </button>
+    </div>
+  )
+
   return (
-    <div className="ct-merchant-shell ct-stack">
-      <ModeHeader
-        mode="live"
-        identifier={track.kind === 'loaded' ? track.status.round : undefined}
-        identifierLabel="Round"
-        secondaryNote={
-          fundingEnabled
-            ? 'Merchant portal on chain 97 using @covertogether/merchant. No contributor budgets enter this view.'
-            : 'Public browser publishing and claiming are paused. Live verification and receipt exports remain available signed out.'
-        }
-      />
+    <WorkspaceLayout
+      pathname={window.location.pathname}
+      title="Invoices"
+      subtitle="Send a bill, check if it's covered, and claim payment"
+      headerRight={walletHeaderControl}
+    >
+      <div className="ct-merchant-shell ct-stack">
+        <h1 className="sr-only">Invoices</h1>
 
-      <header className="ct-merchant-head">
-        <div className="ct-stack--xs">
-          <h1 className="ct-page-title">Merchant portal</h1>
-          <p className="ct-lead">
-            Issue timed-lock invoices, share invite links, verify locked coverage signed out, and
-            export confirmed public receipts without seeing contributor budgets.
-          </p>
+        {!fundingEnabled ? (
+          <div className="ct-notice ct-notice--warning" role="status">
+            <LockIcon size={18} />
+            <span>
+              Publishing and claiming are paused. You can still check invoices and receipts.
+            </span>
+          </div>
+        ) : null}
+
+        {walletNotice ? (
+          <div className={`ct-notice ct-notice--${walletNotice.tone}`} role="status">
+            <AlertIcon size={18} />
+            <span>{walletNotice.text}</span>
+          </div>
+        ) : null}
+
+        <div className="sr-only" role="status" aria-live="polite">
+          {announcement}
         </div>
 
-        <div className="ct-merchant-wallet">
-          {!wallet.connected ? (
-            <button
-              type="button"
-              className="ct-btn ct-btn--secondary ct-btn--sm"
-              onClick={() => {
-                void connectWallet()
-              }}
-            >
-              Connect merchant wallet
-            </button>
-          ) : (
-            <div className="ct-merchant-wallet-connected">
-              <span className="ct-mono">
-                {wallet.account?.slice(0, 6)}…{wallet.account?.slice(-4)}
-              </span>
-              <span className="ct-muted">
-                {wallet.chainId === 97 ? 'Chain 97' : `Wrong chain (${String(wallet.chainId)})`}
-              </span>
-              {wrongNetwork ? (
-                <button
-                  type="button"
-                  className="ct-btn ct-btn--primary ct-btn--sm"
-                  onClick={() => {
-                    void switchToTestnet()
-                  }}
-                >
-                  Switch to BNB testnet
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="ct-btn ct-btn--quiet ct-btn--sm"
-                onClick={disconnectWallet}
-              >
-                Disconnect
-              </button>
-            </div>
-          )}
-        </div>
-      </header>
-
-      {walletNotice ? (
-        <div className={`ct-notice ct-notice--${walletNotice.tone}`} role="status">
-          <AlertIcon size={18} />
-          <span>{walletNotice.text}</span>
-        </div>
-      ) : null}
-
-      <div className="sr-only" role="status" aria-live="polite">
-        {announcement}
-      </div>
-
-      <div className="ct-merchant-tabs" role="tablist" aria-label="Merchant views">
-        <button
-          id="merchant-tab-track"
-          type="button"
-          role="tab"
-          aria-selected={tab === 'track'}
-          aria-controls="merchant-panel-track"
-          className={`ct-merchant-tab${tab === 'track' ? ' ct-merchant-tab--active' : ''}`}
-          onClick={() => {
-            setTab('track')
-          }}
-        >
-          Track &amp; verify
-        </button>
-        <button
-          id="merchant-tab-create"
-          type="button"
-          role="tab"
-          aria-selected={tab === 'create'}
-          aria-controls="merchant-panel-create"
-          className={`ct-merchant-tab${tab === 'create' ? ' ct-merchant-tab--active' : ''}`}
-          onClick={() => {
-            setTab('create')
-          }}
-        >
-          Create invoice
-        </button>
-      </div>
-
-      {tab === 'track' ? (
-        <section
-          id="merchant-panel-track"
-          role="tabpanel"
-          aria-labelledby="merchant-tab-track"
-          className="ct-stack"
-        >
-          <form
-            className="ct-panel ct-stack--sm"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void loadRound(roundInput, { resetPin: true, announce: true })
+        <div className="ct-merchant-tabs" role="tablist" aria-label="Invoice views">
+          <button
+            id="merchant-tab-track"
+            type="button"
+            role="tab"
+            aria-selected={tab === 'track'}
+            aria-controls="merchant-panel-track"
+            className={`ct-merchant-tab${tab === 'track' ? ' ct-merchant-tab--active' : ''}`}
+            onClick={() => {
+              setTab('track')
             }}
           >
-            <div className="ct-merchant-lookup-grid">
+            Check &amp; claim
+          </button>
+          <button
+            id="merchant-tab-create"
+            type="button"
+            role="tab"
+            aria-selected={tab === 'create'}
+            aria-controls="merchant-panel-create"
+            className={`ct-merchant-tab${tab === 'create' ? ' ct-merchant-tab--active' : ''}`}
+            onClick={() => {
+              setTab('create')
+            }}
+          >
+            Create invoice
+          </button>
+        </div>
+
+        {tab === 'track' ? (
+          <section
+            id="merchant-panel-track"
+            role="tabpanel"
+            aria-labelledby="merchant-tab-track"
+            className="ct-stack"
+          >
+            <form
+              className="ct-panel ct-stack--sm"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void loadRound(roundInput, { resetPin: true, announce: true })
+              }}
+            >
               <div className="ct-field">
                 <label htmlFor="merchant-round-input" className="ct-label">
-                  Timed-lock round address
+                  Invoice address
                 </label>
                 <input
                   id="merchant-round-input"
@@ -1018,874 +1007,872 @@ export function Merchant({ initialRound }: { initialRound?: string | undefined }
                     setRoundInput(event.target.value)
                   }}
                 />
-                <p className="ct-hint">
-                  Paste the invoice round address to check its live payment status.
-                </p>
+                <p className="ct-hint">Paste the address from your invoice link.</p>
               </div>
-              <div className="ct-field">
-                <label htmlFor="merchant-confirm-tx" className="ct-label">
-                  Payout resolution tx (optional)
-                </label>
-                <input
-                  id="merchant-confirm-tx"
-                  className="ct-input ct-input--mono"
-                  type="text"
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="0x... payout resolution hash"
-                  value={confirmationInput}
-                  onChange={(event) => {
-                    setConfirmationInput(event.target.value)
-                  }}
-                />
-                <p className="ct-hint">
-                  Use the payout resolution hash if event search is unavailable or the payment is
-                  over 2,000 blocks old.
-                </p>
+
+              <div className="ct-btn-row">
+                <button type="submit" className="ct-btn ct-btn--primary" disabled={trackBusy}>
+                  <RefreshIcon size={18} />
+                  {trackBusy ? 'Checking...' : 'Check invoice'}
+                </button>
               </div>
-            </div>
 
-            <div className="ct-btn-row">
-              <button type="submit" className="ct-btn ct-btn--primary" disabled={trackBusy}>
-                <RefreshIcon size={18} />
-                {trackBusy ? 'Verifying...' : 'Load & verify invoice'}
-              </button>
-            </div>
-
-            <details
-              className="ct-details"
-              style={{ marginTop: '0.25rem' }}
-              onToggle={(event) => {
-                setShowSampleInvoices(event.currentTarget.open)
-              }}
-            >
-              <summary>Try a sample invoice (optional)</summary>
-              {showSampleInvoices ? (
+              <details className="ct-details" style={{ marginTop: '0.25rem' }}>
+                <summary>Looking up an older receipt?</summary>
                 <div className="ct-details-body">
-                  <p className="ct-muted">
-                    No real invoice handy? Load a past test invoice to preview the verification and
-                    receipt export flow.
-                  </p>
-                  <div className="ct-btn-row">
-                    <button
-                      type="button"
-                      className="ct-btn ct-btn--secondary ct-btn--sm"
-                      onClick={() => {
-                        setRoundInput(RECORDED_PAID_ROUND)
-                        setConfirmationInput(RECORDED_PAID_TX)
-                        void loadRound(RECORDED_PAID_ROUND, { resetPin: true, announce: true })
-                      }}
-                    >
-                      Load sample paid invoice
-                    </button>
-                    <button
-                      type="button"
-                      className="ct-btn ct-btn--quiet ct-btn--sm"
-                      onClick={() => {
-                        setRoundInput(RECORDED_EXPIRED_ROUND)
-                        setConfirmationInput('')
-                        void loadRound(RECORDED_EXPIRED_ROUND, { resetPin: true, announce: true })
-                      }}
-                    >
-                      Load sample expired lock
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-            </details>
-          </form>
-
-          {track.kind === 'error' ? (
-            <div className="ct-notice ct-notice--danger" role="alert">
-              <AlertIcon size={20} />
-              <div className="ct-stack--xs">
-                <strong>Unable to verify invoice.</strong>
-                <span>{track.message}</span>
-                <div>
-                  <button
-                    type="button"
-                    className="ct-btn ct-btn--secondary ct-btn--sm"
-                    onClick={() => {
-                      void loadRound(roundInput, { resetPin: true, announce: true })
-                    }}
-                  >
-                    <RefreshIcon size={16} />
-                    Try again
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          {track.kind === 'loaded' && phaseInfo ? (
-            <div className="ct-split ct-split--invite">
-              <div className="ct-stack">
-                <InvoiceSheet
-                  kicker="CoverTogether merchant invoice · Timed lock"
-                  amount={formatTokenAmount(track.status.terms.price)}
-                  unit={TOKEN_SYMBOL}
-                  statusLabel={phaseInfo.label}
-                  statusTone={phaseInfo.tone}
-                  paid={track.effectivePhase === 'paid'}
-                  claimExpiry={track.status.claimExpiry}
-                  claimBeforeEmphasis={track.effectivePhase !== 'paid'}
-                  claimExpired={track.effectivePhase === 'expired'}
-                  recipient={track.status.terms.recipient}
-                  organizer={track.status.organizer}
-                  assetAddress={track.status.terms.asset}
-                  owners={track.status.terms.owners}
-                  cutoff={track.status.terms.cutoff}
-                  deadline={track.status.terms.deadline}
-                  explorerBaseUrl={BSC_TESTNET_EXPLORER}
-                />
-
-                <section className="ct-panel ct-stack--sm" aria-labelledby="merchant-proof-head">
-                  <h2 id="merchant-proof-head" className="ct-subsection-title">
-                    Verification evidence
-                  </h2>
-                  <p className="ct-muted">
-                    Checked directly against canonical block{' '}
-                    <span className="ct-num">{track.status.observedBlock.toString()}</span>.
-                    Contributor limits, reserve usage, and individual payouts are never exposed.
-                  </p>
-                  <dl className="ct-ledger">
-                    <div className="ct-ledger-row">
-                      <dt>State version</dt>
-                      <dd className="ct-num">{track.status.version.toString()}</dd>
-                    </div>
-                    <div className="ct-ledger-row">
-                      <dt>Verified chain time</dt>
-                      <dd className="ct-mono">{formatUtc(Number(track.status.chainTime))}</dd>
-                    </div>
-                    <div className="ct-ledger-row ct-ledger-row--stacked">
-                      <dt>Issuing factory</dt>
-                      <dd>
-                        <AddressDetails
-                          address={track.status.factory}
-                          label="factory"
-                          explorerBaseUrl={BSC_TESTNET_EXPLORER}
-                        />
-                      </dd>
-                    </div>
-                    <div className="ct-ledger-row ct-ledger-row--stacked">
-                      <dt>Request ID</dt>
-                      <dd className="ct-mono ct-verify-hex">{track.status.requestId}</dd>
-                    </div>
-                    <div className="ct-ledger-row ct-ledger-row--stacked">
-                      <dt>Terms digest</dt>
-                      <dd className="ct-mono ct-verify-hex">{track.status.termsDigest}</dd>
-                    </div>
-                    <div className="ct-ledger-row ct-ledger-row--stacked">
-                      <dt>Observed block hash</dt>
-                      <dd className="ct-mono ct-verify-hex">{track.status.observedBlockHash}</dd>
-                    </div>
-                  </dl>
-                </section>
-              </div>
-
-              <div className="ct-stack">
-                <section
-                  className={`ct-verify-outcome ct-verify-outcome--${phaseInfo.tone}`}
-                  aria-live="polite"
-                >
-                  <div className="ct-verify-outcome-head">
-                    {phaseInfo.tone === 'positive' ? (
-                      <CheckIcon size={20} />
-                    ) : phaseInfo.tone === 'warning' ? (
-                      <ClockIcon size={20} />
-                    ) : phaseInfo.tone === 'danger' ? (
-                      <AlertIcon size={20} />
-                    ) : (
-                      <LockIcon size={20} />
-                    )}
-                    <h2 className="ct-subsection-title" style={{ margin: 0 }}>
-                      {phaseInfo.label}
-                    </h2>
-                  </div>
-                  <p className="ct-recovery-copy">{phaseInfo.summary}</p>
-
-                  {actionNotice ? (
-                    <div className={`ct-notice ct-notice--${actionNotice.tone}`} role="status">
-                      {actionNotice.tone === 'success' ? (
-                        <CheckIcon size={18} />
-                      ) : (
-                        <AlertIcon size={18} />
-                      )}
-                      <span>{actionNotice.text}</span>
-                    </div>
-                  ) : null}
-
-                  {claimTxHash ? (
-                    <p className="ct-muted">
-                      Claim tx: <span className="ct-mono">{claimTxHash}</span>{' '}
-                      <a
-                        className="ct-link-btn"
-                        href={`${BSC_TESTNET_EXPLORER}/tx/${claimTxHash}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <ExternalLinkIcon size={15} />
-                        View
-                      </a>
-                    </p>
-                  ) : null}
-
-                  <div className="ct-btn-row">
-                    <button
-                      type="button"
-                      className="ct-btn ct-btn--secondary ct-btn--sm"
-                      disabled={trackBusy}
-                      onClick={() => {
-                        void loadRound(track.status.round, { announce: true })
-                      }}
-                    >
-                      <RefreshIcon size={16} />
-                      {trackBusy ? 'Refreshing...' : 'Refresh status'}
-                    </button>
-                    <a
-                      className="ct-btn ct-btn--quiet ct-btn--sm"
-                      href={`/verify/${track.status.round}`}
-                    >
-                      Open public verifier
-                    </a>
-                  </div>
-                </section>
-
-                <section className="ct-panel ct-stack--sm" aria-labelledby="merchant-share-head">
-                  <h2 id="merchant-share-head" className="ct-subsection-title">
-                    Share invitation
-                  </h2>
-                  <p className="ct-muted">
-                    Send this public reference to the group. It contains no budgets, notes, or
-                    credentials.
-                  </p>
-                  <div className="ct-url-box">{track.inviteUrl}</div>
-                  <div className="ct-btn-row">
-                    <button
-                      type="button"
-                      className="ct-btn ct-btn--secondary ct-btn--sm"
-                      onClick={() => {
-                        void copyText('invite', track.inviteUrl, 'Invite link')
-                      }}
-                    >
-                      {copiedKey === 'invite' ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-                      {copiedKey === 'invite' ? 'Copied link' : 'Copy invite link'}
-                    </button>
-                    <button
-                      ref={qrTriggerRef}
-                      type="button"
-                      className="ct-btn ct-btn--quiet ct-btn--sm"
-                      onClick={() => {
-                        setQrOpen(true)
-                      }}
-                    >
-                      <QrIcon size={16} />
-                      Show QR code
-                    </button>
-                  </div>
-                </section>
-
-                {track.effectivePhase === 'covered' ? (
-                  <section className="ct-panel ct-stack--sm" aria-labelledby="merchant-claim-head">
-                    <h2 id="merchant-claim-head" className="ct-subsection-title">
-                      Claim locked invoice
-                    </h2>
-                    <p className="ct-muted">
-                      Only the designated recipient wallet can claim before expiry. Caller pays
-                      network gas.
-                    </p>
-                    {!wallet.connected ? (
-                      <button
-                        type="button"
-                        className="ct-btn ct-btn--primary"
-                        onClick={() => {
-                          void connectWallet()
-                        }}
-                      >
-                        Connect recipient wallet
-                      </button>
-                    ) : wrongNetwork ? (
-                      <button
-                        type="button"
-                        className="ct-btn ct-btn--primary"
-                        onClick={() => {
-                          void switchToTestnet()
-                        }}
-                      >
-                        Switch to BNB testnet
-                      </button>
-                    ) : !isRecipientWallet ? (
-                      <div className="ct-notice ct-notice--warning" role="status">
-                        <ShieldIcon size={18} />
-                        <span>
-                          Wrong account connected. Only{' '}
-                          <span className="ct-mono">
-                            {track.status.terms.recipient.slice(0, 6)}…
-                            {track.status.terms.recipient.slice(-4)}
-                          </span>{' '}
-                          can claim this invoice.
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="ct-stack--xs">
-                        {!fundingEnabled ? (
-                          <p className="ct-hint">
-                            Public browser claiming is paused on this preview build. Live coverage
-                            verification remains active.
-                          </p>
-                        ) : null}
-                        <button
-                          ref={claimBtnRef}
-                          type="button"
-                          className="ct-btn ct-btn--primary"
-                          disabled={claimBusy || !fundingEnabled || !track.claimable}
-                          onClick={() => {
-                            void handleClaim()
-                          }}
-                        >
-                          {claimBusy ? 'Submitting claim...' : 'Claim invoice'}
-                        </button>
-                      </div>
-                    )}
-                  </section>
-                ) : null}
-
-                <section className="ct-panel ct-stack--sm" aria-labelledby="merchant-export-head">
-                  <h2 id="merchant-export-head" className="ct-subsection-title">
-                    Export public receipt
-                  </h2>
-                  <p className="ct-muted">
-                    Available only after confirmed full payment. Exports invoice identity, amount,
-                    recipient, asset, and settlement block—never contributor details.
-                  </p>
-
-                  <div className="ct-btn-row">
-                    <button
-                      type="button"
-                      className="ct-btn ct-btn--primary ct-btn--sm"
-                      disabled={exportBusy || track.effectivePhase !== 'paid'}
-                      onClick={() => {
-                        void handleExportReceipt()
-                      }}
-                    >
-                      {exportBusy ? 'Exporting...' : 'Export public receipt'}
-                    </button>
-                  </div>
-
-                  {track.effectivePhase !== 'paid' ? (
-                    <p className="ct-hint">
-                      Exports are blocked until the invoice status is confirmed paid.
-                    </p>
-                  ) : null}
-
-                  {exportError ? (
-                    <div className="ct-notice ct-notice--danger" role="alert">
-                      <AlertIcon size={18} />
-                      <span>{exportError}</span>
-                    </div>
-                  ) : null}
-
-                  {receipt ? (
-                    <div className="ct-stack--xs">
-                      <div className="ct-notice ct-notice--success" role="status">
-                        <CheckIcon size={18} />
-                        <span>
-                          Public receipt confirmed at block{' '}
-                          <span className="ct-num">{receipt.blockNumber}</span>. Zero payer data
-                          included.
-                        </span>
-                      </div>
-                      <pre className="ct-merchant-json" aria-label="Exported public receipt JSON">
-                        {JSON.stringify(receipt, null, 2)}
-                      </pre>
-                      <div className="ct-btn-row">
-                        <button
-                          type="button"
-                          className="ct-btn ct-btn--secondary ct-btn--sm"
-                          onClick={() => {
-                            void copyText(
-                              'receipt',
-                              JSON.stringify(receipt, null, 2),
-                              'Receipt JSON',
-                            )
-                          }}
-                        >
-                          {copiedKey === 'receipt' ? (
-                            <CheckIcon size={16} />
-                          ) : (
-                            <CopyIcon size={16} />
-                          )}
-                          {copiedKey === 'receipt' ? 'Copied JSON' : 'Copy JSON'}
-                        </button>
-                        <button
-                          type="button"
-                          className="ct-btn ct-btn--quiet ct-btn--sm"
-                          onClick={downloadReceipt}
-                        >
-                          Download JSON
-                        </button>
-                      </div>
-                    </div>
-                  ) : null}
-                </section>
-              </div>
-            </div>
-          ) : null}
-        </section>
-      ) : (
-        <section
-          id="merchant-panel-create"
-          role="tabpanel"
-          aria-labelledby="merchant-tab-create"
-          className="ct-split"
-        >
-          <form className="ct-panel ct-stack" onSubmit={validateAndReview} noValidate>
-            {!fundingEnabled ? (
-              <div className="ct-notice ct-notice--warning" role="status">
-                <LockIcon size={18} />
-                <span>
-                  Public browser publishing is paused on this preview build. You can still validate
-                  and preview timed invoice terms before publishing is enabled.
-                </span>
-              </div>
-            ) : null}
-
-            <div className="ct-dash-sec-head" style={{ marginBottom: '0.25rem' }}>
-              <span className="ct-create-step-kicker">Step {merchantStep + 1} of 3</span>
-              <div className="ct-inline-wizard-dashes" aria-hidden="true">
-                {[0, 1, 2].map((i) => (
-                  <span
-                    key={i}
-                    className={`ct-guided-dash${i < merchantStep ? ' ct-guided-dash--done' : i === merchantStep ? ' ct-guided-dash--active' : ''}`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {merchantStep === 0 ? (
-              <fieldset className="ct-fieldset ct-step-enter">
-                <legend className="ct-legend">1. Invoice details</legend>
-                <div className="ct-field">
-                  <label htmlFor="merchant-recipient" className="ct-label">
-                    Recipient wallet address
-                  </label>
-                  <input
-                    id="merchant-recipient"
-                    className="ct-input ct-input--mono"
-                    type="text"
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="0x..."
-                    value={recipientInput}
-                    aria-invalid={createErrors.recipient ? 'true' : undefined}
-                    onChange={(event) => {
-                      setRecipientInput(event.target.value)
-                      setReviewInvoice(null)
-                    }}
-                  />
-                  {createErrors.recipient ? (
-                    <p className="ct-error">{createErrors.recipient}</p>
-                  ) : (
-                    <p className="ct-hint">
-                      Only this wallet can claim locked funds before the claim expiry.
-                    </p>
-                  )}
-                </div>
-
-                <MoneyField
-                  id="merchant-amount"
-                  label="Invoice amount"
-                  unit={TOKEN_SYMBOL}
-                  value={amountInput}
-                  onChange={(val) => {
-                    setAmountInput(val)
-                    setReviewInvoice(null)
-                  }}
-                  error={createErrors.amount ?? null}
-                  hint="Six-decimal cUSDCMock on BNB Smart Chain testnet (chain 97)."
-                />
-              </fieldset>
-            ) : null}
-
-            {merchantStep === 1 ? (
-              <fieldset className="ct-fieldset ct-step-enter">
-                <legend className="ct-legend">2. Four invited wallets (rounding order)</legend>
-                <p className="ct-hint">
-                  Leftover smallest units follow this frozen order, skipping anyone already at their
-                  private limit.
-                </p>
-                {ownersInput.map((ownerVal, index) => (
-                  <div className="ct-merchant-owner-row" key={`owner-${String(index)}`}>
-                    <div className="ct-field" style={{ flex: 1 }}>
-                      <label htmlFor={`merchant-owner-${String(index)}`} className="ct-label">
-                        Wallet {index + 1}
-                      </label>
-                      <input
-                        id={`merchant-owner-${String(index)}`}
-                        className="ct-input ct-input--mono"
-                        type="text"
-                        autoComplete="off"
-                        spellCheck={false}
-                        placeholder="0x..."
-                        value={ownerVal}
-                        aria-invalid={createErrors.owners?.[index] ? 'true' : undefined}
-                        onChange={(event) => {
-                          const next = event.target.value
-                          setOwnersInput((prev) => {
-                            const copy: [string, string, string, string] = [...prev]
-                            copy[index] = next
-                            return copy
-                          })
-                          setReviewInvoice(null)
-                        }}
-                      />
-                      {createErrors.owners?.[index] ? (
-                        <p className="ct-error">{createErrors.owners[index]}</p>
-                      ) : null}
-                    </div>
-                    <div className="ct-merchant-owner-controls">
-                      <button
-                        type="button"
-                        className="ct-btn ct-btn--secondary ct-btn--icon"
-                        aria-label={`Move wallet ${String(index + 1)} up`}
-                        disabled={index === 0}
-                        onClick={() => {
-                          moveOwner(index, -1)
-                        }}
-                      >
-                        <ArrowUpIcon size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="ct-btn ct-btn--secondary ct-btn--icon"
-                        aria-label={`Move wallet ${String(index + 1)} down`}
-                        disabled={index === 3}
-                        onClick={() => {
-                          moveOwner(index, 1)
-                        }}
-                      >
-                        <ArrowDownIcon size={16} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </fieldset>
-            ) : null}
-
-            {merchantStep === 2 ? (
-              <fieldset className="ct-fieldset ct-step-enter">
-                <legend className="ct-legend">3. Deadlines &amp; uniqueness</legend>
-                <div className="ct-merchant-times">
                   <div className="ct-field">
-                    <label htmlFor="merchant-cutoff" className="ct-label">
-                      Funding cutoff (local)
+                    <label htmlFor="merchant-confirm-tx" className="ct-label">
+                      Payout tx hash (optional)
                     </label>
                     <input
-                      id="merchant-cutoff"
-                      className="ct-input"
-                      type="datetime-local"
-                      value={cutoffInput}
-                      aria-invalid={createErrors.cutoff ? 'true' : undefined}
-                      onChange={(event) => {
-                        setCutoffInput(event.target.value)
-                        setReviewInvoice(null)
-                      }}
-                    />
-                    {createErrors.cutoff ? <p className="ct-error">{createErrors.cutoff}</p> : null}
-                  </div>
-                  <div className="ct-field">
-                    <label htmlFor="merchant-deadline" className="ct-label">
-                      Decision deadline (local)
-                    </label>
-                    <input
-                      id="merchant-deadline"
-                      className="ct-input"
-                      type="datetime-local"
-                      value={deadlineInput}
-                      aria-invalid={createErrors.deadline ? 'true' : undefined}
-                      onChange={(event) => {
-                        setDeadlineInput(event.target.value)
-                        setReviewInvoice(null)
-                      }}
-                    />
-                    {createErrors.deadline ? (
-                      <p className="ct-error">{createErrors.deadline}</p>
-                    ) : null}
-                  </div>
-                  <div className="ct-field">
-                    <label htmlFor="merchant-claim-expiry" className="ct-label">
-                      Claim expiry (local)
-                    </label>
-                    <input
-                      id="merchant-claim-expiry"
-                      className="ct-input"
-                      type="datetime-local"
-                      value={claimExpiryInput}
-                      aria-invalid={createErrors.claimExpiry ? 'true' : undefined}
-                      onChange={(event) => {
-                        setClaimExpiryInput(event.target.value)
-                        setReviewInvoice(null)
-                      }}
-                    />
-                    {createErrors.claimExpiry ? (
-                      <p className="ct-error">{createErrors.claimExpiry}</p>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className="ct-field">
-                  <label htmlFor="merchant-salt" className="ct-label">
-                    Publication salt
-                  </label>
-                  <div className="ct-merchant-salt-row">
-                    <input
-                      id="merchant-salt"
+                      id="merchant-confirm-tx"
                       className="ct-input ct-input--mono"
                       type="text"
                       autoComplete="off"
                       spellCheck={false}
-                      value={saltInput}
-                      aria-invalid={createErrors.salt ? 'true' : undefined}
+                      placeholder="0x..."
+                      value={confirmationInput}
                       onChange={(event) => {
-                        setSaltInput(event.target.value)
-                        setReviewInvoice(null)
+                        setConfirmationInput(event.target.value)
                       }}
                     />
+                    <p className="ct-hint">
+                      Only needed for older invoices if automatic lookup fails.
+                    </p>
+                  </div>
+                </div>
+              </details>
+
+              <details
+                className="ct-details"
+                style={{ marginTop: '0.25rem' }}
+                onToggle={(event) => {
+                  setShowSampleInvoices(event.currentTarget.open)
+                }}
+              >
+                <summary>Try a sample invoice (optional)</summary>
+                {showSampleInvoices ? (
+                  <div className="ct-details-body">
+                    <p className="ct-muted">
+                      No real invoice handy? Load a past test invoice to preview the verification
+                      and receipt export flow.
+                    </p>
+                    <div className="ct-btn-row">
+                      <button
+                        type="button"
+                        className="ct-btn ct-btn--secondary ct-btn--sm"
+                        onClick={() => {
+                          setRoundInput(RECORDED_PAID_ROUND)
+                          setConfirmationInput(RECORDED_PAID_TX)
+                          void loadRound(RECORDED_PAID_ROUND, { resetPin: true, announce: true })
+                        }}
+                      >
+                        Load sample paid invoice
+                      </button>
+                      <button
+                        type="button"
+                        className="ct-btn ct-btn--quiet ct-btn--sm"
+                        onClick={() => {
+                          setRoundInput(RECORDED_EXPIRED_ROUND)
+                          setConfirmationInput('')
+                          void loadRound(RECORDED_EXPIRED_ROUND, { resetPin: true, announce: true })
+                        }}
+                      >
+                        Load sample expired lock
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </details>
+            </form>
+
+            {track.kind === 'error' ? (
+              <div className="ct-notice ct-notice--danger" role="alert">
+                <AlertIcon size={20} />
+                <div className="ct-stack--xs">
+                  <strong>Unable to verify invoice.</strong>
+                  <span>{track.message}</span>
+                  <div>
                     <button
                       type="button"
                       className="ct-btn ct-btn--secondary ct-btn--sm"
                       onClick={() => {
-                        setSaltInput(randomSalt())
-                        setReviewInvoice(null)
+                        void loadRound(roundInput, { resetPin: true, announce: true })
                       }}
                     >
-                      New salt
+                      <RefreshIcon size={16} />
+                      Try again
                     </button>
                   </div>
-                  {createErrors.salt ? <p className="ct-error">{createErrors.salt}</p> : null}
                 </div>
-              </fieldset>
+              </div>
             ) : null}
 
-            <div className="ct-create-actions">
-              {merchantStep > 0 ? (
-                <button
-                  type="button"
-                  className="ct-btn ct-btn--secondary ct-btn--sm"
-                  onClick={() => {
-                    setMerchantStep((prev) => (prev - 1) as 0 | 1 | 2)
-                  }}
-                >
-                  Back
-                </button>
-              ) : (
-                <span />
-              )}
+            {track.kind === 'loaded' && phaseInfo ? (
+              <div className="ct-split ct-split--invite">
+                <div className="ct-stack">
+                  <InvoiceSheet
+                    kicker="CoverTogether merchant invoice · Timed lock"
+                    amount={formatTokenAmount(track.status.terms.price)}
+                    unit={TOKEN_SYMBOL}
+                    statusLabel={phaseInfo.label}
+                    statusTone={phaseInfo.tone}
+                    paid={track.effectivePhase === 'paid'}
+                    claimExpiry={track.status.claimExpiry}
+                    claimBeforeEmphasis={track.effectivePhase !== 'paid'}
+                    claimExpired={track.effectivePhase === 'expired'}
+                    recipient={track.status.terms.recipient}
+                    organizer={track.status.organizer}
+                    assetAddress={track.status.terms.asset}
+                    owners={track.status.terms.owners}
+                    cutoff={track.status.terms.cutoff}
+                    deadline={track.status.terms.deadline}
+                    explorerBaseUrl={BSC_TESTNET_EXPLORER}
+                  />
 
-              {merchantStep < 2 ? (
-                <button
-                  type="button"
-                  className="ct-btn ct-btn--primary"
-                  onClick={() => {
-                    if (merchantStep === 0) {
-                      const nextErrors: CreateErrors = {}
-                      if (!tryChecksum(recipientInput.trim())) {
-                        nextErrors.recipient =
-                          'Enter a valid nonzero checksummed recipient address.'
-                      }
-                      try {
-                        const p = parseAmount(amountInput.trim().replace(/,/g, ''))
-                        if (p <= 0n || p > MAX_AMOUNT_BASE_UNITS) {
-                          nextErrors.amount = 'Enter a positive amount within supported bounds.'
-                        }
-                      } catch {
-                        nextErrors.amount = 'Enter up to six decimal places.'
-                      }
-                      setCreateErrors(nextErrors)
-                      if (nextErrors.recipient || nextErrors.amount) return
-                      setMerchantStep(1)
-                    } else {
-                      const ownerErrors: (string | undefined)[] = [
-                        undefined,
-                        undefined,
-                        undefined,
-                        undefined,
-                      ]
-                      const seen = new Map<string, number[]>()
-                      ownersInput.forEach((v, idx) => {
-                        const c = tryChecksum(v.trim())
-                        if (!c) ownerErrors[idx] = 'Enter a valid nonzero checksummed address.'
-                        else {
-                          const k = c.toLowerCase()
-                          seen.set(k, [...(seen.get(k) ?? []), idx])
-                        }
-                      })
-                      for (const idxs of seen.values()) {
-                        if (idxs.length > 1) {
-                          for (const i of idxs) {
-                            ownerErrors[i] = 'Each of the four invited wallets must be distinct.'
-                          }
-                        }
-                      }
-                      if (ownerErrors.some(Boolean)) {
-                        setCreateErrors({ owners: ownerErrors })
-                        return
-                      }
-                      setCreateErrors({})
-                      setMerchantStep(2)
-                    }
-                  }}
-                >
-                  Next
-                </button>
-              ) : (
-                <button type="submit" className="ct-btn ct-btn--primary">
-                  Review invoice terms
-                </button>
-              )}
-            </div>
-          </form>
+                  <section className="ct-panel ct-stack--sm" aria-labelledby="merchant-proof-head">
+                    <h2 id="merchant-proof-head" className="ct-subsection-title">
+                      Verification evidence
+                    </h2>
+                    <p className="ct-muted">
+                      Checked live at block{' '}
+                      <span className="ct-num">{track.status.observedBlock.toString()}</span>.
+                      Contributor limits stay hidden.
+                    </p>
+                    <dl className="ct-ledger">
+                      <div className="ct-ledger-row">
+                        <dt>State version</dt>
+                        <dd className="ct-num">{track.status.version.toString()}</dd>
+                      </div>
+                      <div className="ct-ledger-row">
+                        <dt>Verified chain time</dt>
+                        <dd className="ct-mono">{formatUtc(Number(track.status.chainTime))}</dd>
+                      </div>
+                      <div className="ct-ledger-row ct-ledger-row--stacked">
+                        <dt>Issuing factory</dt>
+                        <dd>
+                          <AddressDetails
+                            address={track.status.factory}
+                            label="factory"
+                            explorerBaseUrl={BSC_TESTNET_EXPLORER}
+                          />
+                        </dd>
+                      </div>
+                      <div className="ct-ledger-row ct-ledger-row--stacked">
+                        <dt>Request ID</dt>
+                        <dd className="ct-mono ct-verify-hex">{track.status.requestId}</dd>
+                      </div>
+                      <div className="ct-ledger-row ct-ledger-row--stacked">
+                        <dt>Terms digest</dt>
+                        <dd className="ct-mono ct-verify-hex">{track.status.termsDigest}</dd>
+                      </div>
+                      <div className="ct-ledger-row ct-ledger-row--stacked">
+                        <dt>Observed block hash</dt>
+                        <dd className="ct-mono ct-verify-hex">{track.status.observedBlockHash}</dd>
+                      </div>
+                    </dl>
+                  </section>
+                </div>
 
-          <aside className="ct-stack" aria-live="polite">
-            {reviewInvoice ? (
-              <>
-                <InvoiceSheet
-                  kicker="Ready to publish · Timed lock"
-                  amount={formatTokenAmount(reviewInvoice.terms.price)}
-                  unit={TOKEN_SYMBOL}
-                  statusLabel="Frozen draft preview"
-                  statusTone="neutral"
-                  recipient={reviewInvoice.terms.recipient}
-                  assetAddress={reviewInvoice.terms.asset}
-                  owners={reviewInvoice.terms.owners}
-                  cutoff={reviewInvoice.terms.cutoff}
-                  deadline={reviewInvoice.terms.deadline}
-                  claimExpiry={reviewInvoice.claimExpiry}
-                  claimBeforeEmphasis
-                  explorerBaseUrl={BSC_TESTNET_EXPLORER}
-                />
-
-                <div className="ct-panel ct-stack--sm">
-                  <p className="ct-muted">
-                    Publishing freezes these exact terms on chain 97 using your connected merchant
-                    wallet. No contributor amounts or notes are included.
-                  </p>
-                  {publishNotice ? (
-                    <div className={`ct-notice ct-notice--${publishNotice.tone}`} role="status">
-                      <AlertIcon size={18} />
-                      <span>{publishNotice.text}</span>
+                <div className="ct-stack">
+                  <section
+                    className={`ct-verify-outcome ct-verify-outcome--${phaseInfo.tone}`}
+                    aria-live="polite"
+                  >
+                    <div className="ct-verify-outcome-head">
+                      {phaseInfo.tone === 'positive' ? (
+                        <CheckIcon size={20} />
+                      ) : phaseInfo.tone === 'warning' ? (
+                        <ClockIcon size={20} />
+                      ) : phaseInfo.tone === 'danger' ? (
+                        <AlertIcon size={20} />
+                      ) : (
+                        <LockIcon size={20} />
+                      )}
+                      <h2 className="ct-subsection-title" style={{ margin: 0 }}>
+                        {phaseInfo.label}
+                      </h2>
                     </div>
+                    <p className="ct-recovery-copy">{phaseInfo.summary}</p>
+
+                    {actionNotice ? (
+                      <div className={`ct-notice ct-notice--${actionNotice.tone}`} role="status">
+                        {actionNotice.tone === 'success' ? (
+                          <CheckIcon size={18} />
+                        ) : (
+                          <AlertIcon size={18} />
+                        )}
+                        <span>{actionNotice.text}</span>
+                      </div>
+                    ) : null}
+
+                    {claimTxHash ? (
+                      <p className="ct-muted">
+                        Claim tx: <span className="ct-mono">{claimTxHash}</span>{' '}
+                        <a
+                          className="ct-link-btn"
+                          href={`${BSC_TESTNET_EXPLORER}/tx/${claimTxHash}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <ExternalLinkIcon size={15} />
+                          View
+                        </a>
+                      </p>
+                    ) : null}
+
+                    <div className="ct-btn-row">
+                      <button
+                        type="button"
+                        className="ct-btn ct-btn--secondary ct-btn--sm"
+                        disabled={trackBusy}
+                        onClick={() => {
+                          void loadRound(track.status.round, { announce: true })
+                        }}
+                      >
+                        <RefreshIcon size={16} />
+                        {trackBusy ? 'Refreshing...' : 'Refresh status'}
+                      </button>
+                      <a
+                        className="ct-btn ct-btn--quiet ct-btn--sm"
+                        href={`/verify/${track.status.round}`}
+                      >
+                        Open public verifier
+                      </a>
+                    </div>
+                  </section>
+
+                  <section className="ct-panel ct-stack--sm" aria-labelledby="merchant-share-head">
+                    <h2 id="merchant-share-head" className="ct-subsection-title">
+                      Share invitation
+                    </h2>
+                    <p className="ct-muted">
+                      Send this public reference to the group. It contains no budgets, notes, or
+                      credentials.
+                    </p>
+                    <div className="ct-url-box">{track.inviteUrl}</div>
+                    <div className="ct-btn-row">
+                      <button
+                        type="button"
+                        className="ct-btn ct-btn--secondary ct-btn--sm"
+                        onClick={() => {
+                          void copyText('invite', track.inviteUrl, 'Invite link')
+                        }}
+                      >
+                        {copiedKey === 'invite' ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+                        {copiedKey === 'invite' ? 'Copied link' : 'Copy invite link'}
+                      </button>
+                      <button
+                        ref={qrTriggerRef}
+                        type="button"
+                        className="ct-btn ct-btn--quiet ct-btn--sm"
+                        onClick={() => {
+                          setQrOpen(true)
+                        }}
+                      >
+                        <QrIcon size={16} />
+                        Show QR code
+                      </button>
+                    </div>
+                  </section>
+
+                  {track.effectivePhase === 'covered' ? (
+                    <section
+                      className="ct-panel ct-stack--sm"
+                      aria-labelledby="merchant-claim-head"
+                    >
+                      <h2 id="merchant-claim-head" className="ct-subsection-title">
+                        Claim locked invoice
+                      </h2>
+                      <p className="ct-muted">
+                        Only the designated recipient wallet can claim before expiry. Caller pays
+                        network gas.
+                      </p>
+                      {!wallet.connected ? (
+                        <button
+                          type="button"
+                          className="ct-btn ct-btn--primary"
+                          onClick={() => {
+                            void connectWallet()
+                          }}
+                        >
+                          Connect recipient wallet
+                        </button>
+                      ) : wrongNetwork ? (
+                        <button
+                          type="button"
+                          className="ct-btn ct-btn--primary"
+                          onClick={() => {
+                            void switchToTestnet()
+                          }}
+                        >
+                          Switch to BNB testnet
+                        </button>
+                      ) : !isRecipientWallet ? (
+                        <div className="ct-notice ct-notice--warning" role="status">
+                          <ShieldIcon size={18} />
+                          <span>
+                            Wrong account connected. Only{' '}
+                            <span className="ct-mono">
+                              {track.status.terms.recipient.slice(0, 6)}…
+                              {track.status.terms.recipient.slice(-4)}
+                            </span>{' '}
+                            can claim this invoice.
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="ct-stack--xs">
+                          {!fundingEnabled ? (
+                            <p className="ct-hint">
+                              Public browser claiming is paused on this preview build. Live coverage
+                              verification remains active.
+                            </p>
+                          ) : null}
+                          <button
+                            ref={claimBtnRef}
+                            type="button"
+                            className="ct-btn ct-btn--primary"
+                            disabled={claimBusy || !fundingEnabled || !track.claimable}
+                            onClick={() => {
+                              void handleClaim()
+                            }}
+                          >
+                            {claimBusy ? 'Submitting claim...' : 'Claim invoice'}
+                          </button>
+                        </div>
+                      )}
+                    </section>
                   ) : null}
-                  {publishedTx ? <p className="ct-hint ct-mono">Submitted: {publishedTx}</p> : null}
+
+                  <section className="ct-panel ct-stack--sm" aria-labelledby="merchant-export-head">
+                    <h2 id="merchant-export-head" className="ct-subsection-title">
+                      Export public receipt
+                    </h2>
+                    <p className="ct-muted">
+                      Available only after confirmed full payment. Exports invoice identity, amount,
+                      recipient, asset, and settlement block—never contributor details.
+                    </p>
+
+                    <div className="ct-btn-row">
+                      <button
+                        type="button"
+                        className="ct-btn ct-btn--primary ct-btn--sm"
+                        disabled={exportBusy || track.effectivePhase !== 'paid'}
+                        onClick={() => {
+                          void handleExportReceipt()
+                        }}
+                      >
+                        {exportBusy ? 'Exporting...' : 'Export public receipt'}
+                      </button>
+                    </div>
+
+                    {track.effectivePhase !== 'paid' ? (
+                      <p className="ct-hint">
+                        Exports are blocked until the invoice status is confirmed paid.
+                      </p>
+                    ) : null}
+
+                    {exportError ? (
+                      <div className="ct-notice ct-notice--danger" role="alert">
+                        <AlertIcon size={18} />
+                        <span>{exportError}</span>
+                      </div>
+                    ) : null}
+
+                    {receipt ? (
+                      <div className="ct-stack--xs">
+                        <div className="ct-notice ct-notice--success" role="status">
+                          <CheckIcon size={18} />
+                          <span>
+                            Public receipt confirmed at block{' '}
+                            <span className="ct-num">{receipt.blockNumber}</span>. Zero payer data
+                            included.
+                          </span>
+                        </div>
+                        <pre className="ct-merchant-json" aria-label="Exported public receipt JSON">
+                          {JSON.stringify(receipt, null, 2)}
+                        </pre>
+                        <div className="ct-btn-row">
+                          <button
+                            type="button"
+                            className="ct-btn ct-btn--secondary ct-btn--sm"
+                            onClick={() => {
+                              void copyText(
+                                'receipt',
+                                JSON.stringify(receipt, null, 2),
+                                'Receipt JSON',
+                              )
+                            }}
+                          >
+                            {copiedKey === 'receipt' ? (
+                              <CheckIcon size={16} />
+                            ) : (
+                              <CopyIcon size={16} />
+                            )}
+                            {copiedKey === 'receipt' ? 'Copied JSON' : 'Copy JSON'}
+                          </button>
+                          <button
+                            type="button"
+                            className="ct-btn ct-btn--quiet ct-btn--sm"
+                            onClick={downloadReceipt}
+                          >
+                            Download JSON
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </section>
+                </div>
+              </div>
+            ) : null}
+          </section>
+        ) : (
+          <section
+            id="merchant-panel-create"
+            role="tabpanel"
+            aria-labelledby="merchant-tab-create"
+            className="ct-split"
+          >
+            <form className="ct-panel ct-stack" onSubmit={validateAndReview} noValidate>
+              <div className="ct-dash-sec-head" style={{ marginBottom: '0.25rem' }}>
+                <span className="ct-create-step-kicker">Step {merchantStep + 1} of 3</span>
+                <div className="ct-inline-wizard-dashes" aria-hidden="true">
+                  {[0, 1, 2].map((i) => (
+                    <span
+                      key={i}
+                      className={`ct-guided-dash${i < merchantStep ? ' ct-guided-dash--done' : i === merchantStep ? ' ct-guided-dash--active' : ''}`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {merchantStep === 0 ? (
+                <fieldset className="ct-fieldset ct-step-enter">
+                  <legend className="ct-legend">1. Invoice details</legend>
+                  <div className="ct-field">
+                    <label htmlFor="merchant-recipient" className="ct-label">
+                      Recipient wallet address
+                    </label>
+                    <input
+                      id="merchant-recipient"
+                      className="ct-input ct-input--mono"
+                      type="text"
+                      autoComplete="off"
+                      spellCheck={false}
+                      placeholder="0x..."
+                      value={recipientInput}
+                      aria-invalid={createErrors.recipient ? 'true' : undefined}
+                      onChange={(event) => {
+                        setRecipientInput(event.target.value)
+                        setReviewInvoice(null)
+                      }}
+                    />
+                    {createErrors.recipient ? (
+                      <p className="ct-error">{createErrors.recipient}</p>
+                    ) : (
+                      <p className="ct-hint">
+                        Only this wallet can claim locked funds before the claim expiry.
+                      </p>
+                    )}
+                  </div>
+
+                  <MoneyField
+                    id="merchant-amount"
+                    label="Invoice amount"
+                    unit={TOKEN_SYMBOL}
+                    value={amountInput}
+                    onChange={(val) => {
+                      setAmountInput(val)
+                      setReviewInvoice(null)
+                    }}
+                    error={createErrors.amount ?? null}
+                    hint="Six-decimal cUSDCMock on BNB Smart Chain testnet (chain 97)."
+                  />
+                </fieldset>
+              ) : null}
+
+              {merchantStep === 1 ? (
+                <fieldset className="ct-fieldset ct-step-enter">
+                  <legend className="ct-legend">2. Four invited wallets (rounding order)</legend>
+                  <p className="ct-hint">
+                    Leftover smallest units follow this frozen order, skipping anyone already at
+                    their private limit.
+                  </p>
+                  {ownersInput.map((ownerVal, index) => (
+                    <div className="ct-merchant-owner-row" key={`owner-${String(index)}`}>
+                      <div className="ct-field" style={{ flex: 1 }}>
+                        <label htmlFor={`merchant-owner-${String(index)}`} className="ct-label">
+                          Wallet {index + 1}
+                        </label>
+                        <input
+                          id={`merchant-owner-${String(index)}`}
+                          className="ct-input ct-input--mono"
+                          type="text"
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="0x..."
+                          value={ownerVal}
+                          aria-invalid={createErrors.owners?.[index] ? 'true' : undefined}
+                          onChange={(event) => {
+                            const next = event.target.value
+                            setOwnersInput((prev) => {
+                              const copy: [string, string, string, string] = [...prev]
+                              copy[index] = next
+                              return copy
+                            })
+                            setReviewInvoice(null)
+                          }}
+                        />
+                        {createErrors.owners?.[index] ? (
+                          <p className="ct-error">{createErrors.owners[index]}</p>
+                        ) : null}
+                      </div>
+                      <div className="ct-merchant-owner-controls">
+                        <button
+                          type="button"
+                          className="ct-btn ct-btn--secondary ct-btn--icon"
+                          aria-label={`Move wallet ${String(index + 1)} up`}
+                          disabled={index === 0}
+                          onClick={() => {
+                            moveOwner(index, -1)
+                          }}
+                        >
+                          <ArrowUpIcon size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          className="ct-btn ct-btn--secondary ct-btn--icon"
+                          aria-label={`Move wallet ${String(index + 1)} down`}
+                          disabled={index === 3}
+                          onClick={() => {
+                            moveOwner(index, 1)
+                          }}
+                        >
+                          <ArrowDownIcon size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </fieldset>
+              ) : null}
+
+              {merchantStep === 2 ? (
+                <fieldset className="ct-fieldset ct-step-enter">
+                  <legend className="ct-legend">3. Deadlines &amp; uniqueness</legend>
+                  <div className="ct-merchant-times">
+                    <div className="ct-field">
+                      <label htmlFor="merchant-cutoff" className="ct-label">
+                        Funding cutoff (local)
+                      </label>
+                      <input
+                        id="merchant-cutoff"
+                        className="ct-input"
+                        type="datetime-local"
+                        value={cutoffInput}
+                        aria-invalid={createErrors.cutoff ? 'true' : undefined}
+                        onChange={(event) => {
+                          setCutoffInput(event.target.value)
+                          setReviewInvoice(null)
+                        }}
+                      />
+                      {createErrors.cutoff ? (
+                        <p className="ct-error">{createErrors.cutoff}</p>
+                      ) : null}
+                    </div>
+                    <div className="ct-field">
+                      <label htmlFor="merchant-deadline" className="ct-label">
+                        Decision deadline (local)
+                      </label>
+                      <input
+                        id="merchant-deadline"
+                        className="ct-input"
+                        type="datetime-local"
+                        value={deadlineInput}
+                        aria-invalid={createErrors.deadline ? 'true' : undefined}
+                        onChange={(event) => {
+                          setDeadlineInput(event.target.value)
+                          setReviewInvoice(null)
+                        }}
+                      />
+                      {createErrors.deadline ? (
+                        <p className="ct-error">{createErrors.deadline}</p>
+                      ) : null}
+                    </div>
+                    <div className="ct-field">
+                      <label htmlFor="merchant-claim-expiry" className="ct-label">
+                        Claim expiry (local)
+                      </label>
+                      <input
+                        id="merchant-claim-expiry"
+                        className="ct-input"
+                        type="datetime-local"
+                        value={claimExpiryInput}
+                        aria-invalid={createErrors.claimExpiry ? 'true' : undefined}
+                        onChange={(event) => {
+                          setClaimExpiryInput(event.target.value)
+                          setReviewInvoice(null)
+                        }}
+                      />
+                      {createErrors.claimExpiry ? (
+                        <p className="ct-error">{createErrors.claimExpiry}</p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="ct-field">
+                    <label htmlFor="merchant-salt" className="ct-label">
+                      Publication salt
+                    </label>
+                    <div className="ct-merchant-salt-row">
+                      <input
+                        id="merchant-salt"
+                        className="ct-input ct-input--mono"
+                        type="text"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={saltInput}
+                        aria-invalid={createErrors.salt ? 'true' : undefined}
+                        onChange={(event) => {
+                          setSaltInput(event.target.value)
+                          setReviewInvoice(null)
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="ct-btn ct-btn--secondary ct-btn--sm"
+                        onClick={() => {
+                          setSaltInput(randomSalt())
+                          setReviewInvoice(null)
+                        }}
+                      >
+                        New salt
+                      </button>
+                    </div>
+                    {createErrors.salt ? <p className="ct-error">{createErrors.salt}</p> : null}
+                  </div>
+                </fieldset>
+              ) : null}
+
+              <div className="ct-create-actions">
+                {merchantStep > 0 ? (
+                  <button
+                    type="button"
+                    className="ct-btn ct-btn--secondary ct-btn--sm"
+                    onClick={() => {
+                      setMerchantStep((prev) => (prev - 1) as 0 | 1 | 2)
+                    }}
+                  >
+                    Back
+                  </button>
+                ) : (
+                  <span />
+                )}
+
+                {merchantStep < 2 ? (
                   <button
                     type="button"
                     className="ct-btn ct-btn--primary"
-                    disabled={publishBusy || !fundingEnabled || !wallet.connected || wrongNetwork}
                     onClick={() => {
-                      void handlePublish()
+                      if (merchantStep === 0) {
+                        const nextErrors: CreateErrors = {}
+                        if (!tryChecksum(recipientInput.trim())) {
+                          nextErrors.recipient = 'Enter a valid 0x recipient address.'
+                        }
+                        try {
+                          const p = parseAmount(amountInput.trim().replace(/,/g, ''))
+                          if (p <= 0n || p > MAX_AMOUNT_BASE_UNITS) {
+                            nextErrors.amount = 'Enter a positive amount within supported bounds.'
+                          }
+                        } catch {
+                          nextErrors.amount = 'Enter up to six decimal places.'
+                        }
+                        setCreateErrors(nextErrors)
+                        if (nextErrors.recipient || nextErrors.amount) return
+                        setMerchantStep(1)
+                      } else {
+                        const ownerErrors: (string | undefined)[] = [
+                          undefined,
+                          undefined,
+                          undefined,
+                          undefined,
+                        ]
+                        const seen = new Map<string, number[]>()
+                        ownersInput.forEach((v, idx) => {
+                          const c = tryChecksum(v.trim())
+                          if (!c) ownerErrors[idx] = 'Enter a valid 0x wallet address.'
+                          else {
+                            const k = c.toLowerCase()
+                            seen.set(k, [...(seen.get(k) ?? []), idx])
+                          }
+                        })
+                        for (const idxs of seen.values()) {
+                          if (idxs.length > 1) {
+                            for (const i of idxs) {
+                              ownerErrors[i] = 'Each of the four invited wallets must be distinct.'
+                            }
+                          }
+                        }
+                        if (ownerErrors.some(Boolean)) {
+                          setCreateErrors({ owners: ownerErrors })
+                          return
+                        }
+                        setCreateErrors({})
+                        setMerchantStep(2)
+                      }
                     }}
                   >
-                    {publishBusy ? 'Publishing invoice...' : 'Publish timed invoice'}
+                    Next
                   </button>
-                  {!fundingEnabled ? (
-                    <p className="ct-hint">
-                      Publishing is paused on this preview build. Read-only verification and receipt
-                      export remain available.
-                    </p>
-                  ) : !wallet.connected ? (
-                    <p className="ct-hint">Connect a merchant wallet above to publish.</p>
-                  ) : wrongNetwork ? (
-                    <p className="ct-hint">Switch your wallet to BNB Smart Chain testnet.</p>
-                  ) : null}
-                </div>
-              </>
-            ) : (
-              <div className="ct-panel ct-stack--sm">
-                <h2 className="ct-subsection-title">Invoice preview</h2>
-                <p className="ct-muted">
-                  Complete the fields and select <strong>Review invoice terms</strong> to inspect
-                  the frozen folded-bill preview before publishing.
-                </p>
-                <dl className="ct-ledger">
-                  <div className="ct-ledger-row">
-                    <dt>Network</dt>
-                    <dd>BNB Smart Chain testnet · 97</dd>
-                  </div>
-                  <div className="ct-ledger-row">
-                    <dt>Token</dt>
-                    <dd>{TOKEN_SYMBOL}</dd>
-                  </div>
-                  <div className="ct-ledger-row">
-                    <dt>Policy</dt>
-                    <dd>Timed lock (v2)</dd>
-                  </div>
-                </dl>
+                ) : (
+                  <button type="submit" className="ct-btn ct-btn--primary">
+                    Review invoice terms
+                  </button>
+                )}
               </div>
-            )}
-          </aside>
-        </section>
-      )}
+            </form>
 
-      <aside className="ct-panel ct-circle-privacy-strip" aria-label="Merchant privacy boundary">
-        <ShieldIcon size={20} />
-        <p className="ct-muted">
-          <strong>Privacy boundary:</strong> This portal uses only public reads and your own
-          merchant wallet through <span className="ct-mono">@covertogether/merchant</span>.
-          Contributor limits, reserve usage, and individual payment shares never cross this
-          boundary. Wallet addresses, transaction timing, and gas remain public on chain 97.
-        </p>
-      </aside>
+            <aside className="ct-stack" aria-live="polite">
+              {reviewInvoice ? (
+                <>
+                  <InvoiceSheet
+                    kicker="Ready to publish · Timed lock"
+                    amount={formatTokenAmount(reviewInvoice.terms.price)}
+                    unit={TOKEN_SYMBOL}
+                    statusLabel="Frozen draft preview"
+                    statusTone="neutral"
+                    recipient={reviewInvoice.terms.recipient}
+                    assetAddress={reviewInvoice.terms.asset}
+                    owners={reviewInvoice.terms.owners}
+                    cutoff={reviewInvoice.terms.cutoff}
+                    deadline={reviewInvoice.terms.deadline}
+                    claimExpiry={reviewInvoice.claimExpiry}
+                    claimBeforeEmphasis
+                    explorerBaseUrl={BSC_TESTNET_EXPLORER}
+                  />
 
-      {qrOpen && track.kind === 'loaded' ? (
-        <div
-          className="ct-dialog-backdrop"
-          role="presentation"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) closeQr()
-          }}
-        >
+                  <div className="ct-panel ct-stack--sm">
+                    <p className="ct-muted">
+                      Publishing freezes these exact terms on chain 97 using your connected merchant
+                      wallet. No contributor amounts or notes are included.
+                    </p>
+                    {publishNotice ? (
+                      <div className={`ct-notice ct-notice--${publishNotice.tone}`} role="status">
+                        <AlertIcon size={18} />
+                        <span>{publishNotice.text}</span>
+                      </div>
+                    ) : null}
+                    {publishedTx ? (
+                      <p className="ct-hint ct-mono">Submitted: {publishedTx}</p>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="ct-btn ct-btn--primary"
+                      disabled={publishBusy || !fundingEnabled || !wallet.connected || wrongNetwork}
+                      onClick={() => {
+                        void handlePublish()
+                      }}
+                    >
+                      {publishBusy ? 'Publishing invoice...' : 'Publish timed invoice'}
+                    </button>
+                    {!fundingEnabled ? (
+                      <p className="ct-hint">
+                        Publishing is paused on this preview build. Read-only verification and
+                        receipt export remain available.
+                      </p>
+                    ) : !wallet.connected ? (
+                      <p className="ct-hint">Connect a merchant wallet above to publish.</p>
+                    ) : wrongNetwork ? (
+                      <p className="ct-hint">Switch your wallet to BNB Smart Chain testnet.</p>
+                    ) : null}
+                  </div>
+                </>
+              ) : (
+                <div className="ct-panel ct-stack--sm">
+                  <h2 className="ct-subsection-title">Invoice preview</h2>
+                  <p className="ct-muted">
+                    Complete the fields and select <strong>Review invoice terms</strong> to inspect
+                    the frozen folded-bill preview before publishing.
+                  </p>
+                  <dl className="ct-ledger">
+                    <div className="ct-ledger-row">
+                      <dt>Network</dt>
+                      <dd>BNB Smart Chain testnet · 97</dd>
+                    </div>
+                    <div className="ct-ledger-row">
+                      <dt>Token</dt>
+                      <dd>{TOKEN_SYMBOL}</dd>
+                    </div>
+                    <div className="ct-ledger-row">
+                      <dt>Policy</dt>
+                      <dd>Timed lock (v2)</dd>
+                    </div>
+                  </dl>
+                </div>
+              )}
+            </aside>
+          </section>
+        )}
+
+        <aside className="ct-panel ct-circle-privacy-strip" aria-label="Merchant privacy boundary">
+          <ShieldIcon size={20} />
+          <p className="ct-muted">
+            <strong>Privacy boundary:</strong> Only public invoice details are visible here — never
+            contributor limits or individual shares. Wallet addresses, timing, and gas stay public
+            on chain.
+          </p>
+        </aside>
+
+        {qrOpen && track.kind === 'loaded' ? (
           <div
-            className="ct-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="merchant-qr-title"
+            className="ct-dialog-backdrop"
+            role="presentation"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) closeQr()
+            }}
           >
-            <div className="ct-dialog-head">
-              <h2 className="ct-subsection-title" id="merchant-qr-title">
-                Invoice invite QR code
-              </h2>
+            <div
+              className="ct-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="merchant-qr-title"
+            >
+              <div className="ct-dialog-head">
+                <h2 className="ct-subsection-title" id="merchant-qr-title">
+                  Invoice invite QR code
+                </h2>
+                <button
+                  ref={qrCloseRef}
+                  type="button"
+                  className="ct-btn ct-btn--secondary ct-btn--sm"
+                  onClick={closeQr}
+                >
+                  Close
+                </button>
+              </div>
+              <div className="ct-qr-box">
+                <QrCode
+                  value={track.inviteUrl}
+                  label={`QR code for public invite ${track.inviteUrl}`}
+                />
+              </div>
+              <p className="ct-muted">
+                Scan to open the group payment invitation on CoverTogether. Encodes only the public
+                round address.
+              </p>
+              <div className="ct-url-box">{track.inviteUrl}</div>
               <button
-                ref={qrCloseRef}
                 type="button"
-                className="ct-btn ct-btn--secondary ct-btn--sm"
-                onClick={closeQr}
+                className="ct-btn ct-btn--primary"
+                onClick={() => {
+                  void copyText('invite-dialog', track.inviteUrl, 'Invite link')
+                }}
               >
-                Close
+                {copiedKey === 'invite-dialog' ? 'Copied invite link' : 'Copy invite link'}
               </button>
             </div>
-            <div className="ct-qr-box">
-              <QrCode
-                value={track.inviteUrl}
-                label={`QR code for public invite ${track.inviteUrl}`}
-              />
-            </div>
-            <p className="ct-muted">
-              Scan to open the group payment invitation on CoverTogether. Encodes only the public
-              round address.
-            </p>
-            <div className="ct-url-box">{track.inviteUrl}</div>
-            <button
-              type="button"
-              className="ct-btn ct-btn--primary"
-              onClick={() => {
-                void copyText('invite-dialog', track.inviteUrl, 'Invite link')
-              }}
-            >
-              {copiedKey === 'invite-dialog' ? 'Copied invite link' : 'Copy invite link'}
-            </button>
           </div>
-        </div>
-      ) : null}
-    </div>
+        ) : null}
+      </div>
+    </WorkspaceLayout>
   )
 }

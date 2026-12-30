@@ -34,8 +34,7 @@ function describePhase(phase: RoundPhase): {
         label: 'Collecting',
         tone: 'neutral',
         message: 'Waiting for the group.',
-        detail:
-          'Participation counts remain hidden by default. Once all four invited wallets submit before the cutoff, anyone can advance the round.',
+        detail: 'Once all four wallets submit before cutoff, anyone can move this forward.',
         pending: true,
       }
     case 'computing':
@@ -43,8 +42,7 @@ function describePhase(phase: RoundPhase): {
         label: 'Calculating',
         tone: 'neutral',
         message: 'Working out the shares.',
-        detail:
-          'Smart Split runs on encrypted limits in fixed steps. You can refresh this page or return at any time.',
+        detail: 'Calculating on encrypted limits. Safe to refresh or come back later.',
         pending: true,
       }
     case 'verifying':
@@ -52,8 +50,7 @@ function describePhase(phase: RoundPhase): {
         label: 'Verifying',
         tone: 'neutral',
         message: 'Checking whether the bill is covered.',
-        detail:
-          'No success indicator is shown until the final decision is verified on chain before the deadline.',
+        detail: 'Confirming the final result on chain.',
         pending: true,
       }
     case 'covered':
@@ -61,7 +58,7 @@ function describePhase(phase: RoundPhase): {
         label: 'Funds locked',
         tone: 'warning',
         message: 'Funds locked for this invoice.',
-        detail: 'Waiting for the designated recipient to claim before the deadline.',
+        detail: 'Waiting for the recipient to claim before the deadline.',
         pending: true,
       }
     case 'paying':
@@ -69,8 +66,7 @@ function describePhase(phase: RoundPhase): {
         label: 'Paying',
         tone: 'neutral',
         message: 'Payment submitted. Waiting for confirmation.',
-        detail:
-          'Another payment or competing refund is blocked until this transfer is confirmed on chain.',
+        detail: 'Other actions stay paused until this confirms.',
         pending: true,
       }
     case 'paid':
@@ -78,8 +74,7 @@ function describePhase(phase: RoundPhase): {
         label: 'Paid',
         tone: 'positive',
         message: 'The provider received the full amount.',
-        detail:
-          'Individual charges and any unused returns remain private inside each owner receipt.',
+        detail: 'Each person sees their own charge and refund inside their receipt.',
         pending: false,
       }
     case 'recommended':
@@ -87,8 +82,7 @@ function describePhase(phase: RoundPhase): {
         label: 'Recommended',
         tone: 'neutral',
         message: 'A plan was recommended.',
-        detail:
-          'This poll only recommends a plan. No funds were locked, approved, or paid. Vote counts and non-selected alternatives are never disclosed.',
+        detail: 'Poll only — nothing was locked or paid.',
         pending: false,
       }
     case 'unsuccessful':
@@ -96,8 +90,7 @@ function describePhase(phase: RoundPhase): {
         label: 'Unsuccessful',
         tone: 'warning',
         message: "The group couldn't cover this bill.",
-        detail:
-          'The recipient received zero and every deposit is owed back to its original wallet. No gap or individual amount is disclosed.',
+        detail: 'Provider gets zero. Everyone can claim their deposit back without the organizer.',
         pending: false,
       }
     case 'expired':
@@ -105,7 +98,7 @@ function describePhase(phase: RoundPhase): {
         label: 'Expired',
         tone: 'warning',
         message: 'The deadline passed.',
-        detail: 'Original depositors can recover unspent funds without the organizer.',
+        detail: 'Everyone can claim their funds back without the organizer.',
         pending: false,
       }
     case 'refunded':
@@ -113,7 +106,7 @@ function describePhase(phase: RoundPhase): {
         label: 'Refunded',
         tone: 'neutral',
         message: 'Returns confirmed.',
-        detail: 'All obligations for this round are settled.',
+        detail: 'Everything is settled and closed.',
         pending: false,
       }
     case 'cancelled':
@@ -121,7 +114,7 @@ function describePhase(phase: RoundPhase): {
         label: 'Cancelled',
         tone: 'neutral',
         message: 'This draft was cancelled.',
-        detail: 'No funds were locked and no further actions apply.',
+        detail: 'No funds were locked.',
         pending: false,
       }
     default:
@@ -129,8 +122,7 @@ function describePhase(phase: RoundPhase): {
         label: 'Status unavailable',
         tone: 'danger',
         message: "We can't confirm the transfer yet.",
-        detail:
-          'Another payment or competing refund is blocked until the transfer reconciles on chain. Refresh status and check the public transaction evidence below.',
+        detail: 'Other actions stay paused until this confirms. Try refreshing.',
         pending: false,
       }
   }
@@ -522,10 +514,10 @@ export function Status({ roundParam }: { roundParam: string }) {
         </h1>
         <p className="ct-lead">
           {isPollRound
-            ? 'Result-only recommendation for this poll. Vote counts, rejected alternatives, and individual limits are never published.'
+            ? 'Winning recommendation only. Votes and limits stay hidden.'
             : isMenuRound
-              ? 'Result-only public state for this ranked purchase. Vote counts, non-selected alternatives, and individual limits are never published.'
-              : 'Authoritative public state for this round. Individual limits, running totals, and gaps are never published.'}
+              ? 'Public result only. Votes and limits stay hidden.'
+              : 'Public status only. Limits and shortfalls stay hidden.'}
         </p>
       </header>
 
@@ -640,8 +632,8 @@ export function Status({ roundParam }: { roundParam: string }) {
           <div className="ct-recovery-box ct-recovery-box--attention">
             <p className="ct-recovery-title">Deadline passed — mark this round expired</p>
             <p className="ct-recovery-copy">
-              Anyone can mark this round expired — no organizer required. Caller pays network gas.
-              Once expired, every depositor can recover their unspent funds independently.
+              Anyone can run this — no organizer required. You pay gas. Once expired, everyone can
+              claim back unspent funds.
             </p>
             <div className="ct-btn-row">
               {!wallet.connected ? (
@@ -698,8 +690,8 @@ export function Status({ roundParam }: { roundParam: string }) {
             </p>
             <p className="ct-recovery-copy">
               {isClosureRecheck
-                ? 'Anyone can confirm closure once remaining returns settle. Caller pays network gas.'
-                : 'Anyone can advance an eligible round under its frozen rules. The wallet submitting the transaction pays the network gas fee.'}
+                ? 'Anyone can close this once returns finish. You pay gas.'
+                : 'Anyone can run this step. You pay gas.'}
             </p>
             <div className="ct-btn-row">
               {wrongNetwork ? (

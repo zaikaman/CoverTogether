@@ -607,8 +607,8 @@ export function Sponsor({ roundParam }: { roundParam: string }) {
       <header className="ct-page-head">
         <h1 className="ct-page-title">Sponsor backing &amp; receipt</h1>
         <p className="ct-lead">
-          Back a single shortfall conditionally before the group joins. You only ever see your own
-          backing, use, and return — never individual budgets or votes.
+          Conditionally cover a shortfall before the group joins. You only ever see your own backing
+          and return.
         </p>
       </header>
 
@@ -813,16 +813,16 @@ export function Sponsor({ roundParam }: { roundParam: string }) {
                     </div>
                     <dl className="ct-ledger ct-commitment-ledger">
                       <div className="ct-ledger-row">
-                        <dt>Token operator spender</dt>
+                        <dt>Spender contract</dt>
                         <dd className="ct-mono">{status.round}</dd>
                       </div>
                       <div className="ct-ledger-row">
-                        <dt>Approval expiry</dt>
-                        <dd>Up to 5 minutes (capped at cutoff)</dd>
+                        <dt>Approval expires</dt>
+                        <dd>5 minutes (or at cutoff)</dd>
                       </div>
                       <div className="ct-ledger-row">
-                        <dt>Operator approval fee (estimate)</dt>
-                        <dd>{fee ? formatFee(fee.fee) : 'Shown in your wallet before signing'}</dd>
+                        <dt>Est. approval gas</dt>
+                        <dd>{fee ? formatFee(fee.fee) : 'Shown in your wallet'}</dd>
                       </div>
                     </dl>
                   </div>
@@ -830,9 +830,8 @@ export function Sponsor({ roundParam }: { roundParam: string }) {
                   {step === 'review' ? (
                     <div className="ct-stack--xs">
                       <p className="ct-muted">
-                        Step 1 of 2: Allow the escrow contract to pull your confidential backing.
-                        Operator approval is time-limited to 5 minutes and is not capped to your
-                        typed amount by the token contract.
+                        Step 1 of 2: Approve the contract for 5 minutes. No funds move yet. Note:
+                        the token contract doesn&apos;t cap this approval to your typed amount.
                       </p>
                       <div className="ct-btn-row">
                         <button
@@ -861,8 +860,8 @@ export function Sponsor({ roundParam }: { roundParam: string }) {
                   ) : (
                     <div className="ct-stack--xs">
                       <p className="ct-muted">
-                        Step 2 of 2: Encrypt your sponsor cap and lock it in escrow. You can revoke
-                        operator access right after funding.
+                        Step 2 of 2: Encrypt your cap and lock it in escrow. You can revoke access
+                        right after.
                       </p>
                       <div className="ct-btn-row">
                         <button

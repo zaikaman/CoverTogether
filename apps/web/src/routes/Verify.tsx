@@ -58,7 +58,7 @@ function describeCoverage(status: RoundPhase): {
         tone: 'positive',
         headline: 'Full invoice locked for this recipient.',
         detail:
-          'This balance is reserved exclusively for the designated recipient until the claim expiry below. Withdrawal and reassignment are blocked while locked.',
+          'Reserved for this recipient until expiry. Contributors cannot withdraw while locked.',
         pending: false,
       }
     case 'paying':
@@ -66,8 +66,7 @@ function describeCoverage(status: RoundPhase): {
         label: 'Payment in progress',
         tone: 'neutral',
         headline: 'Payment submitted. Waiting for confirmation.',
-        detail:
-          'The lock has been consumed and the transfer is settling on chain. Do not submit another claim or expect a competing refund until it confirms.',
+        detail: 'The transfer is confirming on chain.',
         pending: true,
       }
     case 'paid':
@@ -75,8 +74,7 @@ function describeCoverage(status: RoundPhase): {
         label: 'Paid',
         tone: 'positive',
         headline: 'The provider received the full amount.',
-        detail:
-          'This invoice is confirmed paid on BNB Smart Chain testnet. No further claim is available.',
+        detail: 'Confirmed paid on BNB testnet. No further claim needed.',
         pending: false,
       }
     case 'expired':
@@ -84,8 +82,7 @@ function describeCoverage(status: RoundPhase): {
         label: 'Expired',
         tone: 'warning',
         headline: 'The claim deadline passed.',
-        detail:
-          'This coverage lock is no longer valid and claiming is disabled. Unclaimed funds return to the original depositors.',
+        detail: 'This lock expired. Unclaimed funds return to the depositors.',
         pending: false,
       }
     case 'unsuccessful':
@@ -93,8 +90,7 @@ function describeCoverage(status: RoundPhase): {
         label: 'Unsuccessful',
         tone: 'warning',
         headline: 'This invoice was not covered.',
-        detail:
-          'The recipient received zero. No funds are locked for this invoice and no claim is available.',
+        detail: 'Nothing is locked and the recipient received zero.',
         pending: false,
       }
     case 'refunded':
@@ -102,8 +98,7 @@ function describeCoverage(status: RoundPhase): {
         label: 'Refunded',
         tone: 'neutral',
         headline: 'All deposits have been returned.',
-        detail:
-          'This round is closed with zero payout to the recipient. Coverage no longer exists.',
+        detail: 'Round closed with zero payout.',
         pending: false,
       }
     case 'cancelled':
@@ -111,7 +106,7 @@ function describeCoverage(status: RoundPhase): {
         label: 'Cancelled',
         tone: 'neutral',
         headline: 'This draft was cancelled.',
-        detail: 'No funds were locked and no coverage proof was issued.',
+        detail: 'No funds were locked.',
         pending: false,
       }
     default:
@@ -119,8 +114,7 @@ function describeCoverage(status: RoundPhase): {
         label: 'Unable to verify',
         tone: 'danger',
         headline: 'Current coverage cannot be verified.',
-        detail:
-          'A stale view, screenshot, or offline check cannot establish live coverage. Refresh when your connection returns.',
+        detail: 'Screenshots or offline checks cannot prove coverage. Refresh to check live.',
         pending: false,
       }
   }
@@ -279,8 +273,7 @@ export function Verify({ roundParam }: { roundParam: string }) {
           setUi({
             kind: 'unavailable',
             reason: options?.isExpiryRecheck ? 'stale' : 'unknown',
-            message:
-              'Unable to confirm current coverage from a fresh canonical block. Positive proof has been cleared.',
+            message: 'Unable to confirm live coverage right now. Positive proof was cleared.',
           })
           if (options?.announce) {
             setAnnouncement('Coverage could not be verified.')
@@ -522,15 +515,12 @@ export function Verify({ roundParam }: { roundParam: string }) {
         mode="live"
         identifier={checksummedRound ?? undefined}
         identifierLabel="Round"
-        secondaryNote="Signed-out live check on chain 97. No wallet needed to verify coverage."
+        secondaryNote="No wallet needed to verify."
       />
 
       <header className="ct-stack--xs">
         <h1 className="ct-page-title">Verify coverage</h1>
-        <p className="ct-lead">
-          Live status for a timed payment lock. Check the exact amount, recipient, and claim
-          deadline before fulfilling.
-        </p>
+        <p className="ct-lead">Check the amount, recipient, and claim deadline live on chain.</p>
       </header>
 
       <div className="sr-only" role="status" aria-live="polite">
@@ -545,9 +535,7 @@ export function Verify({ roundParam }: { roundParam: string }) {
               <span className="ct-pending-dot" />
               <span className="ct-pending-dot" />
             </span>
-            <p className="ct-muted">
-              Checking current canonical block on BNB Smart Chain testnet...
-            </p>
+            <p className="ct-muted">Checking latest state on BNB testnet...</p>
           </div>
         </section>
       ) : null}
@@ -614,8 +602,7 @@ export function Verify({ roundParam }: { roundParam: string }) {
             </div>
             <p className="ct-recovery-copy">{ui.message}</p>
             <p className="ct-hint">
-              No positive lock status is shown without a matching, fresh canonical block. Treat any
-              earlier locked view or screenshot as stale until a fresh check succeeds.
+              Don&apos;t rely on screenshots or cached views until a fresh check succeeds.
             </p>
             <div className="ct-btn-row">
               <button
@@ -694,7 +681,7 @@ export function Verify({ roundParam }: { roundParam: string }) {
                       <span>
                         {clockExpired || ui.effectiveStatus === 'expired'
                           ? 'Claim deadline passed — proof no longer claimable'
-                          : `Fresh canonical block verified · State v${ui.result.version.toString()}`}
+                          : `Verified on chain · v${ui.result.version.toString()}`}
                       </span>
                     </li>
                   </ul>
@@ -883,12 +870,11 @@ export function Verify({ roundParam }: { roundParam: string }) {
                       className="ct-subsection-title"
                       style={{ margin: 0 }}
                     >
-                      Authoritative verification record
+                      Verification details
                     </h2>
                     <p className="ct-muted">
-                      Checked directly against BNB Smart Chain testnet at block{' '}
-                      <span className="ct-num">{ui.result.observedBlock.toString()}</span>. No
-                      contributor limits, reserve usage, or individual amounts are exposed.
+                      Checked live at block{' '}
+                      <span className="ct-num">{ui.result.observedBlock.toString()}</span>.
                     </p>
                   </div>
 

@@ -328,7 +328,7 @@ test('create draft validates inline, reorders by keyboard, previews and cancels 
   await page.getByLabel(/Invoice amount/i).fill('1200.1234567')
   await page.getByRole('button', { name: /^Next$/i }).click()
 
-  await expect(page.getByText(/valid checksummed/i).first()).toBeVisible()
+  await expect(page.getByText(/valid 0x wallet/i).first()).toBeVisible()
   await expect(page.getByText(/at most six decimal/i)).toBeVisible()
   await expect(page.getByLabel(/Invoice amount/i)).toHaveValue('1200.1234567')
 

@@ -93,17 +93,17 @@ export function CommitmentSummary({
             ) : null}
             {roundAddress ? (
               <div className="ct-ledger-row">
-                <dt>Token operator spender</dt>
+                <dt>Spender contract</dt>
                 <dd className="ct-mono">{roundAddress}</dd>
               </div>
             ) : null}
             <div className="ct-ledger-row">
-              <dt>Approval expiry</dt>
-              <dd>Up to 5 minutes (capped at funding cutoff)</dd>
+              <dt>Approval expires</dt>
+              <dd>5 minutes (or at cutoff)</dd>
             </div>
             <div className="ct-ledger-row">
-              <dt>Operator approval fee (estimate)</dt>
-              <dd>{feeText ?? 'Shown in your wallet before signing'}</dd>
+              <dt>Est. approval gas</dt>
+              <dd>{feeText ?? 'Shown in your wallet'}</dd>
             </div>
             <div className="ct-ledger-row">
               <dt>
@@ -122,8 +122,7 @@ export function CommitmentSummary({
 
       {supportsReserve && !isExpanded ? (
         <p className="ct-hint">
-          Ordinary limits go first. Optional extra is available only if ordinary limits fall short,
-          and both lock and return together in one transfer.
+          Normal limits go first. Extra is used only if needed, and both lock and return together.
         </p>
       ) : null}
 

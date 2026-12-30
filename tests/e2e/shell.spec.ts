@@ -11,7 +11,11 @@ test('signed-out shell supports keyboard navigation and narrow screens', async (
   await page.getByRole('link', { name: 'Try an example' }).click()
   await expect(page).toHaveURL(/\/playground$/)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Example invoice' })).toBeVisible()
+  await expect(
+    page
+      .getByRole('region', { name: 'Split calculator' })
+      .getByRole('heading', { name: '$1,200', level: 1 }),
+  ).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 test('a direct receipt link stays private on reload', async ({ page }) => {
@@ -28,7 +32,11 @@ test('client-side navigation switches routes without full-page reloads', async (
 
   await page.getByRole('link', { name: 'Try an example' }).click()
   await expect(page).toHaveURL(/\/playground$/)
-  await expect(page.getByRole('heading', { name: 'Example invoice' })).toBeVisible()
+  await expect(
+    page
+      .getByRole('region', { name: 'Split calculator' })
+      .getByRole('heading', { name: '$1,200', level: 1 }),
+  ).toBeVisible()
   expect(await page.evaluate(() => (window as { __ctSpaAlive?: boolean }).__ctSpaAlive)).toBe(true)
 
   const openMenuIfCollapsed = async () => {
@@ -39,7 +47,7 @@ test('client-side navigation switches routes without full-page reloads', async (
   }
 
   await openMenuIfCollapsed()
-  await page.getByRole('link', { name: 'Circles' }).click()
+  await page.getByRole('link', { name: 'Groups' }).click()
   await expect(page).toHaveURL(/\/circles$/)
   await expect(page.getByRole('complementary', { name: 'Mobile workspace menu' })).toHaveCount(0)
   expect(await page.evaluate(() => (window as { __ctSpaAlive?: boolean }).__ctSpaAlive)).toBe(true)

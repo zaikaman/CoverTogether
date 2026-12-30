@@ -205,7 +205,7 @@ function phaseSummary(phase: string): {
       return {
         label: 'Unable to verify',
         tone: 'danger',
-        detail: 'Live state could not be confirmed from a fresh canonical block.',
+        detail: 'Live state could not be confirmed on chain.',
       }
   }
 }
@@ -461,7 +461,7 @@ export function PartnerCheckout() {
         setReceipt(null)
         setTrack({
           kind: 'error',
-          message: 'Enter a valid nonzero checksummed round address on chain 97.',
+          message: 'Enter a valid 0x round address.',
         })
         return
       }
@@ -708,7 +708,7 @@ export function PartnerCheckout() {
     const nextErrors: FormErrors = {}
     const nowSec = Math.floor(Date.now() / 1000)
     const recipient = safeChecksum(recipientInput.trim())
-    if (!recipient) nextErrors.recipient = 'Enter a valid checksummed recipient address.'
+    if (!recipient) nextErrors.recipient = 'Enter a valid 0x recipient address.'
 
     let price = 0n
     try {
@@ -724,7 +724,7 @@ export function PartnerCheckout() {
     const ownerErrs: (string | undefined)[] = [undefined, undefined, undefined, undefined]
     const seen = new Map<string, number[]>()
     parsedOwners.forEach((addr, idx) => {
-      if (!addr) ownerErrs[idx] = 'Enter a valid checksummed address.'
+      if (!addr) ownerErrs[idx] = 'Enter a valid 0x wallet address.'
       else {
         const key = addr.toLowerCase()
         seen.set(key, [...(seen.get(key) ?? []), idx])
@@ -748,7 +748,7 @@ export function PartnerCheckout() {
       nextErrors.claimExpiry = 'Claim expiry must be after decision deadline.'
     }
     if (!isHash(saltInput.trim()) || /^0x0+$/.test(saltInput.trim())) {
-      nextErrors.salt = 'Enter a nonzero 32-byte hex salt.'
+      nextErrors.salt = 'Enter a valid 32-byte hex ID.'
     }
 
     setErrors(nextErrors)
@@ -886,8 +886,8 @@ export function PartnerCheckout() {
               Group invoice checkout
             </h1>
             <p className="hh-muted">
-              Accept private group payments settled through CoverTogether. Harbor Home Care never
-              sees individual budgets or payer shares.
+              Accept private group payments via CoverTogether. Harbor never sees individual budgets
+              or shares.
             </p>
           </div>
           <div className="hh-order-meta">
@@ -1131,8 +1131,7 @@ export function PartnerCheckout() {
                     </div>
                   </dl>
                   <p className="hh-hint">
-                    Origin record from CoverTogether contracts. No contributor breakdown or private
-                    credentials cross into the merchant checkout.
+                    From CoverTogether contracts. No private budgets cross into checkout.
                   </p>
                 </section>
 
@@ -1562,11 +1561,8 @@ export function PartnerCheckout() {
       </main>
 
       <footer className="hh-footer">
-        <span>Harbor Home Care · Independent checkout integration demo.</span>
-        <span>
-          Powered solely by <span className="hh-mono">@covertogether/merchant</span> on BNB Smart
-          Chain testnet (chain 97).
-        </span>
+        <span>Harbor Home Care · Partner checkout demo.</span>
+        <span>Powered by CoverTogether on BNB testnet (chain 97).</span>
       </footer>
 
       {qrOpen && track.kind === 'loaded' ? (

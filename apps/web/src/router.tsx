@@ -60,9 +60,9 @@ function matchRoute(pathname: string): MatchedRoute {
   if (path === '/playground') return { kind: 'playground', title: 'Example invoice' }
   if (path === '/privacy') return { kind: 'privacy', title: 'Privacy by design' }
   if (path === '/create') return { kind: 'create', title: 'Create a payment' }
-  if (path === '/merchant') return { kind: 'merchant', title: 'Merchant portal' }
-  if (path === '/circles') return { kind: 'circles', title: 'Recurring Circles' }
-  if (path === '/circles/new') return { kind: 'circles-new', title: 'Create a Circle' }
+  if (path === '/merchant') return { kind: 'merchant', title: 'Invoices' }
+  if (path === '/circles') return { kind: 'circles', title: 'Groups' }
+  if (path === '/circles/new') return { kind: 'circles-new', title: 'Create a group' }
   if (path === '/live') return { kind: 'live', title: 'Live BNB testnet' }
   if (path === '/replay') return { kind: 'replay', title: 'Recorded testnet replays' }
   if (path === '/evidence') return { kind: 'evidence', title: 'Payment evidence' }
@@ -120,7 +120,7 @@ function matchRoute(pathname: string): MatchedRoute {
   if (merchantMatch?.[1]) {
     return {
       kind: 'merchant',
-      title: 'Merchant portal',
+      title: 'Invoices',
       round: safeDecode(merchantMatch[1]),
     }
   }
@@ -129,7 +129,7 @@ function matchRoute(pathname: string): MatchedRoute {
   if (circleMatch?.[1]) {
     return {
       kind: 'circle',
-      title: 'Recurring Circle',
+      title: 'Group',
       circle: safeDecode(circleMatch[1]),
     }
   }
@@ -277,12 +277,15 @@ export function AppRouter() {
     )
   }
 
+  if (route.kind === 'merchant') {
+    return keyedContent
+  }
+
   const workspaceRoutes = new Set([
     'app',
     'playground',
     'circles',
     'circle',
-    'merchant',
     'privacy',
     'evidence',
     'replay',
@@ -300,16 +303,16 @@ export function AppRouter() {
         subtitle: 'Preview how private limits divide one bill — no wallet needed',
       },
       circles: {
-        title: 'Recurring Circles',
-        subtitle: 'Reuse one group across monthly bills with fresh consent each cycle',
+        title: 'Groups',
+        subtitle: 'Repeat bills with the same 4 people — no autopay',
       },
       circle: {
-        title: 'Circle',
-        subtitle: 'Manage current cycle, rotation order, and future preferences',
+        title: 'Group',
+        subtitle: 'Current bill, upcoming schedule, and your saved limit',
       },
       merchant: {
-        title: 'Merchant checkout',
-        subtitle: 'Create timed invoices, verify coverage, and export receipts',
+        title: 'Invoices',
+        subtitle: "Send a bill, check if it's covered, and claim payment",
       },
       privacy: {
         title: 'Privacy by design',

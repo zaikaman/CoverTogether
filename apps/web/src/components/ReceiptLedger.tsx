@@ -238,9 +238,7 @@ export function ReceiptLedger({
           </div>
 
           <p className="ct-hint">
-            {roundStatus?.terms.policyVersion === 2
-              ? 'Deposited combines your usual limit and any optional extra. Unused amounts return together in one transfer. Deposited equals total paid plus returned to you plus still owed. Network fees are paid separately.'
-              : 'Deposited equals total paid plus returned to you plus still owed. Network fees are paid separately.'}
+            Deposited = total paid + returned + still owed. Gas is separate.
           </p>
 
           {payoutUnconfirmed ? (
@@ -424,8 +422,7 @@ export function ReceiptLedger({
       ) : (
         <div className="ct-stack--sm" style={{ marginTop: '1.25rem' }}>
           <p className="ct-muted">
-            Reading a receipt requires a wallet signature scoped only to this round. Signing to read
-            never approves token spending or moves funds.
+            Sign to unlock. Reading never approves spending or moves funds.
           </p>
           <div className="ct-btn-row">
             {wrongNetwork && onSwitchNetwork ? (

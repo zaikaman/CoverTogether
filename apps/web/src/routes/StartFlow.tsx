@@ -60,7 +60,6 @@ export function StartFlow() {
       id: 'welcome',
       from: 'guide',
       text: 'What would you like to do with CoverTogether?',
-      sub: 'No wallet needed to look around.',
     },
   ])
 
@@ -104,21 +103,17 @@ export function StartFlow() {
       return
     }
     if (choice === 'join-link') {
-      pushTurn(
-        meta.echo,
-        'Paste the invite link or bill address someone shared with you.',
-        'We will open the terms directly before asking for any wallet connection.',
-      )
+      pushTurn(meta.echo, 'Paste the invite link or bill address someone shared with you.')
       setStep('join-link')
       return
     }
 
     const followUp =
       choice === 'choose-plan'
-        ? 'Got it — everyone will vote privately and only the first approved affordable plan wins. When should voting close?'
+        ? 'When should voting close?'
         : choice === 'hold-claim'
-          ? 'Smart choice. Once covered, funds stay locked until the provider claims. When should funding close?'
-          : 'Great — each person sets a private limit and we return anything unused. When should funding close?'
+          ? 'When should funding close?'
+          : 'When should funding close?'
 
     pushTurn(meta.echo, followUp)
     setStep('timing')
@@ -126,11 +121,7 @@ export function StartFlow() {
 
   const pickTiming = (choice: 'today' | 'week' | 'custom', label: string) => {
     setTiming(choice)
-    pushTurn(
-      label,
-      'Almost ready. You will need the recipient wallet and four distinct contributor wallets to publish.',
-      'Your limits stay encrypted — nobody else sees what each person can afford.',
-    )
+    pushTurn(label, 'Next, add the recipient wallet and four contributor wallets.')
     setStep('ready')
   }
 
@@ -287,7 +278,6 @@ export function StartFlow() {
           <section className="ct-guided-card ct-step-enter" aria-label="Choose what to do">
             <div className="ct-guided-card-head">
               <h2>Where do you want to start?</h2>
-              <p>No wallet needed yet — you can adjust everything before publishing.</p>
             </div>
             <div className="ct-choice-list">
               {INITIAL_OPTIONS.map((opt) => (
@@ -317,7 +307,6 @@ export function StartFlow() {
                   ? 'When should voting close?'
                   : 'When should everyone finish confirming?'}
               </h1>
-              <p>You can still fine-tune the exact hour on the next screen.</p>
             </div>
             <div className="ct-choice-list">
               <button
@@ -364,7 +353,6 @@ export function StartFlow() {
           <section className="ct-guided-card ct-step-enter" aria-label="Open an invite link">
             <div className="ct-guided-card-head">
               <h1>Paste your invite link</h1>
-              <p>Works with any /r/0x... link or raw bill address.</p>
             </div>
             <form className="ct-guided-input-form" onSubmit={handleLinkSubmit} noValidate>
               <div className="ct-guided-input-row">
@@ -403,7 +391,7 @@ export function StartFlow() {
           <section className="ct-guided-card ct-step-enter" aria-label="Continue to bill details">
             <div className="ct-guided-card-head">
               <h1>Ready to add amounts &amp; wallets</h1>
-              <p>Everything you chose is pre-filled. Nothing locks until you confirm.</p>
+              <p>Nothing locks until you publish.</p>
             </div>
             <div className="ct-choice-list">
               <a className="ct-choice-row ct-choice-row--primary" href={buildCreateHref()}>
@@ -422,9 +410,7 @@ export function StartFlow() {
           </section>
         ) : null}
 
-        <p className="ct-guided-footnote">
-          Private guided setup · Deterministic, runs locally in your browser · No tracking.
-        </p>
+        <p className="ct-guided-footnote">Runs locally in your browser.</p>
       </div>
     </div>
   )

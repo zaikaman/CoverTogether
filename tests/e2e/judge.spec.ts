@@ -83,37 +83,39 @@ test('playground supports all eight presets, editing, reset, role perspectives, 
   const danielInput = page.getByLabel("Daniel's private limit in synthetic dollars")
   await danielInput.fill('299')
   await expect(page.getByText('Not covered · Full return (simulation)')).toBeVisible()
-  await expect(page.getByText('$1,199').first()).toBeVisible()
+  await expect(page.locator('.ct-sc-meta')).toContainText('$1,199')
 
   await page.getByRole('button', { name: 'Reset example' }).click()
   await expect(danielInput).toHaveValue('900')
   await expect(page.getByText('Covered in simulation')).toBeVisible()
 
-  // Switch across all remaining presets and check key outcomes
-  await page.getByRole('button', { name: /Equal \$400 each/i }).click()
+  // Switch across all remaining presets via the scenario selector and check key outcomes
+  const scenarioSelect = page.getByLabel('Choose example scenario')
+  await scenarioSelect.selectOption('equal')
   await expect(page.getByText('$300').first()).toBeVisible()
 
-  await page.getByRole('button', { name: /Exact Zero surplus/i }).click()
+  await scenarioSelect.selectOption('exact')
   await expect(page.getByText('Zero surplus remains to return.')).toBeVisible()
 
-  await page.getByRole('button', { name: /One dollar short/i }).click()
+  await scenarioSelect.selectOption('short')
   await expect(page.getByText('Not covered · Full return (simulation)')).toBeVisible()
 
-  await page.getByRole('button', { name: /Reserve Claire \+\$250/i }).click()
-  await expect(page.getByText(/authorized reserves covered/i)).toBeVisible()
+  await scenarioSelect.selectOption('reserve')
+  await expect(page.getByText(/Authorized reserves covered/i)).toBeVisible()
 
-  await page.getByRole('button', { name: /Sponsor \+ reserve/i }).click()
+  await scenarioSelect.selectOption('sponsor-reserve')
   await expect(page.getByText(/sponsor paid \$100/i)).toBeVisible()
 
-  await page.getByRole('button', { name: /Merchant timeout/i }).click()
+  await scenarioSelect.selectOption('merchant-timeout')
   await expect(page.getByText(/Coverage expired/i)).toBeVisible()
   await page.getByRole('button', { name: /Before deadline/i }).click()
-  await expect(page.getByText(/stays locked for this invoice/i)).toBeVisible()
+  await expect(page.getByText(/stays locked until the claim deadline/i)).toBeVisible()
 
-  await page.getByRole('button', { name: /Plan choice/i }).click()
+  await scenarioSelect.selectOption('ranked')
   await expect(page.getByText(/Option 2 \(\$1,200\) qualified first/i)).toBeVisible()
 
-  // Simulation-only role switcher isolates views
+  // Simulation-only role switcher isolates views inside the collapsible drawer
+  await page.getByRole('button', { name: 'Who sees what' }).click()
   await page.getByRole('button', { name: 'Organizer' }).click()
   await expect(page.getByText('Not disclosed')).toBeVisible()
   await page.getByRole('button', { name: 'Claire', exact: true }).click()

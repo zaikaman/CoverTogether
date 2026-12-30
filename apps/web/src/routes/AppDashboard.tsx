@@ -101,8 +101,7 @@ export function AppDashboard() {
           {workspace.bills.length === 0 ? (
             <>
               <p className="ct-muted" style={{ maxWidth: '46ch' }}>
-                Nothing is pre-filled. Start a new private bill or open an invite link someone
-                shared with you.
+                Nothing is pre-filled. Start a bill or paste an invite link.
               </p>
 
               <ul className="ct-checklist-card">
@@ -190,9 +189,7 @@ export function AppDashboard() {
           <h2 id="join-bill-heading" className="ct-subsection-title" style={{ margin: 0 }}>
             Open a bill from an invite link
           </h2>
-          <p className="ct-hint">
-            Optional nicknames stay only in this browser — never uploaded or shown to anyone else.
-          </p>
+          <p className="ct-hint">Nicknames stay only in your browser.</p>
           <form className="ct-join-form" onSubmit={handleJoinSubmit} noValidate>
             <div className="ct-field">
               <label htmlFor="dash-join-input" className="sr-only">
@@ -254,10 +251,6 @@ export function AppDashboard() {
               {showAddContact ? 'Cancel' : 'Add contact'}
             </button>
           </div>
-          <p className="ct-hint">
-            Keep friendly nicknames for frequent wallets in this browser so you don&apos;t have to
-            memorize addresses.
-          </p>
           {showAddContact ? (
             <form className="ct-stack--xs" onSubmit={handleAddContact} noValidate>
               <div className="ct-form-grid">
@@ -360,16 +353,14 @@ export function AppDashboard() {
         <section className="ct-sb-surface" aria-labelledby="sb-circles-heading">
           <div className="ct-dash-sec-head">
             <h2 id="sb-circles-heading" className="ct-subsection-title" style={{ margin: 0 }}>
-              Your Circles
+              Your groups
             </h2>
             <a className="ct-link-btn" href="/circles">
               Manage
             </a>
           </div>
           {workspace.circles.length === 0 ? (
-            <p className="ct-muted">
-              No recurring groups yet. Reuse the same four wallets for monthly bills.
-            </p>
+            <p className="ct-muted">No groups yet.</p>
           ) : (
             <ul className="ct-compact-list">
               {workspace.circles.map((circle) => (
@@ -404,9 +395,9 @@ export function AppDashboard() {
             Private by default.
           </h2>
           <ul className="ct-sb-trust-list">
-            <li>Limits stay encrypted during calculation</li>
-            <li>Only each owner can open their receipt</li>
-            <li>Test assets only on BNB Smart Chain testnet</li>
+            <li>Limits stay encrypted</li>
+            <li>Only you can open your receipt</li>
+            <li>Testnet assets only (chain 97)</li>
           </ul>
           <a href="/privacy" className="ct-link-btn">
             How privacy works

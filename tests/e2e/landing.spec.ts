@@ -1,0 +1,47 @@
+import { expect, test } from '@playwright/test'
+
+test('the landing example recalculates the split and receipt without storing the bill', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const input = page.getByRole('textbox', { name: 'Example bill amount in dollars' })
+  await input.fill('2,4')
+  await input.press('Enter')
+  await expect(page.getByRole('alert')).toContainText('Enter')
+  await input.fill('$2,400')
+  await input.press('Enter')
+  const bill = page.getByRole('region', { name: 'Example split' })
+  await expect(bill).toContainText('$2,400')
+  await expect(bill.getByRole('row', { name: /Claire/ })).toContainText('$900')
+  await page.getByRole('button', { name: /Claire.s receipt/ }).click()
+  await expect(page.getByText('Returned to Claire').locator('..')).toContainText('$300')
+  await page.getByRole('button', { name: 'One dollar short' }).click()
+  await expect(bill.getByRole('row', { name: /Claire/ })).toContainText('$0')
+  await expect(page.getByText('Returned to Claire').locator('..')).toContainText('$1,200')
+  await expect(page).toHaveURL(/\/$/)
+  expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0)
+})
+
+test('presets and FAQ work with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Dinner' }).click()
+  await expect(page.getByRole('region', { name: 'Example split' })).toContainText('$180')
+  await page.getByText('Do I need a wallet?').click()
+  await expect(page.getByText(/You can try every example/)).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+test('mobile menu returns focus and opens the selected section', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const toggle = page.getByRole('button', { name: 'Open navigation menu' })
+  await toggle.click()
+  const dialog = page.getByRole('dialog', { name: 'Navigation menu' })
+  await expect(dialog.getByRole('button', { name: 'Close navigation menu' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(toggle).toBeFocused()
+  await toggle.click()
+  await dialog.getByRole('link', { name: 'Privacy' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Group outcome' })).toBeInViewport()
+})

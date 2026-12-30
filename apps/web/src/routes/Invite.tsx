@@ -767,10 +767,10 @@ export function Invite({ roundParam }: { roundParam: string }) {
         </h1>
         <p className="ct-lead">
           {isPollRound
-            ? 'Review all three ranked plans and submit a private recommendation. No funds are approved, locked, or transferred.'
+            ? 'Vote privately on these three plans. No funds are locked.'
             : isPurchaseMenuRound
-              ? 'Review all three ranked plans and set your private limit. Only the first unanimously approved affordable plan will be paid.'
-              : 'Review the fixed bill and rules first. Your limit stays encrypted so nobody else sees it.'}
+              ? 'Approve plans and set your private limit. First qualifying plan gets paid.'
+              : 'Review the bill, then set a limit only you can see.'}
         </p>
       </header>
 
@@ -1087,10 +1087,10 @@ export function Invite({ roundParam }: { roundParam: string }) {
                 </h2>
                 <p className="ct-muted">
                   {isPollRound
-                    ? 'Your vote and stated ordinary limit stay encrypted. This only recommends a plan — no funds are locked or approved.'
+                    ? 'Your vote and limit stay encrypted. This poll only recommends a plan.'
                     : isPurchaseMenuRound
-                      ? 'Your approvals and limit stay encrypted. Only the first unanimously approved affordable plan will be paid under these terms.'
-                      : 'Only you can see this number. If the group covers the bill, anything unused is returned to your wallet.'}
+                      ? 'Your approvals and limit stay encrypted.'
+                      : 'Only you see this limit. Unused funds come back to your wallet.'}
                 </p>
               </div>
 
@@ -1116,13 +1116,8 @@ export function Invite({ roundParam }: { roundParam: string }) {
               {isInvitedOwner && !wrongNetwork && !isPollRound ? (
                 <div className="ct-recovery-box">
                   <div className="ct-stack--xs">
-                    <p className="ct-recovery-title">
-                      Already submitted or had a transfer interrupted?
-                    </p>
-                    <p className="ct-recovery-copy">
-                      Check your own private status before trying again. Reading never approves
-                      spending or moves funds.
-                    </p>
+                    <p className="ct-recovery-title">Already sent? Check your status first.</p>
+                    <p className="ct-recovery-copy">Checking never moves funds.</p>
                   </div>
 
                   {privateCheck ? (
@@ -1259,20 +1254,12 @@ export function Invite({ roundParam }: { roundParam: string }) {
                     placeholder={isPollRound ? '350' : '300'}
                     hint={
                       isPollRound
-                        ? 'Used only to check affordability privately. Nothing is locked or moved.'
-                        : 'Typed exactly with up to six decimals. Never rounded or clamped.'
+                        ? 'Only checks affordability. Nothing is locked.'
+                        : 'Up to 6 decimals.'
                     }
                     error={parsedLimit.error}
                   />
 
-                  {isTimed ? (
-                    <p>
-                      Timed coverage lock: if the group covers the bill, the full invoice stays
-                      reserved exclusively for the recipient until the claim expiry. Contributors
-                      cannot withdraw while locked. If the recipient does not claim before expiry,
-                      the lock invalidates and all deposits return.
-                    </p>
-                  ) : null}
                   {supportsReserve ? (
                     <MoneyField
                       id="invite-reserve"
@@ -1284,7 +1271,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
                       }}
                       unit={TOKEN_SYMBOL}
                       placeholder="0"
-                      hint="Optional. Used only if ordinary funding falls short. Leave blank or enter 0 for none."
+                      hint="Optional. Used only if normal limits fall short."
                       error={parsedReserve.error}
                     />
                   ) : null}
@@ -1434,15 +1421,11 @@ export function Invite({ roundParam }: { roundParam: string }) {
                       <div className="ct-preflight-cue" role="note">
                         <LockIcon size={15} />
                         <span>
-                          <strong>Before your wallet opens:</strong> You are signing a 5-minute
-                          operator approval for the escrow contract. No funds move in this step.
+                          <strong>Step 1 of 2:</strong> Sign a 5-minute approval so the contract can
+                          pull your deposit. No funds move yet. Note: the token contract
+                          doesn&apos;t cap this approval to your typed amount.
                         </span>
                       </div>
-                      <p className="ct-muted">
-                        Step 1 of 2: Allow the escrow contract to pull your confidential deposit. An
-                        operator approval is time-limited to 5 minutes and is not capped to your
-                        typed amount by the token contract.
-                      </p>
                       <div className="ct-btn-row">
                         <button
                           ref={approveBtnRef}
@@ -1478,14 +1461,10 @@ export function Invite({ roundParam }: { roundParam: string }) {
                       <div className="ct-preflight-cue ct-preflight-cue--safe" role="note">
                         <ShieldIcon size={15} />
                         <span>
-                          <strong>Before your wallet opens:</strong> Your limit is encrypted locally
-                          before submission. Only your maximum locked amount moves into escrow.
+                          <strong>Step 2 of 2:</strong> Encrypts your limit in your browser and
+                          locks it in escrow. You can revoke access right after.
                         </span>
                       </div>
-                      <p className="ct-muted">
-                        Step 2 of 2: Encrypt your limit and lock it in escrow. You can revoke
-                        operator access after submitting or right now.
-                      </p>
                       <div className="ct-btn-row">
                         <button
                           ref={commitBtnRef}
@@ -1572,50 +1551,40 @@ export function Invite({ roundParam }: { roundParam: string }) {
             </summary>
             <div className="ct-details-body">
               <p>
-                <LockIcon size={15} /> Encrypted amounts protect your limit, deposit, charge, and
-                return from the organizer, recipient, and other invited wallets.
+                <LockIcon size={15} /> Your limit, deposit, charge, and return stay private from
+                everyone else.
               </p>
               <p>
-                Publicly visible: wallet addresses, timestamps, the invoice amount, transaction
-                submission timing, gas fees, and the single final outcome (paid or unsuccessful).
+                Still public on chain: wallet addresses, timing, gas fees, the bill total, and
+                whether it got paid.
               </p>
               {isTimed ? (
                 <p>
-                  Timed coverage lock: if the group covers the bill, the full invoice stays reserved
-                  exclusively for the recipient until the claim expiry. Contributors cannot withdraw
-                  while locked. If the recipient does not claim before expiry, the lock invalidates
-                  and all deposits return.
+                  Timed lock: if covered, funds stay locked for the recipient until expiry.
+                  Unclaimed locks expire and return in full.
                 </p>
               ) : null}
               {isMenuRound ? (
                 <p>
-                  Affordability Discovery: only the first unanimously approved affordable plan (or
-                  no match) is disclosed. Vote counts, rejected alternatives, blocking reasons, and
-                  individual limits or extra consents are never published.
+                  Only the winning plan (or no match) is shown — never vote counts or rejected
+                  options.
                 </p>
               ) : null}
               {supportsReserve ? (
                 <p>
-                  Ordinary limits go first. Optional extra support is used only if ordinary limits
-                  fall short; both are pulled and returned together in one transfer. Your own
-                  receipt may let you infer whether extra was needed for the group, though never
-                  another person&apos;s amounts.
+                  Normal limits go first; extra is only used if needed. Both lock and return
+                  together.
                 </p>
               ) : null}
               {sponsorInfo ? (
                 <p>
-                  Sponsor backing: ordinary funds go first. If ordinary funding reaches 70% of the
-                  eligible bill (rounded up), one prefunded sponsor covers the gap up to its private
-                  limit before authorized reserves. The sponsor sees only its own backing, use, and
-                  return — never family limits or votes — and cannot change terms after funding.
-                  Personal receipts may let you infer whether sponsor or reserve support was used,
-                  without revealing another person&apos;s amounts.
+                  Sponsor steps in only if normal limits reach 70% of the bill. The sponsor sees
+                  only its own backing and return.
                 </p>
               ) : null}
               <p>
-                Token observer policy: the configured testnet token contract exposes an observer
-                count check before funding. Anyone holding a wallet can choose to share their own
-                decrypted receipt, and your own share may let you infer facts about the group.
+                Someone comparing receipts could infer details about the group. Anyone can share
+                their own receipt.
               </p>
             </div>
           </details>

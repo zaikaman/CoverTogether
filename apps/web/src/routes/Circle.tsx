@@ -97,7 +97,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
     checksummedCircle ? 'loading' : 'invalid',
   )
   const [loadError, setLoadError] = useState<string | null>(
-    checksummedCircle ? null : 'This Circle link does not contain a valid contract address.',
+    checksummedCircle ? null : 'This group link does not contain a valid address.',
   )
 
   // History & direct cycle lookup
@@ -205,13 +205,13 @@ export function Circle({ circleParam }: { circleParam: string }) {
   const loadCircle = useCallback(async () => {
     if (!checksummedCircle) {
       setLoadState('invalid')
-      setLoadError('This Circle link does not contain a valid contract address.')
+      setLoadError('This group link does not contain a valid address.')
       return null
     }
     const fetchCircle = runtime.getCircle
     if (!fetchCircle) {
       setLoadState('unavailable')
-      setLoadError('Circle reading is not available in this build.')
+      setLoadError('Group reading is not available in this build.')
       return null
     }
     setLoadState('loading')
@@ -229,7 +229,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
       setLoadError(
         err instanceof Error
           ? err.message
-          : 'Could not load this Circle. Check the address and try again.',
+          : 'Could not load this group. Check the address and try again.',
       )
       return null
     }
@@ -243,7 +243,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
       queueMicrotask(() => {
         if (active) {
           setLoadState('unavailable')
-          setLoadError('Circle reading is not available in this build.')
+          setLoadError('Group reading is not available in this build.')
         }
       })
       return
@@ -332,7 +332,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
       if (isUserRejection(err)) {
         setNotice({
           tone: 'warning',
-          text: 'Wallet connection was cancelled. Public Circle terms remain readable.',
+          text: 'Wallet connection was cancelled. Public group terms remain readable.',
         })
         window.setTimeout(() => {
           connectBtnRef.current?.focus()
@@ -358,7 +358,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
       if (isUserRejection(err)) {
         setNotice({
           tone: 'warning',
-          text: 'Network switch was cancelled. Circle actions remain blocked until you switch to BNB testnet.',
+          text: 'Network switch was cancelled. Group actions remain blocked until you switch to BNB testnet.',
         })
         window.setTimeout(() => {
           switchBtnRef.current?.focus()
@@ -423,7 +423,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
         }, 0)
       } else if (isPermissionDenied(err)) {
         setPrefState({ identityKey, view: 'denied', value: null, error: null })
-        setAnnouncement('Permission denied for this Circle preference.')
+        setAnnouncement('Permission denied for this group preference.')
       } else {
         setPrefState({
           identityKey,
@@ -507,9 +507,9 @@ export function Circle({ circleParam }: { circleParam: string }) {
       await runtime.joinCircle(checksummedCircle)
       setNotice({
         tone: 'success',
-        text: 'You joined this Circle for future cycles. Each bill still requires fresh consent and funding.',
+        text: 'You joined this group for future bills. Each bill still requires fresh approval.',
       })
-      setAnnouncement('Joined Circle for future cycles.')
+      setAnnouncement('Joined group for future bills.')
       await loadCircle()
     } catch (err) {
       setNotice({
@@ -518,7 +518,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
           ? 'Joining was cancelled. Your invitation remains pending.'
           : err instanceof Error
             ? err.message
-            : 'Could not join this Circle.',
+            : 'Could not join this group.',
       })
     } finally {
       setActionBusy(false)
@@ -534,10 +534,10 @@ export function Circle({ circleParam }: { circleParam: string }) {
       setNotice({
         tone: 'success',
         text: paused
-          ? 'Paused for future cycles. New cycles cannot open while you are paused; active obligations and past receipts stay unchanged.'
-          : 'Resumed for future cycles. Fresh consent is still required for every cycle.',
+          ? 'Paused for future bills. New bills cannot start while you are paused; active and past bills stay unchanged.'
+          : 'Resumed for future bills. Fresh approval is still required for every bill.',
       })
-      setAnnouncement(paused ? 'Paused for future cycles.' : 'Resumed for future cycles.')
+      setAnnouncement(paused ? 'Paused for future bills.' : 'Resumed for future bills.')
       await loadCircle()
     } catch (err) {
       setNotice({
@@ -568,9 +568,9 @@ export function Circle({ circleParam }: { circleParam: string }) {
       setLeaveConfirmOpen(false)
       setNotice({
         tone: 'success',
-        text: 'You left future cycles and cleared your saved preference. Existing round obligations, receipts, and recovery rights remain intact.',
+        text: 'You left future bills and cleared your saved limit. Existing receipts and returns stay intact.',
       })
-      setAnnouncement('Left future Circle cycles. Past receipts remain intact.')
+      setAnnouncement('Left future bills. Past receipts remain intact.')
       await loadCircle()
     } catch (err) {
       setNotice({
@@ -579,7 +579,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
           ? 'Leaving was cancelled. Your membership stays unchanged.'
           : err instanceof Error
             ? err.message
-            : 'Could not leave this Circle.',
+            : 'Could not leave this group.',
       })
       window.setTimeout(() => {
         leaveBtnRef.current?.focus()
@@ -597,10 +597,10 @@ export function Circle({ circleParam }: { circleParam: string }) {
     try {
       const entry = await runtime.lookupCircleCycle(checksummedCircle, cycle)
       setLookupResult(entry)
-      setAnnouncement(`Found cycle ${cycle.toString()}.`)
+      setAnnouncement(`Found bill #${cycle.toString()}.`)
     } catch (err) {
       setLookupError(
-        err instanceof Error ? err.message : `No round was opened for cycle ${cycle.toString()}.`,
+        err instanceof Error ? err.message : `No bill was opened for #${cycle.toString()}.`,
       )
     } finally {
       setLookupBusy(false)
@@ -611,7 +611,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
     terms: CircleSnapshot['template'] | null
     error: string | null
   } => {
-    if (!snapshot) return { terms: null, error: 'Circle state unavailable.' }
+    if (!snapshot) return { terms: null, error: 'Group state unavailable.' }
     const priceCheck = validateMoneyInput(templatePriceRaw, { allowZero: false })
     if (priceCheck.error || priceCheck.amount === null) {
       return { terms: null, error: priceCheck.error ?? 'Enter a valid invoice amount.' }
@@ -648,7 +648,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
     if (deadline <= snapshot.lastDue) {
       return {
         terms: null,
-        error: 'Due date must be later than the last opened cycle due date.',
+        error: 'Due date must be later than the last bill due date.',
       }
     }
     const [o0, o1, o2, o3] = owners
@@ -684,7 +684,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
       setTemplateConfirmOpen(false)
       setNotice({
         tone: 'success',
-        text: 'Future template updated. Existing locked rounds and past receipts remain unchanged.',
+        text: 'Future template updated. Active and past bills stay unchanged.',
       })
       setAnnouncement('Future template updated.')
       await loadCircle()
@@ -707,14 +707,14 @@ export function Circle({ circleParam }: { circleParam: string }) {
       return
     const trimmed = cycleToOpenRaw.trim()
     if (!/^[1-9][0-9]*$/.test(trimmed)) {
-      setNotice({ tone: 'danger', text: 'Enter a valid cycle number starting at 1.' })
+      setNotice({ tone: 'danger', text: 'Enter a valid bill number starting at 1.' })
       return
     }
     const cycle = BigInt(trimmed)
     if (cycle <= snapshot.lastCycle) {
       setNotice({
         tone: 'danger',
-        text: `Cycle number must be greater than ${snapshot.lastCycle.toString()}. Skipped numbers cannot be reopened.`,
+        text: `Bill number must be greater than ${snapshot.lastCycle.toString()}. Skipped numbers cannot be reopened.`,
       })
       return
     }
@@ -725,18 +725,18 @@ export function Circle({ circleParam }: { circleParam: string }) {
       setOpenConfirmOpen(false)
       setNotice({
         tone: 'success',
-        text: `Cycle ${cycle.toString()} opened as an independent round. Every member must submit fresh consent and funding before its cutoff.`,
+        text: `Bill #${cycle.toString()} started as a fresh round. Every member must approve and fund before its cutoff.`,
       })
-      setAnnouncement(`Cycle ${cycle.toString()} opened.`)
+      setAnnouncement(`Bill #${cycle.toString()} started.`)
       await loadCircle()
     } catch (err) {
       setNotice({
         tone: isUserRejection(err) ? 'warning' : 'danger',
         text: isUserRejection(err)
-          ? 'Opening the next cycle was cancelled.'
+          ? 'Starting the next bill was cancelled.'
           : err instanceof Error
             ? err.message
-            : 'Could not open the next cycle.',
+            : 'Could not start the next bill.',
       })
     } finally {
       setActionBusy(false)
@@ -746,9 +746,9 @@ export function Circle({ circleParam }: { circleParam: string }) {
   if (loadState === 'loading') {
     return (
       <div className="ct-narrow">
-        <h1 className="ct-page-title">Recurring Circle</h1>
+        <h1 className="ct-page-title">Group</h1>
         <div className="ct-panel">
-          <p className="ct-muted">Loading Circle membership and cycle records...</p>
+          <p className="ct-muted">Loading group members and bill history...</p>
         </div>
       </div>
     )
@@ -757,10 +757,10 @@ export function Circle({ circleParam }: { circleParam: string }) {
   if (loadState === 'invalid' || loadState === 'unavailable' || !snapshot) {
     return (
       <div className="ct-narrow">
-        <h1 className="ct-page-title">Recurring Circle</h1>
+        <h1 className="ct-page-title">Group</h1>
         <div className="ct-notice ct-notice--danger" role="alert">
           <AlertIcon />
-          <span>{loadError ?? 'Unable to load this Circle.'}</span>
+          <span>{loadError ?? 'Unable to load this group.'}</span>
         </div>
         <div className="ct-btn-row">
           {checksummedCircle ? (
@@ -772,7 +772,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
               }}
             >
               <RefreshIcon size={18} />
-              Refresh Circle
+              Refresh group
             </button>
           ) : null}
           <a className="ct-btn ct-btn--primary" href="/">
@@ -804,7 +804,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
         <div className="ct-stack--xs">
           <div className="ct-circle-title-row">
             <h1 className="ct-page-title" style={{ marginBottom: 0 }}>
-              Recurring Circle
+              Group
             </h1>
             {wallet.connected ? (
               <span className={memBadge.className} style={{ marginTop: 0 }}>
@@ -813,13 +813,12 @@ export function Circle({ circleParam }: { circleParam: string }) {
             ) : null}
           </div>
           <p className="ct-lead">
-            Reuse your group roster and private future preferences while keeping fresh consent on
-            every single bill. No automatic charges, no debt, and no overdue balance.
+            Same 4 people, repeat bills. Fresh approval every bill — no autopay, no debt.
           </p>
           <div className="ct-circle-id-row">
             <AddressDetails
               address={snapshot.circle}
-              label="Circle"
+              label="Group"
               explorerBaseUrl={runtime.explorerBaseUrl}
             />
           </div>
@@ -835,8 +834,8 @@ export function Circle({ circleParam }: { circleParam: string }) {
                 ? "Updates aren't available on this network setup."
                 : 'Updates are paused right now.'}
             </strong>{' '}
-            You can still review Circle terms, past cycle history, and open receipts for any round
-            you joined.
+            You can still review group terms, past bills, and open receipts for any round you
+            joined.
           </div>
         </div>
       ) : null}
@@ -858,7 +857,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
           {current ? (
             <>
               <InvoiceSheet
-                kicker={`Current cycle · Cycle ${current.cycle.toString()} (locked terms)`}
+                kicker={`Current bill · #${current.cycle.toString()} (locked terms)`}
                 amount={
                   current.price !== undefined ? formatTokenAmount(current.price) : 'Unavailable'
                 }
@@ -868,10 +867,10 @@ export function Circle({ circleParam }: { circleParam: string }) {
                 paid={current.phase === 'paid'}
                 summary={
                   current.phase === 'collecting'
-                    ? 'Fresh consent and funding are required for this cycle before the cutoff. Past preferences never fund an invoice.'
+                    ? 'Fresh approval and funding are required before cutoff. Saved limits never fund a bill automatically.'
                     : current.returns === 'outstanding'
-                      ? 'Some returns from this cycle are still owed. Original depositors can recover them from their private receipt.'
-                      : 'Independent escrow round. Future roster or preference changes do not alter this cycle.'
+                      ? 'Some returns from this bill are still owed. Depositors can claim them from their private receipt.'
+                      : 'Independent round. Future changes do not alter this bill.'
                 }
                 {...(currentRound?.terms.recipient
                   ? { recipient: currentRound.terms.recipient }
@@ -915,23 +914,23 @@ export function Circle({ circleParam }: { circleParam: string }) {
                     owners={current.owners}
                     cycle={current.cycle}
                     alreadyRotated
-                    label={`Frozen rounding order · Cycle ${current.cycle.toString()}`}
+                    label={`Frozen rounding order · Bill #${current.cycle.toString()}`}
                     connectedAccount={connectedAddress}
                   />
                 </section>
               ) : null}
             </>
           ) : (
-            <section className="ct-panel ct-stack--sm" aria-label="No cycle opened yet">
+            <section className="ct-panel ct-stack--sm" aria-label="No bill started yet">
               <div className="ct-circle-dateslip-empty">
                 <ClockIcon size={22} />
                 <div>
                   <h2 className="ct-subsection-title" style={{ margin: 0 }}>
-                    No cycle opened yet
+                    No bill started yet
                   </h2>
                   <p className="ct-muted" style={{ marginTop: '0.35rem' }}>
-                    Once all four invited wallets join and the organizer opens Cycle 1, the active
-                    invoice and fresh consent actions will appear here.
+                    Once all four invited wallets join and the organizer starts Bill #1, it will
+                    appear here.
                   </p>
                 </div>
               </div>
@@ -947,7 +946,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
             >
               <div className="ct-circle-section-head">
                 <div>
-                  <span className="ct-circle-scope">Applies next cycle</span>
+                  <span className="ct-circle-scope">Applies next bill</span>
                   <h2
                     id="circle-organizer-heading"
                     className="ct-section-title"
@@ -958,18 +957,17 @@ export function Circle({ circleParam }: { circleParam: string }) {
                 </div>
               </div>
               <p className="ct-muted">
-                Changes here only shape future cycles. Active or completed rounds stay frozen with
-                their original roster, terms, and recovery rights.
+                Changes here only affect future bills. Active and past bills stay locked.
               </p>
 
               {/* Open next cycle */}
               <div className="ct-circle-subpanel ct-stack--sm">
                 <h3 className="ct-subsection-title" style={{ margin: 0 }}>
-                  Open next cycle
+                  Start next bill
                 </h3>
                 <div className="ct-field" style={{ maxWidth: '14rem' }}>
                   <label className="ct-label" htmlFor="circle-open-cycle-number">
-                    Cycle number
+                    Bill number
                   </label>
                   <input
                     id="circle-open-cycle-number"
@@ -1010,21 +1008,20 @@ export function Circle({ circleParam }: { circleParam: string }) {
                         setOpenConfirmOpen(true)
                       }}
                     >
-                      Review Cycle {parsedOpenCycle.toString()} opening
+                      Review Bill #{parsedOpenCycle.toString()}
                     </button>
                   </div>
                 ) : (
                   <div className="ct-recovery-box ct-recovery-box--attention">
                     <p className="ct-recovery-title">
-                      Confirm opening Cycle {parsedOpenCycle.toString()}
+                      Confirm starting Bill #{parsedOpenCycle.toString()}
                     </p>
                     <p className="ct-recovery-copy">
-                      Creates a new independent escrow for{' '}
+                      Creates a new independent round for{' '}
                       <strong>
                         {formatTokenAmount(snapshot.template.price)} {TOKEN_SYMBOL}
                       </strong>
-                      . No money moves now—every member must give fresh consent and fund before the
-                      cutoff.
+                      . No money moves now — everyone approves and funds separately.
                     </p>
                     <div className="ct-btn-row">
                       <button
@@ -1035,7 +1032,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                           void handleOpenCycle()
                         }}
                       >
-                        {actionBusy ? 'Opening...' : `Open Cycle ${parsedOpenCycle.toString()}`}
+                        {actionBusy ? 'Starting...' : `Start Bill #${parsedOpenCycle.toString()}`}
                       </button>
                       <button
                         type="button"
@@ -1239,7 +1236,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
           <section className="ct-panel ct-stack--sm" aria-labelledby="circle-membership-heading">
             <div className="ct-circle-section-head">
               <div>
-                <span className="ct-circle-scope">Applies next cycle</span>
+                <span className="ct-circle-scope">Applies next bill</span>
                 <h2
                   id="circle-membership-heading"
                   className="ct-subsection-title"
@@ -1312,7 +1309,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                       void handleJoin()
                     }}
                   >
-                    {actionBusy ? 'Joining...' : 'Join Circle'}
+                    {actionBusy ? 'Joining...' : 'Join group'}
                   </button>
                   <button
                     ref={leaveBtnRef}
@@ -1342,7 +1339,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                       void handlePauseToggle(true)
                     }}
                   >
-                    {actionBusy ? 'Updating...' : 'Pause future cycles'}
+                    {actionBusy ? 'Updating...' : 'Pause future bills'}
                   </button>
                   <button
                     ref={leaveBtnRef}
@@ -1353,7 +1350,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                       setLeaveConfirmOpen(true)
                     }}
                   >
-                    Leave Circle
+                    Leave group
                   </button>
                 </div>
               </div>
@@ -1372,7 +1369,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                       void handlePauseToggle(false)
                     }}
                   >
-                    {actionBusy ? 'Updating...' : 'Resume future cycles'}
+                    {actionBusy ? 'Updating...' : 'Resume future bills'}
                   </button>
                   <button
                     ref={leaveBtnRef}
@@ -1383,7 +1380,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                       setLeaveConfirmOpen(true)
                     }}
                   >
-                    Leave Circle
+                    Leave group
                   </button>
                 </div>
               </div>
@@ -1404,7 +1401,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
                 aria-labelledby="circle-leave-title"
               >
                 <p id="circle-leave-title" className="ct-recovery-title">
-                  Leave future cycles?
+                  Leave future bills?
                 </p>
                 <p className="ct-recovery-copy">
                   Your saved future preference is cleared and you cannot rejoin unless the organizer
@@ -1478,9 +1475,8 @@ export function Circle({ circleParam }: { circleParam: string }) {
       >
         <LockIcon size={20} />
         <p className="ct-muted" style={{ color: 'var(--ct-evergreen)' }}>
-          <strong>Fresh consent every cycle.</strong> Joining, staying active, or saving a future
-          limit never funds an invoice or approves token spending. A missed cycle creates no debt
-          and triggers no retry. Replacements can never read a former member&apos;s receipts.
+          <strong>Fresh approval every bill.</strong> Joining or saving a limit never moves money. A
+          missed bill creates no debt.
         </p>
       </section>
 

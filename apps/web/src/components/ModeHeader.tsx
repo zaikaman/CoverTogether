@@ -11,16 +11,15 @@ const MODE_COPY: Record<
 > = {
   simulation: {
     label: 'Example · Invented amounts',
-    detail: 'Editable synthetic walkthrough. No wallet connected and no real or testnet funds.',
+    detail: 'Editable fake numbers. No wallet or funds needed.',
   },
   replay: {
     label: 'Recorded testnet round',
-    detail:
-      'Read-only historical evidence from BNB Smart Chain testnet. Not a current coverage proof.',
+    detail: 'Read-only past run. Not a live coverage proof.',
   },
   live: {
     label: 'Live BNB testnet · Test assets',
-    detail: 'Your connected wallet determines what you can do on chain 97.',
+    detail: 'Real wallet permissions on chain 97.',
   },
 }
 

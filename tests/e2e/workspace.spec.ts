@@ -15,7 +15,9 @@ test('workspace dashboard (/app) renders clean empty state with zero pre-seeded 
   // Save a local contact and verify it persists in the sidebar workspace
   await page.getByRole('button', { name: 'Add contact' }).click()
   await page.getByPlaceholder('Nickname (e.g. Sam)').fill('Sam')
-  await page.getByPlaceholder('0x...').first().fill('0x1100000000000000000000000000000000000001')
+  await page
+    .getByPlaceholder('0x...', { exact: true })
+    .fill('0x1100000000000000000000000000000000000001')
   await page.getByRole('button', { name: 'Save contact' }).click()
   await expect(page.getByText('Sam')).toBeVisible()
 })

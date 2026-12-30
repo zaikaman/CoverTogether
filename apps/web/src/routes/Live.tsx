@@ -82,8 +82,7 @@ export function Live() {
       <header className="ct-page-head">
         <h1 className="ct-page-title">Live BNB testnet</h1>
         <p className="ct-lead">
-          Fresh testnet workspace isolated from the simulator and historical replays. No invented
-          names, budgets, or role-impersonation controls exist here.
+          Real wallets on BNB testnet. Separate from the simulator and past replays.
         </p>
       </header>
 
@@ -110,15 +109,13 @@ export function Live() {
         <div>
           {runtime.fundingEnabled ? (
             <>
-              <strong>Live browser funding is enabled for chain 97 test assets.</strong> Connect a
-              wallet on BNB Smart Chain testnet to create a fresh payment, review invitations, or
-              verify existing rounds across deployed releases.
+              <strong>Live funding is enabled (test assets only).</strong> Connect a wallet on BNB
+              testnet to create or join a round.
             </>
           ) : (
             <>
-              <strong>Public browser funding is currently paused.</strong> You can connect a wallet
-              to verify network state, prepare a fresh draft reference, or inspect existing on-chain
-              rounds directly.
+              <strong>Live funding is paused right now.</strong> You can still inspect existing
+              rounds or draft a new one.
             </>
           )}
         </div>
@@ -130,10 +127,7 @@ export function Live() {
           <h2 id="fresh-round-heading" className="ct-section-title">
             Fresh draft session
           </h2>
-          <p className="ct-muted">
-            Every live round uses a distinct opaque identifier generated in your browser—never
-            reusing any recorded replay ID or synthetic fixture.
-          </p>
+          <p className="ct-muted">Fresh ID generated in your browser for a new payment.</p>
           <dl className="ct-ledger">
             <div className="ct-ledger-row">
               <dt>Session draft ID</dt>
@@ -174,8 +168,7 @@ export function Live() {
             Connected wallet
           </h2>
           <p className="ct-muted">
-            Live permissions come strictly from your connected wallet signature. There is no role
-            switcher or simulated view in live mode.
+            Your connected wallet controls what you can do — there is no role switcher here.
           </p>
 
           {wallet.connected && wallet.account ? (
@@ -275,10 +268,10 @@ export function Live() {
             All release evidence
           </a>
           <a className="ct-link-btn" href="/circles">
-            Recurring Circles
+            Groups
           </a>
           <a className="ct-link-btn" href="/merchant">
-            Merchant portal
+            Invoices
           </a>
         </div>
       </section>

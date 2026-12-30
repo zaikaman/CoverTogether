@@ -330,8 +330,8 @@ export function Receipt({ roundParam }: { roundParam: string }) {
       <header>
         <h1 className="ct-page-title">Private receipt</h1>
         <p className="ct-lead">
-          Only the wallet owner can authorize reading their own deposit, charge, and return. Values
-          stay in browser memory and clear when hidden, reloaded, or when you switch wallets.
+          Only you can open your receipt. Amounts clear when hidden, reloaded, or if you switch
+          wallets.
         </p>
       </header>
 

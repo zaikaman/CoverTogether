@@ -91,11 +91,7 @@ export function Evidence({ runId }: { runId?: string | undefined }) {
 
         <header className="ct-page-head">
           <h1 className="ct-page-title">Payment evidence</h1>
-          <p className="ct-lead">
-            Redacted verification records for core-v1 and subsequent chain 97 releases. Verified
-            checks, local injections, and untested capabilities are listed separately—nothing is
-            claimed without matching evidence.
-          </p>
+          <p className="ct-lead">Past testnet runs, local checks, and anything still untested.</p>
         </header>
 
         {/* Fold-style crisp metric summary strip */}
@@ -203,9 +199,7 @@ export function Evidence({ runId }: { runId?: string | undefined }) {
                 Additional releases &amp; extension evidence
               </h2>
               <p className="ct-muted">
-                Redacted summaries imported directly from the release JSON artifacts for Safety Net,
-                timed coverage, ranked plan choice, sponsor matching, merchant checkout parity, and
-                browser funding.
+                Saved summaries from later testnet releases and local tests.
               </p>
             </div>
             <ul className="ct-evidence-rows">
@@ -275,10 +269,7 @@ export function Evidence({ runId }: { runId?: string | undefined }) {
               <h2 id="untested-heading" className="ct-section-title">
                 Untested &amp; deferred checks
               </h2>
-              <p className="ct-muted">
-                Synthetic examples in the playground remain clearly labeled and do not represent
-                live verified contracts.
-              </p>
+              <p className="ct-muted">Not yet verified on live testnet.</p>
             </div>
             <ul className="ct-evidence-rows">
               {UNTESTED_CAPABILITIES.map((item) => (

@@ -280,14 +280,14 @@ export function Create() {
         }
         const addr = safeValidateAddress(plan.recipient.trim())
         if (!addr) {
-          pe.recipient = 'Enter a valid checksummed non-zero wallet address.'
+          pe.recipient = 'Enter a valid 0x wallet address.'
         }
         if (pe.amount || pe.recipient) planErrors[idx as 0 | 1 | 2] = pe
       })
       if (planErrors.some(Boolean)) nextErrors.plans = planErrors
     } else {
       if (!safeValidateAddress(recipient.trim())) {
-        nextErrors.recipient = 'Enter a valid checksummed non-zero wallet address.'
+        nextErrors.recipient = 'Enter a valid 0x wallet address.'
       }
       if (parsedMoney.error || parsedMoney.amount === null) {
         nextErrors.amount = parsedMoney.error ?? 'Enter a positive invoice amount.'
@@ -310,7 +310,7 @@ export function Create() {
     owners.forEach((raw, idx) => {
       const addr = safeValidateAddress(raw.trim())
       if (!addr) {
-        ownerErrors[idx] = 'Enter a valid checksummed non-zero wallet address.'
+        ownerErrors[idx] = 'Enter a valid 0x wallet address.'
       } else {
         const key = addr.toLowerCase()
         seen.set(key, [...(seen.get(key) ?? []), idx])
@@ -319,7 +319,7 @@ export function Create() {
     for (const [, indices] of seen) {
       if (indices.length > 1) {
         for (const idx of indices) {
-          ownerErrors[idx] = 'Duplicate wallet. Each of the four invitees must be unique.'
+          ownerErrors[idx] = 'Duplicate wallet. Use four different addresses.'
         }
       }
     }
@@ -380,7 +380,7 @@ export function Create() {
         }
         const addr = safeValidateAddress(plan.recipient.trim())
         if (!addr) {
-          pe.recipient = 'Enter a valid checksummed non-zero wallet address.'
+          pe.recipient = 'Enter a valid 0x wallet address.'
         } else {
           payees.push(addr)
         }
@@ -413,7 +413,7 @@ export function Create() {
     owners.forEach((raw, idx) => {
       const addr = safeValidateAddress(raw.trim())
       if (!addr) {
-        ownerErrors[idx] = 'Enter a valid checksummed non-zero wallet address.'
+        ownerErrors[idx] = 'Enter a valid 0x wallet address.'
       } else {
         ownerAddrs.push(addr)
         const key = addr.toLowerCase()
@@ -423,7 +423,7 @@ export function Create() {
     for (const [, indices] of seen) {
       if (indices.length > 1) {
         for (const idx of indices) {
-          ownerErrors[idx] = 'Duplicate wallet. Each of the four invitees must be unique.'
+          ownerErrors[idx] = 'Duplicate wallet. Use four different addresses.'
         }
       }
     }
@@ -460,7 +460,7 @@ export function Create() {
     if (sponsorActive) {
       sponsorAddr = safeValidateAddress(sponsorAddress.trim()) ?? undefined
       if (!sponsorAddr) {
-        nextErrors.sponsor = 'Enter a valid checksummed non-zero sponsor wallet address.'
+        nextErrors.sponsor = 'Enter a valid 0x sponsor wallet address.'
       } else {
         const lowerSponsor = sponsorAddr.toLowerCase()
         const conflicts = [
@@ -916,7 +916,6 @@ export function Create() {
                 <div className="ct-guided-card-head">
                   <p className="ct-create-step-kicker">Step 1 of 5</p>
                   <h1 className="ct-create-h1">What kind of payment is this?</h1>
-                  <p>Draft and preview without connecting a wallet.</p>
                 </div>
 
                 <div className="ct-mode-choice-group" role="radiogroup" aria-label="Request type">
@@ -936,9 +935,7 @@ export function Create() {
                     />
                     <label htmlFor="request-kind-single" className="ct-mode-choice-copy">
                       <strong>One fixed bill</strong>
-                      <span className="ct-hint">
-                        One payee and one total, paid right away or held until claimed.
-                      </span>
+                      <span className="ct-hint">One payee, one total.</span>
                     </label>
                   </div>
 
@@ -959,8 +956,7 @@ export function Create() {
                     <label htmlFor="request-kind-menu" className="ct-mode-choice-copy">
                       <strong>Ranked three-plan menu</strong>
                       <span className="ct-hint">
-                        Freeze three options. Reveal only the first unanimously approved affordable
-                        plan.
+                        Three options. First one everyone approves and can afford wins.
                       </span>
                     </label>
                   </div>
@@ -1034,11 +1030,7 @@ export function Create() {
                   <h1 className="ct-create-h1">
                     {isMenu ? 'Set your three ranked plans' : 'How much and who gets paid?'}
                   </h1>
-                  <p>
-                    {isMenu
-                      ? 'Order plans from first choice to fallback.'
-                      : 'Enter the total invoice and destination wallet.'}
-                  </p>
+                  {isMenu ? <p>First choice at the top.</p> : null}
                 </div>
 
                 {isMenu ? (
@@ -1131,7 +1123,7 @@ export function Create() {
                 <div className="ct-guided-card-head">
                   <p className="ct-create-step-kicker">Step 3 of 5</p>
                   <h1 className="ct-create-h1">Who is splitting this bill?</h1>
-                  <p>Four distinct wallets in rounding order. No names or emails go on chain.</p>
+                  <p>Four different wallets. Order only breaks rounding ties.</p>
                 </div>
 
                 <div className="ct-stack--sm">
@@ -1228,7 +1220,6 @@ export function Create() {
                 <div className="ct-guided-card-head">
                   <p className="ct-create-step-kicker">Step 4 of 5</p>
                   <h1 className="ct-create-h1">Rules &amp; deadlines</h1>
-                  <p>Everything freezes once you publish on the next screen.</p>
                 </div>
 
                 {!isMenu ? (
@@ -1647,7 +1638,7 @@ export function Create() {
                   Request published
                 </h1>
                 <p style={{ margin: '0.25rem 0 0' }}>
-                  Terms are frozen. Share the invite link below — it contains no budgets or secrets.
+                  Share this link. It contains no private amounts.
                 </p>
               </div>
             </div>
@@ -1755,7 +1746,7 @@ export function Create() {
                     Saved to Your bills
                   </>
                 ) : (
-                  'Save link to Your bills (this browser only)'
+                  'Save to Your bills'
                 )}
               </button>
               <a className="ct-link-btn" href="/app">

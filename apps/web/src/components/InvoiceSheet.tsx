@@ -163,7 +163,7 @@ export function InvoiceSheet({
 
           {owners && owners.length > 0 ? (
             <div className="ct-sheet-row">
-              <dt>Invited wallets (frozen rounding order)</dt>
+              <dt>Invited wallets (rounding order)</dt>
               <dd>
                 <ol className="ct-roster-list">
                   {owners.map((owner, index) => (
@@ -176,8 +176,7 @@ export function InvoiceSheet({
                   ))}
                 </ol>
                 <p className="ct-hint" style={{ marginTop: '0.4rem' }}>
-                  Smart Split starts equally and stops at each private limit. Any leftover smallest
-                  units go in this order, skipping wallets already at their limit.
+                  Rounding remainders follow this order, skipping anyone at their limit.
                 </p>
               </dd>
             </div>

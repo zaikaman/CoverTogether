@@ -319,7 +319,7 @@ test('contributor invite shows ordinary-before-sponsor-before-reserve policy and
   await expect(page.getByText('Awaiting sponsor backing')).toBeVisible()
   await expect(page.getByText('Open for commitments')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Conditional sponsor backing' })).toBeVisible()
-  await expect(page.locator('.ct-sponsor-policy-copy')).toContainText(/Ordinary funds go first/i)
+  await expect(page.locator('.ct-sponsor-policy-copy')).toContainText(/normal limits reach/i)
   await expect(page.getByText('840 cUSDCMock').first()).toBeVisible()
 
   // Waterfall order: 1 Ordinary -> 2 Sponsor -> 3 Optional extra.
@@ -328,7 +328,7 @@ test('contributor invite shows ordinary-before-sponsor-before-reserve policy and
 
   // Expand exact threshold disclosure and confirm no sponsor cap or supporter label leaks.
   await page.getByText('Sponsor eligibility & exact threshold').click()
-  await expect(page.getByText(/ceil\(7 × price \/ 10\)/)).toBeVisible()
+  await expect(page.getByText(/70% of the bill, rounded up/)).toBeVisible()
   await expect(page.locator('.ct-roster-list').getByText(/supporter/i)).toHaveCount(0)
 
   // While sponsor backing is not ready, committing stays disabled.

@@ -137,15 +137,12 @@ export function removeBill(round: string): WorkspaceState {
   })
 }
 
-export function saveCircle(entry: {
-  address: string
-  label?: string | undefined
-}): WorkspaceState {
+export function saveCircle(entry: { address: string; label?: string | undefined }): WorkspaceState {
   const addr = normalizeAddress(entry.address)
   if (!addr) return loadWorkspace()
   const current = loadWorkspace()
   const existing = current.circles.find((c) => c.address.toLowerCase() === addr.toLowerCase())
-  const nextLabel = (entry.label ?? '').trim() || existing?.label || 'Monthly Circle'
+  const nextLabel = (entry.label ?? '').trim() || existing?.label || 'Saved group'
   const nextItem: SavedCircle = {
     address: addr,
     label: nextLabel.slice(0, 64),

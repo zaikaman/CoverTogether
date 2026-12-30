@@ -103,11 +103,9 @@ export function Privacy() {
             <ShieldIcon size={16} />
             <span>Privacy by design · CoverTogether</span>
           </div>
-          <h1 className="ct-page-title">Who sees what — and what encryption cannot hide</h1>
+          <h1 className="ct-page-title">Who sees what</h1>
           <p className="ct-lead">
-            There&apos;ll be parts you love, parts you want to verify yourself, and real metadata
-            tradeoffs worth knowing before approving any transaction. Here is the exact boundary
-            without marketing gloss.
+            What stays encrypted, what&apos;s public on chain, and what someone could still guess.
           </p>
         </header>
 
@@ -125,14 +123,12 @@ export function Privacy() {
                 </h2>
               </div>
               <ul className="ct-clean-list">
-                <li>Each contributor&apos;s ordinary limit and optional extra reserve</li>
-                <li>Actual deposit, ordinary charge, extra used, and amount returned</li>
-                <li>Combined group capacity, surplus, or missing shortfall dollars</li>
-                <li>Individual plan approvals and rejection reasons</li>
-                <li>Sponsor&apos;s funded limit, actual usage, and return</li>
-                <li>
-                  Values masked in your receipt (cleared from memory on hide or wallet switch)
-                </li>
+                <li>Each person&apos;s limit and optional extra</li>
+                <li>Your deposit, charge, and returned amount</li>
+                <li>Total pooled, surplus, or shortfall gap</li>
+                <li>Individual plan votes</li>
+                <li>Sponsor&apos;s cap, use, and return</li>
+                <li>Receipt amounts (cleared on hide or wallet switch)</li>
               </ul>
             </div>
 
@@ -144,12 +140,12 @@ export function Privacy() {
                 </h2>
               </div>
               <ul className="ct-clean-list">
-                <li>Invoice amount, recipient wallet, token, and ordered invited wallets</li>
-                <li>Transaction submission timestamps, caller addresses, and gas fees</li>
-                <li>Whether the round succeeded, failed, expired, or refunded</li>
-                <li>Exact token wrapping done immediately before a deposit</li>
-                <li>An optional participation count only if the frozen terms enable it</li>
-                <li>Anything a contributor voluntarily shares from their own receipt</li>
+                <li>Bill total, recipient, token, and the four invited wallets</li>
+                <li>Transaction timestamps, sender addresses, and gas fees</li>
+                <li>Final outcome (paid, failed, expired, or refunded)</li>
+                <li>Wrapping public tokens right before depositing</li>
+                <li>Participation count (only if enabled when created)</li>
+                <li>Anything someone chooses to share from their receipt</li>
               </ul>
             </div>
           </div>
@@ -160,9 +156,8 @@ export function Privacy() {
             Access matrix by role
           </h2>
           <p className="ct-muted" style={{ marginBottom: '1rem' }}>
-            Holding multiple roles (for example, organizing and contributing) grants no access to
-            anyone else&apos;s receipt. Every read requires a wallet signature scoped to that single
-            round.
+            Even the organizer only sees their own receipt. Every read needs a wallet signature for
+            that round.
           </p>
 
           <div className="ct-panel" style={{ padding: 'clamp(12px, 2.5vw, 24px)' }}>
@@ -219,10 +214,9 @@ export function Privacy() {
             <div className="ct-limit-item">
               <ClockIcon size={18} />
               <div>
-                <strong>Confidential amounts are not wallet anonymity.</strong>
+                <strong>Private amounts ≠ anonymous wallets.</strong>
                 <p className="ct-muted">
-                  Observers can still see which wallets interacted with an escrow contract, when
-                  they submitted, and how much gas each call used.
+                  Observers can see which wallets joined, when, and how much gas they paid.
                 </p>
               </div>
             </div>
@@ -230,10 +224,10 @@ export function Privacy() {
             <div className="ct-limit-item">
               <LockIcon size={18} />
               <div>
-                <strong>Arithmetic inference is unavoidable.</strong>
+                <strong>Math can still give hints.</strong>
                 <p className="ct-muted">
-                  Every contributor knows the invoice total and their own final charge. If three of
-                  four people compare receipts privately, they can deduce the fourth share.
+                  If three of four people share their receipts, they can figure out the fourth
+                  person&apos;s share.
                 </p>
               </div>
             </div>
@@ -241,10 +235,9 @@ export function Privacy() {
             <div className="ct-limit-item">
               <AlertIcon size={18} />
               <div>
-                <strong>Public token wrapping can leak a deposit.</strong>
+                <strong>Wrapping exact amounts leaves clues.</strong>
                 <p className="ct-muted">
-                  Converting an exact public token amount right before joining can hint at your
-                  ceiling. Live demonstrations start with pre-existing confidential balances.
+                  Converting a public token right before joining can reveal your ceiling.
                 </p>
               </div>
             </div>
@@ -252,11 +245,10 @@ export function Privacy() {
             <div className="ct-limit-item">
               <CheckIcon size={18} />
               <div>
-                <strong>No secret survives a compromised device or shared screenshot.</strong>
+                <strong>Memory only — never saved.</strong>
                 <p className="ct-muted">
-                  CoverTogether keeps amounts in memory only and clears them immediately on hide,
-                  reload, disconnect, or wallet switch. It never stores private values in URLs or
-                  browser storage.
+                  Amounts aren&apos;t stored in URLs or browser storage, and clear when you hide
+                  them, reload, or switch wallets.
                 </p>
               </div>
             </div>
@@ -269,9 +261,8 @@ export function Privacy() {
               Inspect a real denied read on chain 97
             </h2>
             <p className="ct-muted">
-              On a recorded paid test round, the receipt owner decrypted its own entry while the
-              organizer, provider, and an unrelated wallet were each rejected with{' '}
-              <span className="ct-mono">NotEntitledError</span>.
+              On a past testnet run, the owner opened their receipt while the organizer, provider,
+              and an unrelated wallet were all blocked.
             </p>
             <div className="ct-btn-row">
               <a className="ct-btn ct-btn--primary" href="/evidence/access">

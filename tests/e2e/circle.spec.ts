@@ -460,28 +460,28 @@ test('signed-out Circle shows current invoice, next date slip, rotating order an
   })
   await page.goto(`/circles/${CIRCLE}`)
 
-  await expect(page.getByRole('heading', { name: 'Recurring Circle' })).toBeVisible()
-  await expect(page.getByText('Current cycle · Cycle 2 (locked terms)')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Group' })).toBeVisible()
+  await expect(page.getByText('Current bill · #2 (locked terms)')).toBeVisible()
   await expect(
-    page.getByLabel('Frozen rounding order · Cycle 2').getByText('Cycle 2', { exact: true }),
+    page.getByLabel('Frozen rounding order · Bill #2').getByText('Bill #2', { exact: true }),
   ).toBeVisible()
   await expect(page.getByRole('link', { name: 'Review & give fresh consent' })).toHaveAttribute(
     'href',
     `/r/${ROUND_2}`,
   )
   await expect(
-    page.getByText('No automatic charges, no debt, and no overdue balance.'),
+    page.getByText('Same 4 people, repeat bills. Fresh approval every bill — no autopay, no debt.'),
   ).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Next cycle due date' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Next bill due date' })).toBeVisible()
   await expect(page.getByText('Upcoming rounding order')).toBeVisible()
   await expect(page.getByText('First for rounding').first()).toBeVisible()
-  await expect(page.getByText('Past cycles & history')).toBeVisible()
-  await expect(page.getByText('Cycle 2').first()).toBeVisible()
+  await expect(page.getByText('Past bills & history')).toBeVisible()
+  await expect(page.getByText('Bill #2').first()).toBeVisible()
 
   // Load older history page
-  await page.getByRole('button', { name: 'Load older cycles' }).click()
-  const historyRegion = page.getByRole('region', { name: 'Circle cycle history' })
-  await expect(historyRegion.getByText('Cycle 1')).toBeVisible()
+  await page.getByRole('button', { name: 'Load older bills' }).click()
+  const historyRegion = page.getByRole('region', { name: 'Group bill history' })
+  await expect(historyRegion.getByText('Bill #1')).toBeVisible()
   await expect(historyRegion.getByText('Returns still owed')).toBeVisible()
 
   // No private preference plaintext or autopay-enabled claim
@@ -501,7 +501,7 @@ test('hides scheduled next cycle when template deadline does not exceed lastDue'
   })
   await page.goto(`/circles/${CIRCLE}`)
 
-  await expect(page.getByText('No next cycle scheduled')).toBeVisible()
+  await expect(page.getByText('No next bill scheduled')).toBeVisible()
   await expect(page.getByText('Upcoming rounding order')).toHaveCount(0)
   await assertCleanLayoutAndA11y(page)
 })
@@ -537,7 +537,7 @@ test('private preference is masked, hides synchronously, and clears on wallet ch
     w.__CIRCLE_SWITCH_WALLET__(replacement, 97)
   }, REPLACEMENT)
 
-  await expect(page.getByText('This wallet is not on the upcoming Circle roster.')).toBeVisible()
+  await expect(page.getByText('This wallet is not in this group.')).toBeVisible()
   expect(await page.locator('body').innerText()).not.toContain('275 cUSDCMock')
   // Past cycle receipt link remains reachable so a former member can switch back and recover
   await expect(page.getByRole('link', { name: 'Private receipt' }).first()).toHaveAttribute(
@@ -557,7 +557,7 @@ test('saving a future preference requires confirmation and preserves value on wa
   })
   await page.goto(`/circles/${CIRCLE}`)
 
-  await page.getByLabel('Update preference for next cycle').fill('185.5')
+  await page.getByLabel('Update limit for next bill').fill('185.5')
   await page.getByRole('button', { name: 'Review preference update' }).click()
   await expect(page.getByText('Confirm future preference (no money moved)')).toBeVisible()
   await page.getByRole('button', { name: 'Save private preference' }).click()
@@ -565,7 +565,7 @@ test('saving a future preference requires confirmation and preserves value on wa
   await expect(
     page.getByText('Preference update was cancelled. Your entered value is preserved.'),
   ).toBeVisible()
-  await expect(page.getByLabel('Update preference for next cycle')).toHaveValue('185.5')
+  await expect(page.getByLabel('Update limit for next bill')).toHaveValue('185.5')
 })
 
 test('supports invited join, active pause/resume, and leave confirmation keeping past receipts intact', async ({
@@ -580,19 +580,19 @@ test('supports invited join, active pause/resume, and leave confirmation keeping
   await page.goto(`/circles/${CIRCLE}`)
 
   // Join from invited
-  await page.getByRole('button', { name: 'Join Circle' }).click()
-  await expect(page.getByText('You joined this Circle for future cycles.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Pause future cycles' })).toBeVisible()
+  await page.getByRole('button', { name: 'Join group' }).click()
+  await expect(page.getByText('You joined this group for future bills.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pause future bills' })).toBeVisible()
 
   // Pause & resume
-  await page.getByRole('button', { name: 'Pause future cycles' }).click()
-  await expect(page.getByText('Paused for future cycles. New cycles cannot open')).toBeVisible()
-  await page.getByRole('button', { name: 'Resume future cycles' }).click()
-  await expect(page.getByText('Resumed for future cycles. Fresh consent is still')).toBeVisible()
+  await page.getByRole('button', { name: 'Pause future bills' }).click()
+  await expect(page.getByText('Paused for future bills. New bills cannot start')).toBeVisible()
+  await page.getByRole('button', { name: 'Resume future bills' }).click()
+  await expect(page.getByText('Resumed for future bills. Fresh approval is still')).toBeVisible()
 
   // Leave requires explicit confirmation disclosing past rights remain intact
-  await page.getByRole('button', { name: 'Leave Circle' }).click()
-  const leaveDialog = page.getByRole('alertdialog', { name: 'Leave future cycles?' })
+  await page.getByRole('button', { name: 'Leave group' }).click()
+  const leaveDialog = page.getByRole('alertdialog', { name: 'Leave future bills?' })
   await expect(leaveDialog).toBeVisible()
   await expect(
     leaveDialog.getByText(
@@ -600,9 +600,7 @@ test('supports invited join, active pause/resume, and leave confirmation keeping
     ),
   ).toBeVisible()
   await leaveDialog.getByRole('button', { name: 'Confirm leave' }).click()
-  await expect(
-    page.getByText('You left future cycles and cleared your saved preference.'),
-  ).toBeVisible()
+  await expect(page.getByText('You left future bills and cleared your saved limit.')).toBeVisible()
 
   const calls = await page.evaluate(
     () =>
@@ -630,16 +628,16 @@ test('organizer can open next cycle only when all active, rotating the first rou
   await expect(
     orgPanel.getByText('All four wallets on the upcoming roster must be Active'),
   ).toBeVisible()
-  await expect(orgPanel.getByRole('button', { name: 'Review Cycle 3 opening' })).toBeDisabled()
+  await expect(orgPanel.getByRole('button', { name: 'Review Bill #3' })).toBeDisabled()
 
   // Reload with all active
   await installCircleFixture(page, { account: ORGANIZER })
   await page.goto(`/circles/${CIRCLE}`)
-  await page.getByRole('button', { name: 'Review Cycle 3 opening' }).click()
-  await expect(page.getByText('Confirm opening Cycle 3')).toBeVisible()
-  await page.getByRole('button', { name: 'Open Cycle 3' }).click()
-  await expect(page.getByText('Cycle 3 opened as an independent round.')).toBeVisible()
-  await expect(page.getByText('Current cycle · Cycle 3 (locked terms)')).toBeVisible()
+  await page.getByRole('button', { name: 'Review Bill #3' }).click()
+  await expect(page.getByText('Confirm starting Bill #3')).toBeVisible()
+  await page.getByRole('button', { name: 'Start Bill #3' }).click()
+  await expect(page.getByText('Bill #3 started as a fresh round.')).toBeVisible()
+  await expect(page.getByText('Current bill · #3 (locked terms)')).toBeVisible()
   await assertCleanLayoutAndA11y(page)
 })
 
@@ -651,17 +649,17 @@ test('direct cycle lookup works even when history logs fail', async ({ page }) =
   await page.goto(`/circles/${CIRCLE}`)
 
   await expect(page.getByText('History logs unavailable.')).toBeVisible()
-  await page.getByLabel('Look up a cycle directly').fill('1')
-  await page.getByRole('button', { name: 'Find cycle' }).click()
-  await expect(page.getByText('Found Cycle 1 · Paid')).toBeVisible()
+  await page.getByLabel('Look up a bill directly').fill('1')
+  await page.getByRole('button', { name: 'Find bill' }).click()
+  await expect(page.getByText('Found Bill #1 · Paid')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Open private receipt' }).last()).toHaveAttribute(
     'href',
     `/r/${ROUND_1}/receipt`,
   )
 
   // Skipped or unopened cycle reports clear message
-  await page.getByLabel('Look up a cycle directly').fill('9')
-  await page.getByRole('button', { name: 'Find cycle' }).click()
+  await page.getByLabel('Look up a bill directly').fill('9')
+  await page.getByRole('button', { name: 'Find bill' }).click()
   await expect(page.getByText('No round opened for this cycle.')).toBeVisible()
 })
 
@@ -676,14 +674,12 @@ test('wrong network blocks Circle writes and offers switch to BNB testnet', asyn
     page.getByText('Switch to BNB Smart Chain testnet (chain 97) before changing membership.'),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Switch to BNB testnet' }).first().click()
-  await expect(page.getByRole('button', { name: 'Pause future cycles' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pause future bills' })).toBeVisible()
 })
 
 test('handles invalid Circle addresses gracefully', async ({ page }) => {
   await page.goto('/circles/not-an-address')
-  await expect(
-    page.getByText('This Circle link does not contain a valid contract address.'),
-  ).toBeVisible()
+  await expect(page.getByText('This group link does not contain a valid address.')).toBeVisible()
   await assertCleanLayoutAndA11y(page)
 })
 
@@ -695,9 +691,9 @@ test('keeps live Circle writes disabled when public funding is paused', async ({
   await page.goto(`/circles/${CIRCLE}`)
 
   await expect(page.getByText('Updates are paused right now.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Pause future cycles' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Leave Circle' })).toBeDisabled()
-  await expect(page.getByLabel('Update preference for next cycle')).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Pause future bills' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Leave group' })).toBeDisabled()
+  await expect(page.getByLabel('Update limit for next bill')).toBeDisabled()
 })
 
 test('handles denied preference reads, rejected read signatures with focus return, and 200% text zoom', async ({
@@ -709,9 +705,7 @@ test('handles denied preference reads, rejected read signatures with focus retur
   })
   await page.goto(`/circles/${CIRCLE}`)
   await page.getByRole('button', { name: 'Authorize private preference' }).click()
-  await expect(
-    page.getByText('Permission denied. Only the owner of this membership slot'),
-  ).toBeVisible()
+  await expect(page.getByText('Permission denied. Only this member can read')).toBeVisible()
 
   await installCircleFixture(page, {
     account: OWNERS[2],

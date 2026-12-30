@@ -129,7 +129,7 @@ export function WorkspaceLayout({
           aria-current={isCircles ? 'page' : undefined}
         >
           <RepeatIcon size={18} />
-          <span>Circles</span>
+          <span>Groups</span>
         </a>
         <a
           href="/merchant"
@@ -137,7 +137,7 @@ export function WorkspaceLayout({
           aria-current={isMerchant ? 'page' : undefined}
         >
           <StoreIcon size={18} />
-          <span>Merchant</span>
+          <span>Invoices</span>
         </a>
         <a
           href="/playground"

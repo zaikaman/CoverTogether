@@ -72,8 +72,8 @@ export function DiscoveryModeBanner({
         {!compact ? (
           <p className="ct-discovery-banner-meta">
             {isPoll
-              ? 'No token approval · No deposit · Uses your stated ordinary limit only · Expires after the quote deadline.'
-              : 'Requires token approval · Combined exposure locked in escrow · Explicit purchase authority · Unmatched rounds return all deposits.'}
+              ? 'No approval · No deposit · Expires after quote deadline.'
+              : 'Requires approval · Unmatched rounds return all deposits.'}
           </p>
         ) : null}
       </div>
@@ -101,10 +101,7 @@ export function PlanChoiceEditor({
 
   return (
     <div className="ct-stack--sm">
-      <p className="ct-hint">
-        Plans stay in this fixed priority order regardless of price. The first unanimously approved
-        affordable option wins.
-      </p>
+      <p className="ct-hint">First unanimously approved affordable plan in this order wins.</p>
       <ol className="ct-discovery-list" aria-label="Ranked plans">
         {plans.map((plan, rawIndex) => {
           const index = rawIndex as 0 | 1 | 2
@@ -189,9 +186,7 @@ export function PlanChoiceEditor({
               </div>
 
               {isPoll ? (
-                <p className="ct-hint">
-                  Ordinary stated limits only. Optional extra support is disabled for polls.
-                </p>
+                <p className="ct-hint">No extra reserve on polls.</p>
               ) : (
                 <label className="ct-checkbox-row" htmlFor={reserveId}>
                   <input
@@ -202,10 +197,7 @@ export function PlanChoiceEditor({
                       onChange(index, { reserveAllowed: event.target.checked })
                     }}
                   />
-                  <span>
-                    Allow optional extra (Safety Net) for plan {String(index + 1)}. Contributors
-                    still approve extra use separately for each eligible plan.
-                  </span>
+                  <span>Allow optional extra (Safety Net) for plan {String(index + 1)}</span>
                 </label>
               )}
             </li>
@@ -305,8 +297,7 @@ export function PlanChoiceRespond({
         {isPoll ? 'Privately approve ranked plans' : 'Privately approve plans & extra consent'}
       </legend>
       <p className="ct-hint">
-        First unanimously approved affordable option in this order wins, regardless of price. Your
-        approvals stay encrypted — nobody else sees how you voted.
+        First unanimously approved affordable plan wins. Your votes stay encrypted.
       </p>
 
       <ol className="ct-discovery-list" aria-label="Ranked plans to approve">
@@ -371,10 +362,7 @@ export function PlanChoiceRespond({
                       onToggleReserveConsent(index, event.target.checked)
                     }}
                   />
-                  <span>
-                    Allow my optional extra for plan {String(index + 1)} (defaults to ordinary funds
-                    only; used only if ordinary limits fall short).
-                  </span>
+                  <span>Allow my optional extra for plan {String(index + 1)}</span>
                 </label>
               ) : null}
             </li>
@@ -410,8 +398,7 @@ export function PlanChoiceResult({
           </h2>
         </div>
         <p className="ct-muted">
-          No intermediate candidate results, vote counts, or submissions are shown. Only the first
-          qualifying plan or no match will appear once resolved.
+          Waiting for the final result. Votes and rejected options stay hidden.
         </p>
       </section>
     )
@@ -498,10 +485,10 @@ export function PlanChoiceResult({
 
       <p className="ct-recovery-copy">
         {isRecommended
-          ? 'This is a recommendation only. No funds were locked, approved, or paid. Start a funded purchase round if everyone wants to buy.'
+          ? 'Recommendation only — no funds were locked or paid.'
           : paid
-            ? `Selected under the agreed rules (${reserveAllowed ? 'ordinary funds with optional extra where authorized' : 'ordinary funds only'}). Paid in full to this recipient.`
-            : `Selected under the agreed rules (${reserveAllowed ? 'ordinary funds with optional extra where authorized' : 'ordinary funds only'}).`}
+            ? `Paid in full (${reserveAllowed ? 'normal + optional extra' : 'normal funds only'}).`
+            : `Selected (${reserveAllowed ? 'normal + optional extra' : 'normal funds only'}).`}
       </p>
 
       {isRecommended && menu.quoteExpiry > 0 ? (
@@ -511,10 +498,7 @@ export function PlanChoiceResult({
         </div>
       ) : null}
 
-      <p className="ct-hint">
-        Only the {isRecommended ? 'recommended' : 'selected'} plan is shown. Vote counts,
-        non-selected alternatives, and rejection reasons are never disclosed.
-      </p>
+      <p className="ct-hint">Votes and rejected options stay hidden.</p>
     </section>
   )
 }

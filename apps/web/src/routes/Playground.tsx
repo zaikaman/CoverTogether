@@ -10,29 +10,32 @@ import {
   type PresetId,
   type Scenario,
 } from '@covertogether/reference'
-import { GroupIllustration, SYNTHETIC_CAST } from '../components/GroupIllustration.js'
-import { InvoiceSheet } from '../components/InvoiceSheet.js'
-import { ClockIcon, LockIcon, RefreshIcon } from '../components/Icons.js'
+import { Portrait, SYNTHETIC_CAST } from '../components/GroupIllustration.js'
+import {
+  AlertIcon,
+  CheckIcon,
+  ClockIcon,
+  EyeIcon,
+  LockIcon,
+  RefreshIcon,
+  SlidersIcon,
+} from '../components/Icons.js'
 
-const PRESET_META: Record<
-  PresetId,
-  { label: string; hint: string; dot: 'paid' | 'short' | 'locked' | 'menu' }
-> = {
-  equal: { label: 'Equal', hint: '$400 each', dot: 'paid' },
-  unequal: { label: 'Unequal', hint: '100 / 200 / 600 / 900', dot: 'paid' },
-  exact: { label: 'Exact', hint: 'Zero surplus', dot: 'paid' },
-  short: { label: 'One dollar short', hint: '$1,199 total', dot: 'short' },
-  reserve: { label: 'Reserve', hint: 'Claire +$250 extra', dot: 'paid' },
-  'sponsor-reserve': { label: 'Sponsor + reserve', hint: '$100 sponsor', dot: 'paid' },
-  'merchant-timeout': { label: 'Merchant timeout', hint: 'Claim deadline', dot: 'locked' },
-  ranked: { label: 'Plan choice', hint: '1,600 / 1,200 / 900', dot: 'menu' },
+const PRESET_META: Record<PresetId, { label: string; hint: string }> = {
+  equal: { label: 'Equal limits', hint: '$400 each' },
+  unequal: { label: 'Unequal limits', hint: '$100 / $200 / $600 / $900' },
+  exact: { label: 'Exact match', hint: 'Zero surplus' },
+  short: { label: 'One dollar short', hint: '$1,199 total' },
+  reserve: { label: 'Extra reserve', hint: 'Claire +$250' },
+  'sponsor-reserve': { label: 'Sponsor + reserve', hint: '$100 sponsor' },
+  'merchant-timeout': { label: 'Merchant timeout', hint: 'Claim deadline' },
+  ranked: { label: 'Pick from 3 plans', hint: '$1,600 / $1,200 / $900' },
 }
 
 type RoleOption = 'all' | 'organizer' | 'provider' | 'observer' | 'sponsor' | 0 | 1 | 2 | 3
-type DrawerTab = 'privacy' | 'rules' | 'how'
 
 const ROLE_OPTIONS: readonly { id: RoleOption; label: string }[] = [
-  { id: 'all', label: 'Full breakdown' },
+  { id: 'all', label: 'All (example)' },
   { id: 'organizer', label: 'Organizer' },
   { id: 'provider', label: 'Provider' },
   { id: 'observer', label: 'Observer' },
@@ -95,33 +98,25 @@ function describeOutcome(scenario: Scenario, result: ReturnType<typeof simulate>
 
   if (result.status === 'expired') {
     const recoverable = result.members.reduce((sum, m) => sum + m.returned, 0n)
-    return `Simulated time reached the exclusive claim deadline. Coverage expired, the provider receives $0, and all ${formatUsd(recoverable)} is recoverable.`
+    return `Coverage expired at the claim deadline. Provider gets $0 and all ${formatUsd(recoverable)} returns.`
   }
 
   if (result.status === 'covered') {
     const totalLocked =
       result.members.reduce((sum, m) => sum + m.locked, 0n) + result.sponsor.locked
-    return `Before the claim deadline, ${formatUsd(totalLocked)} stays locked for this invoice. Advance simulated time to test expiry.`
+    return `${formatUsd(totalLocked)} stays locked until the claim deadline. Switch time below to test expiry.`
   }
 
   if (result.status === 'unsuccessful') {
     if (scenario.plans.length === 3) {
-      return 'No option had unanimous approval and enough funding. The provider receives $0 and every deposit returns in full.'
+      return 'No plan had unanimous approval and enough backing. Provider gets $0 and everything returns.'
     }
-    const available =
-      scenario.limits.reduce((sum, v) => sum + v, 0n) +
-      scenario.reserves.reduce((sum, v) => sum + v, 0n) +
-      scenario.sponsor
     const ordinarySum = scenario.limits.reduce((sum, v) => sum + v, 0n)
-    const gap = bill > ordinarySum ? bill - ordinarySum : 0n
     const sponsorThreshold = (7n * bill + 9n) / 10n
     if (scenario.sponsor > 0n && selectedPlan?.sponsorEligible && ordinarySum < sponsorThreshold) {
-      return `Ordinary funds (${formatUsd(ordinarySum)}) stayed below the 70% sponsor threshold (${formatUsd(sponsorThreshold)}). The provider receives $0 and everyone gets their deposit back.`
+      return `Ordinary funds (${formatUsd(ordinarySum)}) stayed under the 70% sponsor minimum (${formatUsd(sponsorThreshold)}). Everything returns.`
     }
-    if (gap > 0n) {
-      return `Total eligible funding fell short of ${formatUsd(bill)} (combined backing shown in simulation: ${formatUsd(available)}). The provider receives $0 and every deposit is returned.`
-    }
-    return `The group couldn't cover ${formatUsd(bill)}. The provider receives $0 and every deposit is returned.`
+    return `Total backing fell short of ${formatUsd(bill)}. Provider gets $0 and every deposit returns.`
   }
 
   if (
@@ -140,17 +135,17 @@ function describeOutcome(scenario: Scenario, result: ReturnType<typeof simulate>
   if (scenario.plans.length === 3 && result.rank !== null) {
     const skippedNote =
       result.rank > 1 ? ` Option 1 (${formatUsd(scenario.plans[0].price)}) did not qualify.` : ''
-    return `Option ${String(result.rank)} (${formatUsd(bill)}) qualified first with unanimous approval.${skippedNote} Everyone splits it within their private limits.`
+    return `Option ${String(result.rank)} (${formatUsd(bill)}) qualified first with unanimous approval.${skippedNote}`
   }
 
   const reserveUsed = result.members.reduce((sum, m) => sum + m.reserve, 0n)
   const sponsorUsed = result.sponsor.charge
   if (sponsorUsed > 0n && reserveUsed > 0n) {
     const familyTotal = result.members.reduce((sum, m) => sum + m.charge, 0n)
-    return `Ordinary funds went first. The sponsor paid ${formatUsd(sponsorUsed)}, authorized reserves covered ${formatUsd(reserveUsed)}, and the family paid ${formatUsd(familyTotal)} total.`
+    return `The sponsor paid ${formatUsd(sponsorUsed)}, authorized reserves covered ${formatUsd(reserveUsed)}, and the group paid ${formatUsd(familyTotal)}.`
   }
   if (reserveUsed > 0n) {
-    return `Ordinary funds fell short, so authorized reserves covered the remaining ${formatUsd(reserveUsed)}. Unused extra returns automatically.`
+    return `Authorized reserves covered the remaining ${formatUsd(reserveUsed)}. Unused extra returns automatically.`
   }
 
   if (
@@ -168,8 +163,7 @@ function describeOutcome(scenario: Scenario, result: ReturnType<typeof simulate>
   }).map((p) => p.name)
 
   if (cappedNames.length === 0) {
-    const equalShare = bill / 4n
-    return `Everyone has room for an equal share of ${formatUsd(equalShare)} and receives their unused deposit back.`
+    return `Everyone fits the equal ${formatUsd(bill / 4n)} share and gets unused funds back.`
   }
 
   const remaining =
@@ -189,7 +183,7 @@ export function Playground() {
   const [draft, setDraft] = useState(() => buildInputDraft(preset('unequal')))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [viewRole, setViewRole] = useState<RoleOption>('all')
-  const [drawerTab, setDrawerTab] = useState<DrawerTab>('privacy')
+  const [panel, setPanel] = useState<'none' | 'privacy' | 'extras'>('none')
   const [changedRows, setChangedRows] = useState<Record<number, boolean>>({})
   const [announcement, setAnnouncement] = useState('')
   const prevChargesRef = useRef<string[]>([])
@@ -198,14 +192,10 @@ export function Playground() {
   const result = useMemo(() => simulate(scenario), [scenario])
   const selectedPlan = result.rank !== null ? scenario.plans[result.rank - 1] : scenario.plans[0]
   const displayBill = selectedPlan?.price ?? 0n
-
   const totalDeposited =
     result.members.reduce((sum, m) => sum + m.deposit, 0n) + result.sponsor.deposit
   const totalReturned =
     result.members.reduce((sum, m) => sum + m.returned, 0n) + result.sponsor.returned
-  const totalLocked = result.members.reduce((sum, m) => sum + m.locked, 0n) + result.sponsor.locked
-  const totalPaidAndSponsor =
-    result.members.reduce((sum, m) => sum + m.charge, 0n) + result.sponsor.charge
   const equalShare = displayBill / 4n
   const sponsorThreshold = (7n * displayBill + 9n) / 10n
   const ordinarySum = scenario.limits.reduce((sum, v) => sum + v, 0n)
@@ -257,9 +247,8 @@ export function Playground() {
     setDraft(buildInputDraft(next))
     setErrors({})
     setChangedRows({})
-    const nextRes = simulate(next)
     scheduleAnnouncement(
-      `Loaded ${PRESET_META[id].label} preset. ${describeOutcome(next, nextRes)}`,
+      `Loaded ${PRESET_META[id].label} preset. ${describeOutcome(next, simulate(next))}`,
     )
   }
 
@@ -468,479 +457,369 @@ export function Playground() {
         })
       : null
 
-  const sheetStatusLabel =
+  const StatusIcon =
+    result.status === 'paid'
+      ? CheckIcon
+      : result.status === 'covered' || result.status === 'expired'
+        ? ClockIcon
+        : AlertIcon
+
+  const statusText =
     result.status === 'paid'
       ? 'Covered in simulation'
       : result.status === 'covered'
         ? 'Locked until claim deadline (simulation)'
         : result.status === 'expired'
-          ? 'Expired · Returns recoverable (simulation)'
+          ? 'Expired · Full return (simulation)'
           : 'Not covered · Full return (simulation)'
 
-  const sheetTone =
+  const statusClass =
     result.status === 'paid'
-      ? 'positive'
+      ? 'ct-sheet-status'
       : result.status === 'covered' || result.status === 'expired'
-        ? 'warning'
-        : 'danger'
-
-  const maxBar = Math.max(
-    Number(equalShare > 0n ? equalShare * 2n : 1n),
-    ...result.members.map((m) => Number(m.charge + m.returned + m.locked)),
-  )
-  const barColors = ['#5d9b80', '#e6c65f', '#72b6d6', '#e5aa88']
+        ? 'ct-sheet-status ct-sheet-status--warning'
+        : 'ct-sheet-status ct-sheet-status--danger'
 
   return (
-    <div className="ct-calc ct-step-enter">
-      {/* Compact top control bar: single h1 + calm simulation badge + reset */}
-      <div className="ct-calc-top">
-        <div className="ct-calc-top-left">
-          <h1 className="ct-calc-title">Example invoice</h1>
-          <span className="ct-sim-tag" data-mode="simulation">
-            Example · Invented amounts
-          </span>
-        </div>
-        <button type="button" className="ct-btn ct-btn--secondary ct-btn--sm" onClick={handleReset}>
-          <RefreshIcon size={15} />
-          Reset example
-        </button>
-      </div>
-
-      {/* Single compact scrollable scenario pill strip */}
-      <nav aria-label="Synthetic example presets" className="ct-calc-pills">
-        {presetIds.map((id) => {
-          const active = presetId === id
-          return (
-            <button
-              key={id}
-              type="button"
-              className={`ct-calc-pill${active ? ' ct-calc-pill--active' : ''}`}
-              aria-pressed={active}
-              onClick={() => {
-                applyPreset(id)
-              }}
-            >
-              <span
-                className={`ct-preset-dot ct-preset-dot--${PRESET_META[id].dot}`}
-                aria-hidden="true"
-              />
-              <span>{PRESET_META[id].label}</span>
-              <span className="ct-calc-pill-hint">{PRESET_META[id].hint}</span>
-            </button>
-          )
-        })}
-      </nav>
-
+    <div className="ct-sc ct-step-enter">
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
       </div>
 
-      {/* Focused 2-column hero stage: inputs left, folded bill + visual bars right */}
-      <div className="ct-calc-stage">
-        <section className="ct-sb-hero-card ct-calc-inputs" aria-labelledby="sim-inputs-heading">
-          <div className="ct-calc-card-head">
-            <h2 id="sim-inputs-heading" className="ct-calc-card-title">
-              Private limits
-            </h2>
-            <span className="ct-hint">Equal baseline: {formatUsd(equalShare)} each</span>
+      {/* Single calm centered folded bill card */}
+      <section className="ct-sheet ct-sc-card" aria-label="Split calculator">
+        {/* Top bar inside the card: scenario dropdown + reset */}
+        <div className="ct-sc-top">
+          <div className="ct-sc-badge-row">
+            <span className="ct-sim-tag" data-mode="simulation">
+              Example · Invented amounts
+            </span>
           </div>
 
-          {Object.keys(errors).length > 0 ? (
-            <div className="ct-notice ct-notice--danger" role="alert">
-              <span>Fix the highlighted amount to recalculate.</span>
-            </div>
-          ) : null}
+          <div className="ct-sc-controls">
+            <label htmlFor="sim-scenario-select" className="sr-only">
+              Choose example scenario
+            </label>
+            <select
+              id="sim-scenario-select"
+              className="ct-sc-select"
+              value={presetId}
+              onChange={(e) => {
+                applyPreset(e.target.value as PresetId)
+              }}
+            >
+              {presetIds.map((id) => (
+                <option key={id} value={id}>
+                  {PRESET_META[id].label} · {PRESET_META[id].hint}
+                </option>
+              ))}
+            </select>
 
-          <div className="ct-calc-rows" role="table" aria-label="Synthetic contribution breakdown">
-            <div className="ct-calc-row ct-calc-row--head" role="row">
-              <span role="columnheader">Person</span>
-              <span role="columnheader">Limit</span>
-              <span role="columnheader" className="num">
-                Pays
-              </span>
-              <span role="columnheader" className="num">
-                {result.status === 'covered' ? 'Locked' : 'Back'}
-              </span>
-            </div>
+            <button
+              type="button"
+              className="ct-sc-reset"
+              aria-label="Reset example"
+              onClick={handleReset}
+            >
+              <RefreshIcon size={15} />
+              <span>Reset</span>
+            </button>
+          </div>
+        </div>
 
-            {SYNTHETIC_CAST.map((person, rawIdx) => {
-              const index = rawIdx as 0 | 1 | 2 | 3
-              const member = result.members[index]
-              const limitVal = scenario.limits[index]
-              const errKey = `limit-${String(index)}`
-              const errMsg = errors[errKey]
-              const inputId = `sim-limit-${String(index)}`
-              const sliderId = `sim-slider-${String(index)}`
-              const maxSlider = sliderMax(limitVal, presetId === 'ranked' ? 800 : 1200)
-              const numericDollars = Math.min(maxSlider, Number(limitVal / 1_000_000n))
-              const reserveVal = scenario.reserves[index]
-              const changed = Boolean(changedRows[index])
+        {/* Big calm invoice total + one-line status */}
+        <div className="ct-sc-hero">
+          <h1 className="ct-sc-amount ct-num">{formatUsd(displayBill)}</h1>
+          <span className={statusClass} style={{ marginTop: 0 }}>
+            <StatusIcon size={15} />
+            <span>{statusText}</span>
+          </span>
+          <p className="ct-sc-summary">{explanation}</p>
+        </div>
 
-              return (
-                <div
-                  key={person.name}
-                  role="row"
-                  className={`ct-calc-row${changed ? ' ct-sim-row--changed' : ''}`}
-                >
-                  <div role="cell" className="ct-sim-person">
-                    <GroupIllustration variant="portrait" personIndex={index} />
-                    <div className="ct-calc-person-meta">
-                      <span className="ct-sim-name">{person.name}</span>
-                      {reserveVal > 0n ? (
-                        <span className="ct-hint">+{formatUsd(reserveVal)} extra</span>
-                      ) : null}
-                    </div>
-                  </div>
+        {Object.keys(errors).length > 0 ? (
+          <div className="ct-notice ct-notice--danger" role="alert">
+            <span>Fix the highlighted amount to recalculate.</span>
+          </div>
+        ) : null}
 
-                  <div role="cell" className="ct-calc-limit">
-                    <label htmlFor={inputId} className="sr-only">
-                      {person.name}&apos;s private limit in synthetic dollars
-                    </label>
-                    <div
-                      className={`ct-money-wrap ct-calc-money${errMsg ? ' ct-money-wrap--invalid' : ''}`}
-                    >
-                      <span className="ct-money-prefix" aria-hidden="true">
-                        $
-                      </span>
-                      <input
-                        id={inputId}
-                        type="text"
-                        inputMode="decimal"
-                        className="ct-money-input ct-money-input--compact"
-                        value={draft.limits[index]}
-                        aria-invalid={Boolean(errMsg)}
-                        aria-describedby={errMsg ? `${inputId}-err` : undefined}
-                        onChange={(e) => {
-                          updateLimitText(index, e.target.value)
-                        }}
-                      />
-                    </div>
-                    <label htmlFor={sliderId} className="sr-only">
-                      Adjust {person.name}&apos;s limit slider
-                    </label>
-                    <input
-                      id={sliderId}
-                      type="range"
-                      className="ct-range"
-                      min={0}
-                      max={maxSlider}
-                      step={1}
-                      value={numericDollars}
-                      onChange={(e) => {
-                        updateLimitSlider(index, Number(e.target.value))
-                      }}
-                    />
-                    {errMsg ? (
-                      <p id={`${inputId}-err`} className="ct-error">
-                        {errMsg}
-                      </p>
+        {/* Four ultra-clean single-line rows: avatar + name | input + slider | ONE clear result */}
+        <div className="ct-sc-rows" role="group" aria-label="Private limits">
+          {SYNTHETIC_CAST.map((person, rawIdx) => {
+            const index = rawIdx as 0 | 1 | 2 | 3
+            const member = result.members[index]
+            const limitVal = scenario.limits[index]
+            const errKey = `limit-${String(index)}`
+            const errMsg = errors[errKey]
+            const inputId = `sim-limit-${String(index)}`
+            const sliderId = `sim-slider-${String(index)}`
+            const maxSlider = sliderMax(limitVal, presetId === 'ranked' ? 800 : 1200)
+            const numericDollars = Math.min(maxSlider, Number(limitVal / 1_000_000n))
+            const reserveVal = scenario.reserves[index]
+            const changed = Boolean(changedRows[index])
+            const charged =
+              result.status === 'covered' ? (member?.locked ?? 0n) : (member?.charge ?? 0n)
+            const returned = result.status === 'covered' ? 0n : (member?.returned ?? 0n)
+
+            return (
+              <div
+                key={person.name}
+                className={`ct-sc-row${changed ? ' ct-sim-row--changed' : ''}`}
+              >
+                <div className="ct-sc-person">
+                  <Portrait index={index} />
+                  <div>
+                    <span className="ct-sc-name">{person.name}</span>
+                    {reserveVal > 0n ? (
+                      <span className="ct-sc-sub">+{formatUsd(reserveVal)} extra</span>
                     ) : null}
                   </div>
+                </div>
 
-                  <div role="cell" className="ct-calc-num num">
-                    <span className="ct-sim-mobile-label">Pays</span>
-                    <strong className="ct-num">{formatUsd(member?.charge ?? 0n)}</strong>
+                <div className="ct-sc-limit">
+                  <label htmlFor={inputId} className="sr-only">
+                    {person.name}&apos;s private limit in synthetic dollars
+                  </label>
+                  <div
+                    className={`ct-money-wrap ct-sc-money${errMsg ? ' ct-money-wrap--invalid' : ''}`}
+                  >
+                    <span className="ct-money-prefix" aria-hidden="true">
+                      $
+                    </span>
+                    <input
+                      id={inputId}
+                      type="text"
+                      inputMode="decimal"
+                      className="ct-money-input ct-money-input--compact"
+                      value={draft.limits[index]}
+                      aria-invalid={Boolean(errMsg)}
+                      aria-describedby={errMsg ? `${inputId}-err` : undefined}
+                      onChange={(e) => {
+                        updateLimitText(index, e.target.value)
+                      }}
+                    />
                   </div>
+                  <label htmlFor={sliderId} className="sr-only">
+                    Adjust {person.name}&apos;s limit slider
+                  </label>
+                  <input
+                    id={sliderId}
+                    type="range"
+                    className="ct-range"
+                    min={0}
+                    max={maxSlider}
+                    step={1}
+                    value={numericDollars}
+                    onChange={(e) => {
+                      updateLimitSlider(index, Number(e.target.value))
+                    }}
+                  />
+                  {errMsg ? (
+                    <p id={`${inputId}-err`} className="ct-error">
+                      {errMsg}
+                    </p>
+                  ) : null}
+                </div>
 
-                  <div role="cell" className="ct-calc-num num ct-calc-num--muted">
-                    <span className="ct-sim-mobile-label">
-                      {result.status === 'covered' ? 'Locked' : 'Back'}
+                <div className="ct-sc-outcome ct-num">
+                  <strong>
+                    {result.status === 'covered' ? 'Locks ' : ''}
+                    {formatUsd(charged)}
+                  </strong>
+                  <span>
+                    {returned > 0n
+                      ? `${formatUsd(returned)} back`
+                      : result.status === 'covered'
+                        ? 'if claimed'
+                        : 'exact'}
+                  </span>
+                </div>
+              </div>
+            )
+          })}
+
+          {scenario.sponsor > 0n ? (
+            <div className="ct-sc-row ct-sc-row--sponsor">
+              <div className="ct-sc-person">
+                <div className="ct-sponsor-avatar" aria-hidden="true">
+                  S
+                </div>
+                <div>
+                  <span className="ct-sc-name">Sponsor</span>
+                  <span className="ct-sc-sub">
+                    {ordinarySum >= sponsorThreshold
+                      ? 'Eligible (70%+)'
+                      : `Needs ${formatUsd(sponsorThreshold)}`}
+                  </span>
+                </div>
+              </div>
+              <div className="ct-sc-limit">
+                <span className="ct-hint">{formatUsd(scenario.sponsor)} backing limit</span>
+              </div>
+              <div className="ct-sc-outcome ct-num">
+                <strong>
+                  {formatUsd(
+                    result.status === 'covered' ? result.sponsor.locked : result.sponsor.charge,
+                  )}
+                </strong>
+                <span>
+                  {result.sponsor.returned > 0n
+                    ? `${formatUsd(result.sponsor.returned)} back`
+                    : 'used'}
+                </span>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Context-only inline controls (only visible on Timeout or 3-Plan scenarios) */}
+        {presetId === 'merchant-timeout' ? (
+          <div className="ct-calc-context">
+            <div className="ct-calc-context-copy">
+              <ClockIcon size={15} />
+              <span>
+                Deadline <strong>t = {String(scenario.deadline)}</strong> · Now{' '}
+                <strong>t = {String(scenario.now)}</strong>
+              </span>
+            </div>
+            <div className="ct-btn-row">
+              <button
+                type="button"
+                className={`ct-chip-btn${scenario.now < (scenario.deadline ?? 100n) ? ' ct-chip-btn--active' : ''}`}
+                onClick={() => {
+                  setScenario((s) => {
+                    const next = { ...s, now: 99n }
+                    scheduleAnnouncement(describeOutcome(next, simulate(next)))
+                    return next
+                  })
+                }}
+              >
+                Before deadline
+              </button>
+              <button
+                type="button"
+                className={`ct-chip-btn${scenario.now >= (scenario.deadline ?? 100n) ? ' ct-chip-btn--active' : ''}`}
+                onClick={() => {
+                  setScenario((s) => {
+                    const next = { ...s, now: 100n }
+                    scheduleAnnouncement(describeOutcome(next, simulate(next)))
+                    return next
+                  })
+                }}
+              >
+                At expiry
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {scenario.plans.length === 3 ? (
+          <div className="ct-stack--xs">
+            <p className="ct-hint">First unanimously approved affordable plan wins:</p>
+            {scenario.plans.map((plan, planIdx) => {
+              const selected = result.rank === planIdx + 1
+              return (
+                <div
+                  key={planIdx}
+                  className={`ct-plan-card ct-calc-plan${selected ? ' ct-plan-card--selected' : ''}`}
+                >
+                  <div className="ct-plan-head">
+                    <span className="ct-label">
+                      Rank {planIdx + 1}
+                      {selected ? ' · Selected' : ''}
                     </span>
-                    <span className="ct-num">
-                      {formatUsd(
-                        result.status === 'covered'
-                          ? (member?.locked ?? 0n)
-                          : (member?.returned ?? 0n),
-                      )}
-                    </span>
+                    <div className="ct-plan-price-wrap">
+                      <label htmlFor={`sim-plan-price-${String(planIdx)}`} className="sr-only">
+                        Rank {planIdx + 1} price
+                      </label>
+                      <div className="ct-money-wrap">
+                        <span className="ct-money-prefix" aria-hidden="true">
+                          $
+                        </span>
+                        <input
+                          id={`sim-plan-price-${String(planIdx)}`}
+                          type="text"
+                          inputMode="decimal"
+                          className="ct-money-input ct-money-input--compact"
+                          value={draft.planPrices[planIdx] ?? ''}
+                          onChange={(e) => {
+                            updatePlanPrice(planIdx, e.target.value)
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="ct-plan-approvals">
+                    {SYNTHETIC_CAST.map((person, rawIdx) => {
+                      const mIdx = rawIdx as 0 | 1 | 2 | 3
+                      return (
+                        <label key={person.name} className="ct-mini-check">
+                          <input
+                            type="checkbox"
+                            checked={plan.approvals[mIdx]}
+                            onChange={() => {
+                              togglePlanApproval(planIdx, mIdx)
+                            }}
+                          />
+                          <span>{person.name}</span>
+                        </label>
+                      )
+                    })}
+                    {scenario.reserves.some((v) => v > 0n) ? (
+                      <button
+                        type="button"
+                        className="ct-link-btn"
+                        onClick={() => {
+                          togglePlanReserveConsent(planIdx, 2)
+                        }}
+                      >
+                        Claire reserve: {plan.reserveConsent[2] ? 'On' : 'Off'}
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               )
             })}
+          </div>
+        ) : null}
 
-            {scenario.sponsor > 0n ? (
-              <div role="row" className="ct-calc-row ct-calc-row--sponsor">
-                <div role="cell" className="ct-sim-person">
-                  <div className="ct-sponsor-avatar" aria-hidden="true">
-                    S
-                  </div>
-                  <div className="ct-calc-person-meta">
-                    <span className="ct-sim-name">Sponsor</span>
-                    <span className="ct-hint">70% min: {formatUsd(sponsorThreshold)}</span>
-                  </div>
-                </div>
-                <div role="cell" className="ct-calc-limit">
-                  <span className="ct-muted">
-                    {formatUsd(scenario.sponsor)}{' '}
-                    {ordinarySum >= sponsorThreshold ? '(eligible)' : '(below 70%)'}
-                  </span>
-                </div>
-                <div role="cell" className="ct-calc-num num">
-                  <span className="ct-sim-mobile-label">Pays</span>
-                  <strong className="ct-num">{formatUsd(result.sponsor.charge)}</strong>
-                </div>
-                <div role="cell" className="ct-calc-num num ct-calc-num--muted">
-                  <span className="ct-sim-mobile-label">
-                    {result.status === 'covered' ? 'Locked' : 'Back'}
-                  </span>
-                  <span className="ct-num">
-                    {formatUsd(
-                      result.status === 'covered' ? result.sponsor.locked : result.sponsor.returned,
-                    )}
-                  </span>
-                </div>
-              </div>
+        {/* Quiet reconciliation footer */}
+        <div className="ct-sc-foot">
+          <span className="ct-sc-meta">
+            Equal share {formatUsd(equalShare)} · Deposited {formatUsd(totalDeposited)} · Back{' '}
+            {formatUsd(totalReturned)}
+          </span>
+          <div className="ct-sc-toggles">
+            <button
+              type="button"
+              className={`ct-sc-toggle${panel === 'privacy' ? ' ct-sc-toggle--active' : ''}`}
+              aria-expanded={panel === 'privacy'}
+              onClick={() => {
+                setPanel((p) => (p === 'privacy' ? 'none' : 'privacy'))
+              }}
+            >
+              <EyeIcon size={14} />
+              <span>Who sees what</span>
+            </button>
+            {scenario.plans.length === 1 ? (
+              <button
+                type="button"
+                className={`ct-sc-toggle${panel === 'extras' ? ' ct-sc-toggle--active' : ''}`}
+                aria-expanded={panel === 'extras'}
+                onClick={() => {
+                  setPanel((p) => (p === 'extras' ? 'none' : 'extras'))
+                }}
+              >
+                <SlidersIcon size={14} />
+                <span>Bill &amp; extras</span>
+              </button>
             ) : null}
           </div>
-
-          {/* Inline context-only control for timeout or ranked scenarios */}
-          {presetId === 'merchant-timeout' ? (
-            <div className="ct-calc-context">
-              <div className="ct-calc-context-copy">
-                <ClockIcon size={15} />
-                <span>
-                  Claim deadline <strong>t = {String(scenario.deadline)}</strong> · Now{' '}
-                  <strong>t = {String(scenario.now)}</strong>
-                </span>
-              </div>
-              <div className="ct-btn-row">
-                <button
-                  type="button"
-                  className={`ct-chip-btn${scenario.now < (scenario.deadline ?? 100n) ? ' ct-chip-btn--active' : ''}`}
-                  onClick={() => {
-                    setScenario((s) => {
-                      const next = { ...s, now: 99n }
-                      scheduleAnnouncement(describeOutcome(next, simulate(next)))
-                      return next
-                    })
-                  }}
-                >
-                  Before deadline (t = 99)
-                </button>
-                <button
-                  type="button"
-                  className={`ct-chip-btn${scenario.now >= (scenario.deadline ?? 100n) ? ' ct-chip-btn--active' : ''}`}
-                  onClick={() => {
-                    setScenario((s) => {
-                      const next = { ...s, now: 100n }
-                      scheduleAnnouncement(describeOutcome(next, simulate(next)))
-                      return next
-                    })
-                  }}
-                >
-                  At expiry (t = 100)
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          {scenario.plans.length === 3 ? (
-            <div className="ct-stack--xs">
-              <p className="ct-hint">First unanimously approved affordable plan wins:</p>
-              {scenario.plans.map((plan, planIdx) => {
-                const selected = result.rank === planIdx + 1
-                return (
-                  <div
-                    key={planIdx}
-                    className={`ct-plan-card ct-calc-plan${selected ? ' ct-plan-card--selected' : ''}`}
-                  >
-                    <div className="ct-plan-head">
-                      <span className="ct-label">
-                        Rank {planIdx + 1}
-                        {selected ? ' · Selected' : ''}
-                      </span>
-                      <div className="ct-plan-price-wrap">
-                        <label htmlFor={`sim-plan-price-${String(planIdx)}`} className="sr-only">
-                          Rank {planIdx + 1} price
-                        </label>
-                        <div className="ct-money-wrap">
-                          <span className="ct-money-prefix" aria-hidden="true">
-                            $
-                          </span>
-                          <input
-                            id={`sim-plan-price-${String(planIdx)}`}
-                            type="text"
-                            inputMode="decimal"
-                            className="ct-money-input ct-money-input--compact"
-                            value={draft.planPrices[planIdx] ?? ''}
-                            onChange={(e) => {
-                              updatePlanPrice(planIdx, e.target.value)
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                    <div className="ct-plan-approvals">
-                      {SYNTHETIC_CAST.map((person, rawIdx) => {
-                        const mIdx = rawIdx as 0 | 1 | 2 | 3
-                        return (
-                          <label key={person.name} className="ct-mini-check">
-                            <input
-                              type="checkbox"
-                              checked={plan.approvals[mIdx]}
-                              onChange={() => {
-                                togglePlanApproval(planIdx, mIdx)
-                              }}
-                            />
-                            <span>{person.name}</span>
-                          </label>
-                        )
-                      })}
-                      {scenario.reserves.some((v) => v > 0n) ? (
-                        <button
-                          type="button"
-                          className="ct-link-btn"
-                          onClick={() => {
-                            togglePlanReserveConsent(planIdx, 2)
-                          }}
-                        >
-                          Claire reserve: {plan.reserveConsent[2] ? 'On' : 'Off'}
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          ) : null}
-
-          <div className="ct-calc-reconcile" aria-label="Simulation reconciliation">
-            <span>
-              Deposited <strong className="ct-num">{formatUsd(totalDeposited)}</strong>
-            </span>
-            <span>
-              Paid <strong className="ct-num">{formatUsd(totalPaidAndSponsor)}</strong>
-            </span>
-            {totalLocked > 0n ? (
-              <span>
-                Locked <strong className="ct-num">{formatUsd(totalLocked)}</strong>
-              </span>
-            ) : null}
-            <span>
-              Returned <strong className="ct-num">{formatUsd(totalReturned)}</strong>
-            </span>
-          </div>
-        </section>
-
-        {/* Right: Single calm folded bill with inline proportional bars */}
-        <aside className="ct-calc-aside">
-          <InvoiceSheet
-            kicker={PRESET_META[presetId].label}
-            amount={formatUsd(displayBill)}
-            summary={explanation}
-            statusLabel={sheetStatusLabel}
-            statusTone={sheetTone}
-            paid={result.status === 'paid'}
-            variant="hero"
-          >
-            {displayBill > 0n ? (
-              <div className="ct-calc-mini-bars" aria-label="Share comparison (simulation only)">
-                {SYNTHETIC_CAST.map((person, rawIdx) => {
-                  const idx = rawIdx as 0 | 1 | 2 | 3
-                  const member = result.members[idx]
-                  const usedVal = Number(
-                    result.status === 'covered' ? (member?.locked ?? 0n) : (member?.charge ?? 0n),
-                  )
-                  const backVal = Number(
-                    result.status === 'covered' ? 0n : (member?.returned ?? 0n),
-                  )
-                  const usedPct = Math.min(100, Math.max(0, (usedVal / maxBar) * 100))
-                  const backPct = Math.min(100 - usedPct, Math.max(0, (backVal / maxBar) * 100))
-                  const equalPct = Math.min(100, Math.max(0, (Number(equalShare) / maxBar) * 100))
-                  return (
-                    <div key={person.name} className="ct-sim-bar-row">
-                      <span className="ct-sim-bar-name">{person.name}</span>
-                      <div className="ct-sim-bar-track">
-                        <span
-                          className="ct-sim-bar-equal"
-                          style={{ left: `${equalPct.toFixed(1)}%` }}
-                          aria-hidden="true"
-                        />
-                        <span
-                          className="ct-sim-bar-fill"
-                          style={{
-                            width: `${usedPct.toFixed(1)}%`,
-                            backgroundColor:
-                              result.status === 'unsuccessful' || result.status === 'expired'
-                                ? '#cbd5ce'
-                                : barColors[idx],
-                          }}
-                        />
-                        {backPct > 0.5 ? (
-                          <span
-                            className="ct-sim-bar-back"
-                            style={{ width: `${backPct.toFixed(1)}%` }}
-                          />
-                        ) : null}
-                      </div>
-                      <span className="ct-sim-bar-val ct-num">
-                        {result.status === 'covered'
-                          ? formatUsd(member?.locked ?? 0n)
-                          : formatUsd(member?.charge ?? 0n)}
-                      </span>
-                    </div>
-                  )
-                })}
-                <div className="ct-sim-legend" style={{ marginTop: '0.25rem' }}>
-                  <span>
-                    <i className="ct-legend-swatch ct-legend-swatch--used" aria-hidden="true" />
-                    {result.status === 'covered' ? 'Locked' : 'Share'}
-                  </span>
-                  <span>
-                    <i className="ct-legend-swatch ct-legend-swatch--back" aria-hidden="true" />
-                    Returned
-                  </span>
-                  <span>
-                    <i className="ct-legend-swatch ct-legend-swatch--line" aria-hidden="true" />
-                    Equal ({formatUsd(equalShare)})
-                  </span>
-                </div>
-              </div>
-            ) : null}
-          </InvoiceSheet>
-        </aside>
-      </div>
-
-      {/* ONE calm tabbed explorer instead of stacking 3 dense panels */}
-      <section className="ct-sb-surface ct-calc-drawer" aria-label="Explore details">
-        <div className="ct-calc-tabs" role="tablist" aria-label="Calculator detail views">
-          <button
-            type="button"
-            role="tab"
-            className={`ct-calc-tab${drawerTab === 'privacy' ? ' ct-calc-tab--active' : ''}`}
-            aria-selected={drawerTab === 'privacy'}
-            onClick={() => {
-              setDrawerTab('privacy')
-            }}
-          >
-            Privacy view
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className={`ct-calc-tab${drawerTab === 'rules' ? ' ct-calc-tab--active' : ''}`}
-            aria-selected={drawerTab === 'rules'}
-            onClick={() => {
-              setDrawerTab('rules')
-            }}
-          >
-            Bill &amp; extras
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className={`ct-calc-tab${drawerTab === 'how' ? ' ct-calc-tab--active' : ''}`}
-            aria-selected={drawerTab === 'how'}
-            onClick={() => {
-              setDrawerTab('how')
-            }}
-          >
-            How it works
-          </button>
         </div>
 
-        {drawerTab === 'privacy' ? (
-          <div className="ct-stack--sm ct-step-enter" role="tabpanel">
+        {/* Collapsible inline drawer inside the card — zero clutter by default */}
+        {panel === 'privacy' ? (
+          <div className="ct-sc-drawer ct-step-enter">
             <div className="ct-role-pills" role="group" aria-label="Simulation role perspective">
               {ROLE_OPTIONS.map((opt) => (
                 <button
@@ -1004,152 +883,107 @@ export function Playground() {
                 </dl>
               </div>
             ) : (
-              <p className="ct-hint">
-                Showing every row together for learning. On live rounds, no one—not even the
-                organizer or provider—can see another person&apos;s limit.
-              </p>
+              <p className="ct-hint">Pick a role above to see what stays hidden on a real round.</p>
             )}
           </div>
         ) : null}
 
-        {drawerTab === 'rules' ? (
-          <div className="ct-stack--sm ct-step-enter" role="tabpanel">
-            {scenario.plans.length === 1 ? (
-              <>
-                <div className="ct-form-grid">
-                  <div className="ct-field">
-                    <label htmlFor="sim-bill-amount" className="ct-label">
-                      Bill amount (synthetic $)
-                    </label>
-                    <div
-                      className={`ct-money-wrap${errors['plan-0'] ? ' ct-money-wrap--invalid' : ''}`}
-                    >
-                      <span className="ct-money-prefix" aria-hidden="true">
-                        $
-                      </span>
-                      <input
-                        id="sim-bill-amount"
-                        type="text"
-                        inputMode="decimal"
-                        className="ct-money-input ct-money-input--compact"
-                        value={draft.planPrices[0] ?? ''}
-                        aria-invalid={Boolean(errors['plan-0'])}
-                        onChange={(e) => {
-                          updatePlanPrice(0, e.target.value)
-                        }}
-                      />
-                    </div>
-                    {errors['plan-0'] ? <p className="ct-error">{errors['plan-0']}</p> : null}
-                  </div>
-
-                  <div className="ct-field">
-                    <label htmlFor="sim-sponsor-amount" className="ct-label">
-                      Optional sponsor backing ($)
-                    </label>
-                    <div
-                      className={`ct-money-wrap${errors['sponsor'] ? ' ct-money-wrap--invalid' : ''}`}
-                    >
-                      <span className="ct-money-prefix" aria-hidden="true">
-                        $
-                      </span>
-                      <input
-                        id="sim-sponsor-amount"
-                        type="text"
-                        inputMode="decimal"
-                        className="ct-money-input ct-money-input--compact"
-                        value={draft.sponsor}
-                        aria-invalid={Boolean(errors['sponsor'])}
-                        onChange={(e) => {
-                          updateSponsorText(e.target.value)
-                        }}
-                      />
-                    </div>
-                    {errors['sponsor'] ? <p className="ct-error">{errors['sponsor']}</p> : null}
-                    <p className="ct-hint">
-                      Triggers if ordinary funds reach 70% ({formatUsd(sponsorThreshold)}).
-                    </p>
-                  </div>
+        {panel === 'extras' && scenario.plans.length === 1 ? (
+          <div className="ct-sc-drawer ct-step-enter">
+            <div className="ct-form-grid">
+              <div className="ct-field">
+                <label htmlFor="sim-bill-amount" className="ct-label">
+                  Bill amount ($)
+                </label>
+                <div
+                  className={`ct-money-wrap${errors['plan-0'] ? ' ct-money-wrap--invalid' : ''}`}
+                >
+                  <span className="ct-money-prefix" aria-hidden="true">
+                    $
+                  </span>
+                  <input
+                    id="sim-bill-amount"
+                    type="text"
+                    inputMode="decimal"
+                    className="ct-money-input ct-money-input--compact"
+                    value={draft.planPrices[0] ?? ''}
+                    aria-invalid={Boolean(errors['plan-0'])}
+                    onChange={(e) => {
+                      updatePlanPrice(0, e.target.value)
+                    }}
+                  />
                 </div>
+                {errors['plan-0'] ? <p className="ct-error">{errors['plan-0']}</p> : null}
+              </div>
 
-                <fieldset className="ct-fieldset">
-                  <legend className="ct-label">
-                    Extra reserve offered (used after ordinary funds &amp; sponsor)
-                  </legend>
-                  <div className="ct-form-grid">
-                    {SYNTHETIC_CAST.map((person, rawIdx) => {
-                      const idx = rawIdx as 0 | 1 | 2 | 3
-                      const key = `reserve-${String(idx)}`
-                      return (
-                        <div key={person.name} className="ct-field">
-                          <label htmlFor={`sim-reserve-${String(idx)}`} className="ct-hint">
-                            {person.name} extra ($)
-                          </label>
-                          <div
-                            className={`ct-money-wrap${errors[key] ? ' ct-money-wrap--invalid' : ''}`}
-                          >
-                            <span className="ct-money-prefix" aria-hidden="true">
-                              $
-                            </span>
-                            <input
-                              id={`sim-reserve-${String(idx)}`}
-                              type="text"
-                              inputMode="decimal"
-                              className="ct-money-input ct-money-input--compact"
-                              value={draft.reserves[idx]}
-                              aria-invalid={Boolean(errors[key])}
-                              onChange={(e) => {
-                                updateReserveText(idx, e.target.value)
-                              }}
-                            />
-                          </div>
-                          {errors[key] ? <p className="ct-error">{errors[key]}</p> : null}
-                        </div>
-                      )
-                    })}
+              <div className="ct-field">
+                <label htmlFor="sim-sponsor-amount" className="ct-label">
+                  Sponsor backing ($)
+                </label>
+                <div
+                  className={`ct-money-wrap${errors['sponsor'] ? ' ct-money-wrap--invalid' : ''}`}
+                >
+                  <span className="ct-money-prefix" aria-hidden="true">
+                    $
+                  </span>
+                  <input
+                    id="sim-sponsor-amount"
+                    type="text"
+                    inputMode="decimal"
+                    className="ct-money-input ct-money-input--compact"
+                    value={draft.sponsor}
+                    aria-invalid={Boolean(errors['sponsor'])}
+                    onChange={(e) => {
+                      updateSponsorText(e.target.value)
+                    }}
+                  />
+                </div>
+                {errors['sponsor'] ? <p className="ct-error">{errors['sponsor']}</p> : null}
+              </div>
+            </div>
+
+            <div className="ct-form-grid">
+              {SYNTHETIC_CAST.map((person, rawIdx) => {
+                const idx = rawIdx as 0 | 1 | 2 | 3
+                const key = `reserve-${String(idx)}`
+                return (
+                  <div key={person.name} className="ct-field">
+                    <label htmlFor={`sim-reserve-${String(idx)}`} className="ct-hint">
+                      {person.name} extra ($)
+                    </label>
+                    <div className={`ct-money-wrap${errors[key] ? ' ct-money-wrap--invalid' : ''}`}>
+                      <span className="ct-money-prefix" aria-hidden="true">
+                        $
+                      </span>
+                      <input
+                        id={`sim-reserve-${String(idx)}`}
+                        type="text"
+                        inputMode="decimal"
+                        className="ct-money-input ct-money-input--compact"
+                        value={draft.reserves[idx]}
+                        aria-invalid={Boolean(errors[key])}
+                        onChange={(e) => {
+                          updateReserveText(idx, e.target.value)
+                        }}
+                      />
+                    </div>
+                    {errors[key] ? <p className="ct-error">{errors[key]}</p> : null}
                   </div>
-                </fieldset>
-              </>
-            ) : (
-              <p className="ct-hint">
-                Ranked plan prices and approvals are shown directly above inside the card.
-              </p>
-            )}
-          </div>
-        ) : null}
-
-        {drawerTab === 'how' ? (
-          <div className="ct-step-enter" role="tabpanel">
-            <ol className="ct-how-steps">
-              <li>
-                <strong>Start equal:</strong> Divide {formatUsd(displayBill)} by 4 ={' '}
-                <span className="ct-num">{formatUsd(equalShare)}</span> each.
-              </li>
-              <li>
-                <strong>Respect private limits:</strong> Anyone capped below the share stops at
-                their ceiling.
-              </li>
-              <li>
-                <strong>Share the rest:</strong> Remaining balance splits evenly among those with
-                room.
-              </li>
-              <li>
-                <strong>Pay or return all:</strong>{' '}
-                {result.status === 'paid'
-                  ? `Provider gets ${formatUsd(result.paid)}; unused ${formatUsd(totalReturned)} returns.`
-                  : result.status === 'covered'
-                    ? `Full ${formatUsd(displayBill)} stays locked until claim deadline.`
-                    : `Short of ${formatUsd(displayBill)} — provider gets $0 and everyone gets 100% back.`}
-              </li>
-            </ol>
+                )
+              })}
+            </div>
           </div>
         ) : null}
       </section>
 
       {/* Quiet bottom links */}
-      <div className="ct-calc-foot">
+      <div className="ct-sc-links">
         <a className="ct-link-btn" href="/replay/paid">
           Inspect recorded paid round
         </a>
+        <span aria-hidden="true" className="ct-muted">
+          ·
+        </span>
         <a className="ct-link-btn" href="/evidence">
           Browse evidence
         </a>

@@ -68,8 +68,7 @@ export function SponsorPolicySummary({
             Conditional sponsor backing
           </h2>
           <p className="ct-sponsor-policy-copy">
-            Ordinary funds go first. If they reach at least <strong>{summaryThreshold}</strong>, one
-            prefunded sponsor covers the gap up to its private limit before optional extra reserves.
+            Triggers only if normal limits reach <strong>{summaryThreshold}</strong>.
           </p>
         </div>
         {ready !== undefined ? (
@@ -139,15 +138,10 @@ export function SponsorPolicySummary({
             ))}
           </dl>
           <p className="ct-hint">
-            Formula: <span className="ct-mono">ceil(7 × price / 10)</span> in six-decimal base
-            units. Even one smallest unit below this threshold excludes the sponsor and returns its
-            full backing. If ordinary, sponsor, and authorized reserves together still fall short,
-            the recipient receives zero and every deposit returns to its original wallet.
+            70% of the bill, rounded up. Below that, sponsor backing returns in full.
           </p>
           <p className="ct-hint">
-            The sponsor&apos;s funded limit stays private. Family members never receive a public
-            supporter label, and the sponsor cannot inspect individual budgets or change terms after
-            funding.
+            The sponsor sees only its own backing and return — never anyone else&apos;s limit.
           </p>
         </div>
       </details>
@@ -358,11 +352,7 @@ export function SponsorReceiptLedger({
             </dl>
           </div>
 
-          <p className="ct-hint">
-            Your backing equals used plus returned plus still owed. Network fees are paid
-            separately. This receipt shows only your sponsor position — never contributor budgets,
-            votes, or reserves.
-          </p>
+          <p className="ct-hint">Your backing = used + returned + still owed. Gas is separate.</p>
 
           {payoutUnconfirmed ? (
             <div className="ct-recovery-box ct-recovery-box--attention" role="status">
@@ -541,8 +531,7 @@ export function SponsorReceiptLedger({
       ) : (
         <div className="ct-stack--sm" style={{ marginTop: '1.25rem' }}>
           <p className="ct-muted">
-            Reading the sponsor receipt requires a wallet signature scoped only to this round.
-            Signing to read never approves token spending or moves funds.
+            Sign to unlock. Reading never approves spending or moves funds.
           </p>
           <div className="ct-btn-row">
             {wrongNetwork && onSwitchNetwork ? (
