@@ -1,4 +1,24 @@
 import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+
+// Vite preview does not apply Vercel response headers. Test both the document
+// and its worker under the same outbound policy as the public deployment.
+test.beforeEach(async ({ page }) => {
+  const config = JSON.parse(readFileSync('apps/web/vercel.json', 'utf8')) as {
+    headers: { headers: { key: string; value: string }[] }[]
+  }
+  const policy = config.headers
+    .flatMap((rule) => rule.headers)
+    .find((header) => header.key === 'Content-Security-Policy')
+  if (!policy) throw Error('Missing deployment policy')
+  await page.route(/\/(r\/sample\/receipt|encrypt\.worker\.js)$/, async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), 'content-security-policy': policy.value },
+    })
+  })
+})
 
 test('production worker completes its handshake on a deep link', async ({ page }) => {
   await page.goto('/r/sample/receipt')
