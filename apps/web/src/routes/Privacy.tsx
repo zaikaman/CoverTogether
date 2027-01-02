@@ -248,8 +248,8 @@ export function Privacy() {
                 <strong>Private amounts stay in memory.</strong>
                 <p className="ct-muted">
                   Private amounts clear when you hide them, reload, or switch wallets. Saved bills,
-                  groups, contact addresses and nicknames stay in this browser across wallets.
-                  Keep sensitive details out of labels and remove saved items on shared devices.
+                  groups, contact addresses and nicknames stay in this browser across wallets. Keep
+                  sensitive details out of labels and remove saved items on shared devices.
                 </p>
               </div>
             </div>
