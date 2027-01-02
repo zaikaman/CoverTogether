@@ -21,7 +21,7 @@ export async function checkLargeText(page: Page, name: string) {
             (box.left < -1 || box.right > innerWidth + 1)
           )
         })
-        .map((el) => el.id || el.tagName + ' ' + (el.textContent ?? '').slice(0, 36)),
+        .map((el) => el.id || el.tagName + ' ' + el.textContent.slice(0, 36)),
     )
     if (process.env.REVIEW_CAPTURE === '1')
       await page.screenshot({
