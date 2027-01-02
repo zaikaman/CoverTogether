@@ -383,10 +383,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
         setPrivateCheckState('unavailable')
         setNotice({
           tone: 'warning',
-          text:
-            err instanceof Error
-              ? err.message
-              : 'Could not check your private submission right now.',
+          text: 'Could not check your private submission right now.',
         })
       }
     }
@@ -534,7 +531,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
       } else {
         setNotice({
           tone: 'danger',
-          text: err instanceof Error ? err.message : 'Could not submit private vote.',
+          text: 'Could not confirm your vote. Refresh the round before trying again.',
         })
       }
     } finally {
@@ -691,7 +688,7 @@ export function Invite({ roundParam }: { roundParam: string }) {
       } else {
         setNotice({
           tone: 'danger',
-          text: err instanceof Error ? err.message : 'Could not submit commitment.',
+          text: 'Could not confirm your commitment. Check your wallet and refresh the round before trying again.',
         })
       }
     } finally {

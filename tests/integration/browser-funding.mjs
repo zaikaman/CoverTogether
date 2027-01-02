@@ -366,7 +366,7 @@ async function scenario({
 }
 
 // Reconcile only inside the vault process. No owner handles or amounts are exported.
-async function verifyAll({ log, addresses, token, sdk, read, check, core, save }) {
+async function verifyAll({ client, log, addresses, token, sdk, read, check, core, save }) {
   const rounds = ['timed', 'short', 'backed', 'poll'].map((key) => log.rounds['browser-' + key])
   const [timed, short, backed, poll] = rounds
   for (const r of rounds) {
@@ -379,8 +379,34 @@ async function verifyAll({ log, addresses, token, sdk, read, check, core, save }
         outcome === (r === short ? 2 : r === poll ? 5 : 1),
       'closed outcome',
     )
-    if (r === poll || r === backed)
-      check((await read(r.address, 'menu', [], 0, round))[1] === 1, 'rank')
+    if (r === backed) check((await read(r.address, 'menu', [], 0, round))[1] === 1, 'rank')
+    if (r === poll) {
+      // menu() intentionally hides an expired recommendation. Verify the original
+      // result against the successful Decision proof, then check today's visibility.
+      const decisions = []
+      for (const [label, { hash }] of Object.entries(log.tx)) {
+        if (!label.startsWith('browser-poll-step')) continue
+        const tx = await client.getTransaction({ hash })
+        check(getAddress(tx.to) === getAddress(r.address), 'poll destination')
+        const { functionName, args } = decodeFunctionData({ abi: round, data: tx.input })
+        if (functionName !== 'resolve' || args[0] !== 2) continue
+        const receipt = await client.getTransactionReceipt({ hash })
+        check(receipt.status === 'success', 'poll decision receipt')
+        decisions.push(BigInt(args[2]))
+      }
+      check(decisions.length === 1 && decisions[0] === 1n, 'poll decision rank')
+      const head = await client.getBlock()
+      const [menu, current] = await client.readContract({
+        address: r.address,
+        abi: round,
+        functionName: 'menu',
+        blockNumber: head.number,
+      })
+      check(
+        menu.quoteExpiry > 0 && current === (head.timestamp < BigInt(menu.quoteExpiry) ? 1 : 0),
+        'poll visibility',
+      )
+    }
     for (const i of [0, 1, 2, 3, 5])
       check(!(await read(token, 'isOperator', [addresses[i], r.address])), 'operator still active')
   }

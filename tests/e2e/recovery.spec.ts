@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { getAddress } from 'viem'
+import { checkLargeText } from './review-layout.js'
 
 const ROUND = getAddress('0xA100000000000000000000000000000000000001')
 const RETRY_ROUND = getAddress('0xA200000000000000000000000000000000000002')
@@ -61,6 +62,7 @@ type RecoveryFixtureOptions = {
   rejectNextExpire?: boolean
   conflictNextRecover?: boolean
   delayReceiptMs?: number
+  receiptFailure?: boolean
   rpcOffline?: boolean
   receiptByOwner?: Record<string, SerializedReceiptSeed>
   persistKey?: string
@@ -463,6 +465,7 @@ async function installRecoveryFixture(page: Page, options: RecoveryFixtureOption
           return Promise.resolve({ round: retryRound, txHash: retryTx })
         },
         authorizeReceipt: async () => {
+          if (opts.receiptFailure) throw Error('SDK diagnostic: synthetic-private-field')
           if (chainState.delayReceiptMs > 0) {
             await new Promise((resolve) => setTimeout(resolve, chainState.delayReceiptMs))
           }
@@ -600,6 +603,7 @@ test('shortfall stays private, recovers without organizer across reload, and clo
   await expect(page.getByRole('progressbar')).toHaveCount(0)
   await expect(page.locator('main')).not.toContainText('1,199')
   await expect(page.getByText(/without the organizer/i).first()).toBeVisible()
+  await checkLargeText(page, 'shortfall')
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await assertNoOverflow(page)
 
@@ -651,6 +655,14 @@ test('shortfall stays private, recovers without organizer across reload, and clo
   await assertEmptyBrowserStorage(page)
 })
 
+test('unexpected receipt errors never expose SDK diagnostics', async ({ page }) => {
+  await installRecoveryFixture(page, { account: OWNERS[2], receiptFailure: true })
+  await page.goto(`/r/${ROUND}/receipt`)
+  await page.getByRole('button', { name: /Authorize private receipt/i }).click()
+  await expect(page.getByText(/Could not reach the relayer or RPC endpoint/i)).toBeVisible()
+  expect(await page.getByRole('main').ariaSnapshot()).not.toContain('synthetic-private-field')
+})
+
 test('paid status remains visible while surplus returns are partial and claimable', async ({
   page,
 }) => {
@@ -690,6 +702,7 @@ test('paid status remains visible while surplus returns are partial and claimabl
   await expect(main).toContainText('50 cUSDCMock')
   await expect(main).toContainText('100 cUSDCMock')
   await expect(page.getByText(/Partial return confirmed; balance still owed/i)).toBeVisible()
+  await checkLargeText(page, 'receipt')
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await assertNoOverflow(page)
 

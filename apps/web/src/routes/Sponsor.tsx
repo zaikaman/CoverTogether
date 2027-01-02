@@ -397,7 +397,7 @@ export function Sponsor({ roundParam }: { roundParam: string }) {
       } else {
         setNotice({
           tone: 'danger',
-          text: err instanceof Error ? err.message : 'Could not submit sponsor backing.',
+          text: 'Could not confirm sponsor backing. Check your wallet and refresh the round before trying again.',
         })
       }
     } finally {
@@ -470,11 +470,7 @@ export function Sponsor({ roundParam }: { roundParam: string }) {
       } else {
         setReceipt(null)
         setReceiptView('unavailable')
-        setReceiptError(
-          err instanceof Error
-            ? err.message
-            : 'Could not reach the relayer or RPC endpoint. Try again later.',
-        )
+        setReceiptError('Could not reach the relayer or RPC endpoint. Try again later.')
       }
     }
   }

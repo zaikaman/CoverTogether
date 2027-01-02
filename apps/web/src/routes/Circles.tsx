@@ -64,8 +64,8 @@ export function Circles() {
                 Your groups
               </h1>
               <p className="ct-muted" style={{ marginTop: '0.25rem' }}>
-                For rent, utilities, or other repeat bills. Every bill needs fresh approval — no
-                autopay, no debt.
+                Every bill needs fresh approval. Groups are experimental. Two full billing cycles
+                have been tested locally, with a funded testnet trial still pending.
               </p>
             </div>
             <a

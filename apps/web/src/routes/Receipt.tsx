@@ -239,11 +239,7 @@ export function Receipt({ roundParam }: { roundParam: string }) {
       } else {
         setReceipt(null)
         setViewState('unavailable')
-        setErrorMessage(
-          err instanceof Error
-            ? err.message
-            : 'Could not reach the relayer or RPC endpoint. Try again later.',
-        )
+        setErrorMessage('Could not reach the relayer or RPC endpoint. Try again later.')
       }
     }
   }

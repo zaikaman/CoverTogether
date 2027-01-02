@@ -245,10 +245,11 @@ export function Privacy() {
             <div className="ct-limit-item">
               <CheckIcon size={18} />
               <div>
-                <strong>Memory only — never saved.</strong>
+                <strong>Private amounts stay in memory.</strong>
                 <p className="ct-muted">
-                  Amounts aren&apos;t stored in URLs or browser storage, and clear when you hide
-                  them, reload, or switch wallets.
+                  Private amounts clear when you hide them, reload, or switch wallets. Saved bills,
+                  groups, contact addresses and nicknames stay in this browser across wallets.
+                  Keep sensitive details out of labels and remove saved items on shared devices.
                 </p>
               </div>
             </div>

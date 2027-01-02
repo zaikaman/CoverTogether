@@ -111,7 +111,7 @@ function Opening({ onPreview }: { onPreview: (bill: Bill) => void }) {
               inputMode="decimal"
               autoComplete="off"
               aria-label="Example bill amount in dollars"
-              placeholder="Bill amount (e.g. $1,200)"
+              placeholder="Bill amount"
               value={value}
               onChange={(event) => {
                 setValue(event.target.value)

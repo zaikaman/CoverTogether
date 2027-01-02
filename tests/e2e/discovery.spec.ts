@@ -395,7 +395,9 @@ test('create ranked 3-plan menu supports poll and purchase modes with keyboard r
   await page.getByRole('button', { name: /^Next$/i }).click()
 
   for (let i = 0; i < 4; i++) {
-    await page.getByLabel(`Invitee ${String(i + 1)}`, { exact: true }).fill(DISCOVERY_OWNERS[i] ?? '')
+    await page
+      .getByLabel(`Invitee ${String(i + 1)}`, { exact: true })
+      .fill(DISCOVERY_OWNERS[i] ?? '')
   }
   await page.getByRole('button', { name: /^Next$/i }).click()
 

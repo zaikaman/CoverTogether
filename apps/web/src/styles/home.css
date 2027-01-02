@@ -1226,6 +1226,14 @@
   }
 }
 @container landing (max-width: 19rem) {
+  .bill-field button {
+    width: 52px;
+    height: 52px;
+  }
+
+  .bill-field input {
+    padding-inline: 0.2rem;
+  }
   .landing .ct-mobile-menu {
     padding: 0.5rem;
     overflow-wrap: anywhere;

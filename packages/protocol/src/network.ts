@@ -1,5 +1,6 @@
 import {
   createPublicClient,
+  fallback,
   getAddress,
   isAddress,
   zeroAddress,
@@ -46,7 +47,33 @@ export function createNetwork(config: NetworkConfig): SnapshotReader {
       createPublicClient({
         chain: bscTestnet,
         cacheTime: 0,
-        transport: http(endpoint.href, { retryCount: 0, timeout: 10000 }),
+        // Only fail over public reads on the default endpoint. Never replay a wallet write.
+        transport:
+          endpoint.href === 'https://data-seed-prebsc-1-s1.bnbchain.org:8545/'
+            ? fallback(
+                [
+                  http(endpoint.href, { retryCount: 0, timeout: 2500 }),
+                  http('https://bsc-testnet-rpc.publicnode.com', {
+                    retryCount: 0,
+                    timeout: 4000,
+                    methods: {
+                      include: [
+                        'eth_chainId',
+                        'eth_blockNumber',
+                        'eth_getBlockByNumber',
+                        'eth_getCode',
+                        'eth_getStorageAt',
+                        'eth_call',
+                        'eth_getLogs',
+                        'eth_getTransactionReceipt',
+                        'eth_getTransactionByHash',
+                      ],
+                    },
+                  }),
+                ],
+                { retryCount: 0 },
+              )
+            : http(endpoint.href, { retryCount: 0, timeout: 10000 }),
       }),
     factory: config.factory,
     now: config.now ?? Date.now,

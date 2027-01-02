@@ -567,6 +567,7 @@ test('default browser funding offers publication but fails closed on unavailable
   page,
 }) => {
   await page.route('https://data-seed-prebsc-1-s1.bnbchain.org:8545/**', (route) => route.abort())
+  await page.route('https://bsc-testnet-rpc.publicnode.com/**', (route) => route.abort())
   await page.goto('/create')
   await page.getByRole('button', { name: /^Next$/i }).click()
   await page.locator('#create-recipient').fill(RECIPIENT)

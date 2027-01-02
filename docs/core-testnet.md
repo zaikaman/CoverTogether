@@ -32,7 +32,7 @@ All Phase 6 funded scenarios have already run. Check the ledger's `tx` and `roun
 
 ## Browser funding
 
-The web build enables chain 97 test payments by default. It publishes through [sponsor-v5](../deployments/97/sponsor-v5.json) and recognizes [coverage-v3](../deployments/97/coverage-v3.json) merchant rounds. For a checked testnet build use `VITE_CHAIN_ID=97`, `VITE_RELEASE=sponsor-v5` and the exact manifest `VITE_FACTORY_ADDRESS`. Set `VITE_LIVE_FUNDING=0` and rebuild to pause new funding. Revocation, expiry and settlement of pending payouts and returns remain available. The separate partner build requires an explicit trusted `VITE_FAMILY_ORIGIN` for invitation links. Neither factory supports Circle publication.
+The web build enables chain 97 test payments by default. New family rounds publish through [circle-v6](../deployments/97/circle-v6.json). The [sponsor-v5](../deployments/97/sponsor-v5.json) browser evidence and [coverage-v3](../deployments/97/coverage-v3.json) checkout evidence refer to prior factories. For a checked testnet build use `VITE_CHAIN_ID=97`, `VITE_RELEASE=circle-v6` and the exact manifest `VITE_FACTORY_ADDRESS`. Set `VITE_LIVE_FUNDING=0` and rebuild to pause new funding. Revocation, expiry and settlement of pending payouts and returns remain available. The separate partner build requires an explicit trusted `VITE_FAMILY_ORIGIN` for invitation links. Only v6 supports Circle publication. A funded two-cycle Circle trial is pending.
 
 Before funding, the client checks the chain, factory bytecode, token binding, token implementation, pause state, decimals, observer count and relayer. If a transaction is uncertain, check the wallet hash and refresh the round before taking any further action.
 
@@ -73,7 +73,7 @@ The private runner uses the same six-wallet stdin pipe with `DISCOVERY=1` and it
 
 ## Core v1 preview
 
-The [protected preview](https://covertogether-4txkor004-zaikamans-projects.vercel.app) loads the [chain 97 factory](../deployments/97/core.json). Production holds a placeholder. The preview exposes unsigned requests through its rehearsal module. Playwright opens the real preview and checks the resulting status. The local runner compares calldata to an independent encoding, signs locally and checks confirmed transactions. Wallet extension signing through the public controls remains disabled.
+The original [protected preview](https://covertogether-4txkor004-zaikamans-projects.vercel.app) loads the [chain 97 factory](../deployments/97/core.json). That preview exposed unsigned requests through its rehearsal module. Playwright opened the preview and checked the resulting status. The local runner compared calldata to an independent encoding, signed locally and checked confirmed transactions. The public release omits the rehearsal module.
 
 ## Recheck public evidence
 

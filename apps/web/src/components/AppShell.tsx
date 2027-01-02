@@ -278,7 +278,7 @@ export function AppShell({
           </div>
 
           <div className="ct-footer-col">
-            <h2 className="ct-footer-heading">Trust &amp; audits</h2>
+            <h2 className="ct-footer-heading">Privacy &amp; evidence</h2>
             <ul className="ct-footer-list">
               <li>
                 <a href="/privacy">Privacy by design</a>
@@ -297,7 +297,7 @@ export function AppShell({
         </div>
 
         <div className="ct-footer-bottom">
-          <span>Limits stay private; addresses, timing, and gas stay public.</span>
+          <span>Limits stay private. Addresses, timing, and gas stay public.</span>
           <span>BNB testnet · cUSDCMock</span>
         </div>
       </footer>

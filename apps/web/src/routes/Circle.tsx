@@ -429,10 +429,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
           identityKey,
           view: 'unavailable',
           value: null,
-          error:
-            err instanceof Error
-              ? err.message
-              : 'Could not reach the relayer or RPC endpoint. Try again later.',
+          error: 'Could not reach the relayer or RPC endpoint. Try again later.',
         })
       }
     }
@@ -491,7 +488,7 @@ export function Circle({ circleParam }: { circleParam: string }) {
       } else {
         setNotice({
           tone: 'danger',
-          text: err instanceof Error ? err.message : 'Could not save future preference.',
+          text: 'Could not confirm the change. Check your wallet before saving again.',
         })
       }
     } finally {

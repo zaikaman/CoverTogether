@@ -12,6 +12,11 @@ coverage/
 !.env.example
 *.pem
 *.key
+*.dpapi
+*.cookies
+*.har
+*.pfx
+*.p12
 keystores/
 secrets/
 chain/out/

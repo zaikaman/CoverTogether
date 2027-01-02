@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect, type Page } from '@playwright/test'
 import { build } from 'vite'
+import { checkLargeText } from './review-layout.js'
 import {
   encodeFunctionResult,
   getAddress,
@@ -458,6 +459,7 @@ test('invite route explains timed coverage lock before wallet consent', async ({
 
   const main = page.locator('main')
   await expect(main).toContainText(/Timed coverage lock/i)
+  await checkLargeText(page, 'invitation')
   await expect(main).toContainText(/Claim before/i)
   await expect(page.getByRole('link', { name: /Verify coverage/i })).toHaveAttribute(
     'href',
@@ -477,6 +479,7 @@ test('signed-out verifier displays active coverage, evidence ledger and accessib
   await expect(page.getByRole('heading', { level: 1, name: /Verify coverage/i })).toBeVisible()
   await expect(main).toContainText('1,200 cUSDCMock')
   await expect(main).toContainText('Funds locked')
+  await checkLargeText(page, 'verifier')
   await expect(main).toContainText(/Claim before/i)
   await expect(main).toContainText('BNB Smart Chain testnet')
   await expect(main).toContainText(COVERAGE_REQ_ID)

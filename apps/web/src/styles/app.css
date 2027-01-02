@@ -188,13 +188,6 @@ textarea {
   width: 100%;
   max-width: var(--ct-max-page);
   margin: 0 auto;
-  padding: var(--ct-space-6) clamp(16px, 4vw, 48px) var(--ct-space-8);
-  border-top: 1px solid var(--ct-rule);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--ct-space-3) var(--ct-space-6);
   font-size: 0.9375rem;
   color: var(--ct-muted);
 }
@@ -373,13 +366,14 @@ textarea {
 
 /* Folded invoice sheet */
 .ct-sheet {
+  --fold: min(2.65rem, 12vw);
   position: relative;
   min-width: 0;
   max-width: 100%;
   overflow-wrap: break-word;
   background:
-    linear-gradient(225deg, var(--ct-canvas) 1.35rem, transparent 1.36rem) top right / 2.75rem
-      2.75rem no-repeat,
+    linear-gradient(225deg, var(--ct-canvas) 49%, transparent 50%) top right / var(--fold)
+      var(--fold) no-repeat,
     var(--ct-paper);
   border: 1px solid var(--ct-rule);
   border-radius: var(--ct-radius-sheet);
@@ -395,8 +389,8 @@ textarea {
   position: absolute;
   top: 0;
   right: 0;
-  width: 2.65rem;
-  height: 2.65rem;
+  width: var(--fold);
+  height: var(--fold);
   background: linear-gradient(225deg, transparent 50%, var(--ct-butter) 50%);
   border-bottom-left-radius: 0.5rem;
   pointer-events: none;
@@ -466,11 +460,12 @@ textarea {
 }
 
 .ct-sheet-status {
+  overflow-wrap: anywhere;
   display: inline-flex;
   align-items: center;
-  gap: var(--ct-space-2);
+  gap: min(var(--ct-space-2), 2vw);
   margin-top: var(--ct-space-3);
-  padding: 0.35rem 0.8rem;
+  padding: 0.35rem min(0.8rem, 3vw);
   border-radius: var(--ct-radius-pill);
   background: var(--ct-mint-soft);
   color: var(--ct-evergreen);
